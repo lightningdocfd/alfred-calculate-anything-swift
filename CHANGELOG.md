@@ -9,6 +9,7 @@
 - Fixed: rates cache races (per-symbol timestamps, file lock, bounded wait), validation of provider values, per-pair stale labels
 - Added: stale-while-revalidate background refresh, until/since months and years, start/end of named periods, multi-hop zone conversion, holidays, implicit multiplication, hex literals, inverse trig, data rates, byte rates
 - Added: CI workflow, golden-corpus XCTest with an approved-differences list, optional notarization in `Packaging/build.sh`
+- Fixed: upper-case unit spellings (`10 KM to MI`, `5 MM to IN`, `1 MS to S`) convert again; symbols whose case makes the SI prefix unclear (`Ms`, `pA`, `Nm`) show an "Ambiguous unit" row instead of nothing; `ML`/`Ml` read as megalitre; `1 Gm 1 Mm to m` and `-5 ft 3 in to cm` compounds work; bare `5 MJ` shows conversions
 - Fixed: `Tests/golden/compare.sh` build path and exit status; issue templates no longer ask for API keys; README quarantine step is scoped to this workflow
 
 ### v4.0.7

@@ -8,10 +8,19 @@ public struct UnitsTool: Tool {
     private static let stopWords: Set<String> = ["to", "in", "as", "="]
 
     public func evaluate(_ query: String, context: Context) async -> [AlfredItem]? {
+        let strict = await evaluateCased(query, context: context)
+        // "5 MM to IN": units typed all in capitals are read case-insensitively when their case reading fails
+        let unitText = query.split(separator: " ").filter { !Self.stopWords.contains(String($0)) }.joined()
+        guard strict?.contains(where: \.valid) != true, unitText.contains(where: \.isLetter), !unitText.contains(where: \.isLowercase) else { return strict }
+        let caseless = await evaluateCased(query.lowercased(), context: context)
+        return caseless?.contains(where: \.valid) == true ? caseless : strict
+    }
+
+    private func evaluateCased(_ query: String, context: Context) async -> [AlfredItem]? {
         let verdict = ScaleFormat.check(query)
         if verdict == .skip { return nil }
         if let compound = Self.expandCompound(query, settings: context.settings) {
-            return await evaluate(compound, context: context)
+            return await evaluateCased(compound, context: context)
         }
         guard let (parsed, parsedRest) = Self.splitAmount(query, settings: context.settings) else { return nil }
         var amount = parsed, rest = parsedRest
@@ -29,7 +38,7 @@ public struct UnitsTool: Tool {
         }
         if let composite = Self.composite(amount: amount, rest: rest, context: context) { return composite }
         guard let (from, targets) = Self.splitUnits(rest) else {
-            return Self.defaultConversions(amount: amount, unitText: rest, query: query, context: context)
+            return Self.defaultConversions(amount: amount, unitText: rest, query: query, context: context) ?? Self.ambiguousRow(rest, context: context)
         }
         if !amount.isFinite { return [ScaleFormat.invalid(context.strings)] }
         var items: [AlfredItem] = []
@@ -68,6 +77,13 @@ public struct UnitsTool: Tool {
         return items.isEmpty ? nil : items
     }
 
+    /// One error row naming the first unit whose capitalisation makes its prefix ambiguous ("Ms", "pA", "Nm").
+    private static func ambiguousRow(_ rest: String, context: Context) -> [AlfredItem]? {
+        let tokens = rest.split(whereSeparator: { $0 == " " || $0 == "," || $0 == "=" }).map(String.init)
+        guard let bad = tokens.first(where: { !stopWords.contains($0.lowercased()) && UnitsTable.isAmbiguous($0) }) else { return nil }
+        return [.error(String(format: ToolSupport.tr(context.strings, "error_unit_ambiguous", "Ambiguous unit %@: check its capitalisation"), bad))]
+    }
+
     /// Default targets for a unit; a prefixed SI unit ("Mm", "mJ") uses its base unit's.
     private static func defaultIds(for unit: UnitDef) -> [String]? {
         UnitsTable.defaultTargets[unit.id] ?? unit.baseId.flatMap { UnitsTable.defaultTargets[$0] }
@@ -92,6 +108,9 @@ public struct UnitsTool: Tool {
 
     /// "5 ft 3 in to cm": a run of amounts in descending units of one dimension, rewritten as a single amount of the smallest unit.
     static func expandCompound(_ query: String, settings: Settings) -> String? {
+        // "-5 ft 3 in": a leading minus negates the whole run
+        let trimmed = query.trimmingCharacters(in: .whitespaces)
+        if trimmed.hasPrefix("-"), let positive = expandCompound(String(trimmed.dropFirst()), settings: settings) { return "-" + positive }
         if let r = expandCompoundParts(query, settings: settings) { return r }
         // "2 m 30 s": a leading "m" is minutes when a later part is a time unit
         guard let re = try? NSRegularExpression(pattern: #"^(\s*\d+(?:[.,]\d+)?\s*)m(?=\s*\d)"#, options: [.caseInsensitive]),
@@ -129,12 +148,17 @@ public struct UnitsTool: Tool {
         if settings.decimalSeparator != "." { text = text.replacingOccurrences(of: ".", with: String(settings.decimalSeparator)) }
         if rest.isEmpty {
             // no target: show the total in the largest unit given and in the base unit
-            let base = UnitsTable.all.first { $0.dim == smallest.dim && $0.factor == 1 }?.id
+            let base = UnitsTable.all.first { $0.dim == smallest.dim && $0.factor == 1 }.map(token)
             var targets: [String] = []
-            for id in [parts[0].1.id, base].compactMap({ $0 }) where id != smallest.id && !targets.contains(id) { targets.append(id) }
-            return "\(text) \(smallest.id) to " + targets.joined(separator: ", ")
+            for id in [token(parts[0].1), base].compactMap({ $0 }) where id != token(smallest) && !targets.contains(id) { targets.append(id) }
+            return "\(text) \(token(smallest)) to " + targets.joined(separator: ", ")
         }
-        return "\(text) \(smallest.id) \(rest)"
+        return "\(text) \(token(smallest)) \(rest)"
+    }
+
+    /// Text that parses back to the unit: its table id, or the typed symbol for a prefixed SI unit ("Mm").
+    private static func token(_ unit: UnitDef) -> String {
+        unit.id.hasPrefix("si:") ? unit.symbol : unit.id
     }
 
     /// "lakh", "lac" or "crore" alone after the number: the plain multiplier.

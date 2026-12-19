@@ -241,7 +241,7 @@ enum UnitsTable {
         "d": 1e-1, "c": 1e-2, "m": 1e-3, "μ": 1e-6, "µ": 1e-6, "u": 1e-6, "n": 1e-9, "p": 1e-12, "f": 1e-15, "a": 1e-18,
     ]
     private static let siBases: [String: (id: String, scale: Double)] = [
-        "m": ("m", 1), "g": ("g", 1), "Pa": ("pa", 1), "J": ("j", 1), "W": ("w", 1), "N": ("n", 1),
+        "m": ("m", 1), "g": ("g", 1), "Pa": ("pa", 1), "J": ("j", 1), "W": ("w", 1), "N": ("n", 1), "l": ("l", 1), "L": ("l", 1),
     ]
 
     /// "mPa", "Mm", "MJ": a prefix plus a case-sensitive SI symbol, resolved before lowercasing; only for text with a capital letter.
@@ -274,16 +274,26 @@ enum UnitsTable {
 
     /// True when the unit's symbol is a one-letter SI prefix plus a base symbol ("mm", "ms", "mg", "pm").
     private static func isPrefixedSymbol(_ symbol: String) -> Bool {
-        symbol.count >= 2 && prefixableBases.contains(String(symbol.dropFirst()).lowercased()) && siPrefixes[String(symbol.first!)] != nil
+        guard symbol.count >= 2, let first = symbol.first else { return false }
+        return prefixableBases.contains(String(symbol.dropFirst()).lowercased()) && siPrefixes[String(first)] != nil
     }
 
-    /// True when `typed` has a capital and differs from the unit's cased symbol in an m/M or p/P (milli/mega, pico/peta) position.
-    private static func milliMegaClash(_ typed: String, _ unit: UnitDef) -> Bool {
+    /// True when `typed` differs from the unit's cased symbol at an m/M, p/P or N letter: anywhere if mixed case ("Ms", "mM", "Nm"), in the prefix slot if all capitals ("MM", not "KM").
+    private static func prefixClash(_ typed: String, _ unit: UnitDef) -> Bool {
         guard typed.contains(where: \.isUppercase),
               casedSymbols[unit.id] != nil || unit.dim == .datarate || isPrefixedSymbol(unit.symbol) || isPrefixedSymbol(unit.id) else { return false }
         let canonical = casedSymbols[unit.id] ?? (isPrefixedSymbol(unit.symbol) ? unit.symbol : isPrefixedSymbol(unit.id) ? unit.id : unit.symbol)
         guard canonical.count == typed.count else { return false }
-        return zip(typed, canonical).contains { $0 != $1 && "mMpP".contains($0) }
+        let pairs = typed.contains(where: \.isLowercase) ? Array(zip(typed, canonical)) : Array(zip(typed, canonical).prefix(1))
+        return pairs.contains { $0 != $1 && "mMpPN".contains($0) }
+    }
+
+    /// True when the text names a table unit only under a case reading that clashes with how it was typed ("Ms", "pA").
+    static func isAmbiguous(_ text: String) -> Bool {
+        let trimmed = text.trimmingCharacters(in: .whitespaces)
+        guard candidates(trimmed).isEmpty else { return false }
+        let key = normalize(trimmed)
+        return !(index[key] ?? []).compactMap({ byId[$0] }).isEmpty
     }
 
     static func candidates(_ text: String) -> [UnitDef] {
@@ -295,7 +305,7 @@ enum UnitsTable {
         guard !key.isEmpty else { return [] }
         var ids = index[key]
         if ids == nil, key.count > 2, key.hasSuffix("s") { ids = index[String(key.dropLast())] }
-        return (ids ?? []).compactMap { byId[$0] }.filter { !milliMegaClash(trimmed, $0) }.map { cased($0, typed: trimmed) }
+        return (ids ?? []).compactMap { byId[$0] }.filter { !prefixClash(trimmed, $0) }.map { cased($0, typed: trimmed) }
     }
 
     /// A readable unit name for messages: one-letter symbols use their first word alias.
@@ -316,7 +326,7 @@ enum UnitsTable {
         "kph": ["mph", "mps"], "mph": ["kph", "mps"], "mps": ["kph", "mph"], "knot": ["kph", "mph"], "fps": ["mps", "kph"],
         "sqm": ["sqft", "sqyd"], "sqft": ["sqm", "sqin"], "sqkm": ["sqmi", "acre"], "sqmi": ["sqkm", "acre"],
         "acre": ["hectare", "sqm", "sqft"], "hectare": ["acre", "sqm"], "sqcm": ["sqin"], "sqin": ["sqcm"],
-        "kcal": ["kj", "whr"], "kj": ["kcal", "j"], "j": ["cal", "kj"], "cal": ["j", "kj"], "kwhr": ["mj", "kcal"],
+        "kcal": ["kj", "whr"], "kj": ["kcal", "j"], "j": ["cal", "kj"], "cal": ["j", "kj"], "kwhr": ["mj", "kcal"], "mj": ["kwhr", "kj"],
         "w": ["kw", "hp"], "kw": ["hp", "w"], "hp": ["kw", "w"],
         "psi": ["bar", "kpa", "atm"], "bar": ["psi", "kpa", "atm"], "atm": ["kpa", "psi", "bar"], "kpa": ["psi", "bar"], "mmhg": ["kpa", "psi"],
         "deg": ["rad"], "rad": ["deg"],
