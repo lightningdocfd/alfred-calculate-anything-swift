@@ -1,7 +1,7 @@
 import Foundation
 
 /// Exchange rates relative to one base code, with where they came from.
-public struct RateTable: Codable, Equatable {
+public struct RateTable: Codable, Equatable, Sendable {
     public var base: String
     public var rates: [String: Double]
     public var fetchedAt: Date
@@ -40,7 +40,7 @@ public struct RateTable: Codable, Equatable {
 }
 
 /// Keyless rate sources behind a cache. Implementations live in Rates/.
-public protocol RatesProviding {
+public protocol RatesProviding: Sendable {
     /// Fiat rates (ECB via Frankfurter, fallback fawazahmed0). Stale cache is returned flagged when offline.
     func fiatRates() async throws -> RateTable
     /// Crypto table with base USD where rates[SYMBOL] is coins per 1 USD (symbol uppercased), CoinGecko then Coinbase.

@@ -39,7 +39,7 @@ struct MathParser {
 
     init(_ chars: [Character], settings: Settings) { self.chars = chars; self.settings = settings }
 
-    private static let functions: [String: (Double) -> Double] = [
+    private static let functions: [String: @Sendable (Double) -> Double] = [
         "sqrt": { $0.squareRoot() }, "abs": { abs($0) }, "round": { $0.rounded() }, "floor": { floor($0) },
         "ceil": { ceil($0) }, "ln": { log($0) }, "log": { log10($0) }, "sin": { sin($0) },
         "cos": { cos($0) }, "tan": { tan($0) }, "exp": { exp($0) }, "asin": { asin($0) }, "acos": { acos($0) }, "atan": { atan($0) },

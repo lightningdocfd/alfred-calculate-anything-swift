@@ -27,7 +27,7 @@ extension RatesService {
     }
 
     /// Runs `op` with a deadline; nil when the deadline passes first.
-    func withDeadline<T>(_ seconds: Double, _ op: @escaping () async -> T) async -> T? {
+    func withDeadline<T: Sendable>(_ seconds: Double, _ op: @escaping @Sendable () async -> T) async -> T? {
         await withTaskGroup(of: T?.self) { group in
             group.addTask { await op() }
             group.addTask { try? await Task.sleep(nanoseconds: UInt64(max(seconds, 0) * 1e9)); return nil }
@@ -122,7 +122,7 @@ extension RatesService {
     static func noteSpawnFailure() { spawnFailed.set(true) }
 
     /// Spawns this binary with `--refresh`; nil under tests and inside the refresher itself, where refreshes run in-process.
-    public static func defaultLauncher() -> (() -> Void)? {
+    public static func defaultLauncher() -> (@Sendable () -> Void)? {
         let args = CommandLine.arguments
         guard let exe = Bundle.main.executablePath ?? args.first, !args.contains("--refresh"),
               ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil,
@@ -140,7 +140,7 @@ extension RatesService {
         posix_spawn_file_actions_addopen(&actions, 0, "/dev/null", O_RDONLY, 0)
         posix_spawn_file_actions_addopen(&actions, 1, "/dev/null", O_WRONLY, 0)
         posix_spawn_file_actions_addopen(&actions, 2, "/dev/null", O_WRONLY, 0)
-        var argv: [UnsafeMutablePointer<CChar>?] = [strdup(exe), strdup("--refresh"), nil]
+        let argv: [UnsafeMutablePointer<CChar>?] = [strdup(exe), strdup("--refresh"), nil]
         defer { argv.forEach { free($0) } }
         var pid = pid_t()
         let rc = posix_spawn(&pid, exe, &actions, &attr, argv, environ)

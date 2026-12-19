@@ -1,22 +1,22 @@
 import XCTest
 @testable import CalcCore
 
-fileprivate final class Net3: HTTPFetching {
+fileprivate final class Net3: HTTPFetching, @unchecked Sendable {
     var routes: [String: Data] = [:]
     var delays: [String: Double] = [:]
     private let lock = NSLock()
     private var log: [String] = []
-    var calls: [String] { lock.lock(); defer { lock.unlock() }; return log }
+    var calls: [String] { lock.withLock { log } }
     func get(_ url: URL) async throws -> Data {
         let u = url.absoluteString
-        lock.lock(); log.append(u); lock.unlock()
+        lock.withLock { log.append(u) }
         for (needle, d) in delays where u.contains(needle) { try await Task.sleep(nanoseconds: UInt64(d * 1e9)) }
         for (needle, data) in routes where u.contains(needle) { return data }
         throw URLError(.notConnectedToInternet)
     }
 }
 
-fileprivate final class Clock3 { var t = Date(timeIntervalSince1970: 1_800_000_000) }
+fileprivate final class Clock3: @unchecked Sendable { var t = Date(timeIntervalSince1970: 1_800_000_000) }
 
 final class RatesFix3Tests: XCTestCase {
     let fx = "api.frankfurter.dev"

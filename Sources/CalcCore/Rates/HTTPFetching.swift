@@ -1,7 +1,7 @@
 import Foundation
 
 /// Minimal HTTP GET so tests can inject fixtures.
-public protocol HTTPFetching {
+public protocol HTTPFetching: Sendable {
     func get(_ url: URL) async throws -> Data
 }
 

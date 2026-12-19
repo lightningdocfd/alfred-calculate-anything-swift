@@ -2,9 +2,9 @@ import Foundation
 
 /// User settings. Values come from Alfred workflow variables (environment) with defaults; no API keys exist.
 /// Digit grouping for display: 1,234,567 (western) or 12,34,567 (indian).
-public enum NumberGrouping: String, Equatable { case western, indian }
+public enum NumberGrouping: String, Equatable , Sendable { case western, indian }
 
-public struct Settings: Equatable {
+public struct Settings: Equatable, Sendable {
     public var decimals = 2
     public var decimalSeparator: Character = "."
     public var thousandsSeparator: Character = ","

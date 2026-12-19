@@ -1,23 +1,23 @@
 import XCTest
 @testable import CalcCore
 
-fileprivate final class Net2: HTTPFetching {
+fileprivate final class Net2: HTTPFetching, @unchecked Sendable {
     var routes: [String: Data] = [:]
     var delays: [String: Double] = [:]
     private let lock = NSLock()
     private var log: [String] = []
-    var calls: [String] { lock.lock(); defer { lock.unlock() }; return log }
+    var calls: [String] { lock.withLock { log } }
     func get(_ url: URL) async throws -> Data {
         let u = url.absoluteString
-        lock.lock(); log.append(u); lock.unlock()
+        lock.withLock { log.append(u) }
         for (needle, d) in delays where u.contains(needle) { try await Task.sleep(nanoseconds: UInt64(d * 1e9)) }
         for (needle, data) in routes where u.contains(needle) { return data }
         throw URLError(.notConnectedToInternet)
     }
 }
 
-fileprivate final class Clock2 { var t = Date(timeIntervalSince1970: 1_800_000_000) }
-fileprivate final class Count2 { var n = 0 }
+fileprivate final class Clock2: @unchecked Sendable { var t = Date(timeIntervalSince1970: 1_800_000_000) }
+fileprivate final class Count2: @unchecked Sendable { var n = 0 }
 
 final class RatesFix2Tests: XCTestCase {
     let fx = "api.frankfurter.dev"
@@ -26,7 +26,7 @@ final class RatesFix2Tests: XCTestCase {
     override func setUp() { dir = FileManager.default.temporaryDirectory.appendingPathComponent("ratesfix2-\(UUID().uuidString)/d") }
     override func tearDown() { try? FileManager.default.removeItem(at: dir.deletingLastPathComponent()) }
 
-    fileprivate func make(_ net: Net2, _ clock: Clock2, launcher: (() -> Void)? = nil, deadline: Double = 6, lockWait: Double = 2) -> RatesService {
+    fileprivate func make(_ net: Net2, _ clock: Clock2, launcher: (@Sendable () -> Void)? = nil, deadline: Double = 6, lockWait: Double = 2) -> RatesService {
         var s = Settings(); s.fiatCacheHours = 6; s.cryptoCacheMinutes = 5
         return RatesService(dataDir: dir, settings: s, http: net, now: { clock.t }, refreshLauncher: launcher, deadline: deadline, lockWait: lockWait)
     }
@@ -132,11 +132,11 @@ final class RatesFix2Tests: XCTestCase {
 
     // MARK: 4 spawn hygiene
 
-    private func openPaths(endingWith suffix: String) -> [Bool] {
+    private static func openPaths(endingWith suffix: String) -> [Bool] {
         var out: [Bool] = []
         for fd in Int32(0)..<256 {
             var buf = [CChar](repeating: 0, count: Int(MAXPATHLEN))
-            guard fcntl(fd, F_GETPATH, &buf) == 0, String(cString: buf).hasSuffix(suffix) else { continue }
+            guard fcntl(fd, F_GETPATH, &buf) == 0, String(decoding: buf.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self).hasSuffix(suffix) else { continue }
             out.append(fcntl(fd, F_GETFD) & FD_CLOEXEC != 0)
         }
         return out
@@ -146,11 +146,11 @@ final class RatesFix2Tests: XCTestCase {
         let n = Net2(), c = Clock2()
         try await seed(n, c, #""EUR":0.9"#)
         c.t += 7 * 3600
-        var spawnSeen: [Bool] = []
-        _ = try await make(n, c, launcher: { spawnSeen = self.openPaths(endingWith: ".refresh.lock") }).fiatRates()
-        XCTAssertEqual(spawnSeen, [true])
+        let spawnSeen = Box<[Bool]>([])
+        _ = try await make(n, c, launcher: { spawnSeen.set(Self.openPaths(endingWith: ".refresh.lock")) }).fiatRates()
+        XCTAssertEqual(spawnSeen.get(), [true])
         var lockSeen: [Bool] = []
-        _ = make(n, c).withLock(".probe.lock") { lockSeen = self.openPaths(endingWith: ".probe.lock") }
+        _ = make(n, c).withLock(".probe.lock") { lockSeen = Self.openPaths(endingWith: ".probe.lock") }
         XCTAssertEqual(lockSeen, [true])
     }
 
@@ -158,7 +158,7 @@ final class RatesFix2Tests: XCTestCase {
         let n = Net2(), c = Clock2(), l = Count2()
         try await seed(n, c, #""EUR":0.9"#)
         c.t += 7 * 3600
-        let failing: () -> Void = { l.n += 1; RatesService.noteSpawnFailure() }
+        let failing: @Sendable () -> Void = { l.n += 1; RatesService.noteSpawnFailure() }
         _ = try await make(n, c, launcher: failing).fiatRates()
         XCTAssertFalse(FileManager.default.fileExists(atPath: dir.appendingPathComponent(".lastattempt").path))
         _ = try await make(n, c, launcher: failing).fiatRates()

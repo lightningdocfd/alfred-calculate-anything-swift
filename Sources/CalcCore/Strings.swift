@@ -1,7 +1,7 @@
 import Foundation
 
 /// Translatable UI strings, loaded from a language pack (JSON); falls back to the key.
-public struct Strings {
+public struct Strings: Sendable {
     private let table: [String: String]
     public init(_ table: [String: String]) { self.table = table }
     public subscript(key: String) -> String { table[key] ?? key }

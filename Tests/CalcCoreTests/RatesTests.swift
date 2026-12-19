@@ -1,12 +1,12 @@
 import XCTest
 @testable import CalcCore
 
-fileprivate final class FakeHTTP: HTTPFetching {
+fileprivate final class FakeHTTP: HTTPFetching, @unchecked Sendable {
     var routes: [String: Data] = [:]
     private let lock = NSLock()
     private var log: [String] = []
-    var calls: [String] { lock.lock(); defer { lock.unlock() }; return log }
-    private func record(_ url: URL) { lock.lock(); log.append(url.absoluteString); lock.unlock() }
+    var calls: [String] { lock.withLock { log } }
+    private func record(_ url: URL) { lock.withLock { log.append(url.absoluteString) } }
     func get(_ url: URL) async throws -> Data {
         record(url)
         for (prefix, data) in routes where url.absoluteString.hasPrefix(prefix) { return data }
@@ -14,7 +14,7 @@ fileprivate final class FakeHTTP: HTTPFetching {
     }
 }
 
-fileprivate final class Clock { var t = Date(timeIntervalSince1970: 1_800_000_000) }
+fileprivate final class Clock: @unchecked Sendable { var t = Date(timeIntervalSince1970: 1_800_000_000) }
 
 final class RatesTests: XCTestCase {
     let fxURL = "https://api.frankfurter.dev/v1/latest"

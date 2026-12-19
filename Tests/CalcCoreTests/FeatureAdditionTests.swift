@@ -133,7 +133,7 @@ final class TipTests: XCTestCase {
     }
 }
 
-private final class StubRates: RatesProviding {
+private final class StubRates: RatesProviding, @unchecked Sendable {
     var stale = false, fail = false
     func fiatRates() async throws -> RateTable {
         if fail { throw RatesError.unavailable("No fiat rates: nothing cached") }

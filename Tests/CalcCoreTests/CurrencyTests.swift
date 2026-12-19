@@ -1,7 +1,7 @@
 import XCTest
 @testable import CalcCore
 
-private final class FakeRates: RatesProviding {
+private final class FakeRates: RatesProviding, @unchecked Sendable {
     var fiat: RateTable
     var crypto: RateTable
     var fail = false

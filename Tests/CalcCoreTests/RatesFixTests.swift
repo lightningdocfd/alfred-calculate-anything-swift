@@ -1,22 +1,22 @@
 import XCTest
 @testable import CalcCore
 
-fileprivate final class Net: HTTPFetching {
+fileprivate final class Net: HTTPFetching, @unchecked Sendable {
     var routes: [String: Data] = [:]
     var delay: Double = 0
     private let lock = NSLock()
     private var log: [String] = []
-    var calls: [String] { lock.lock(); defer { lock.unlock() }; return log }
+    var calls: [String] { lock.withLock { log } }
     func get(_ url: URL) async throws -> Data {
-        lock.lock(); log.append(url.absoluteString); lock.unlock()
+        lock.withLock { log.append(url.absoluteString) }
         if delay > 0 { try await Task.sleep(nanoseconds: UInt64(delay * 1e9)) }
         for (prefix, data) in routes where url.absoluteString.hasPrefix(prefix) { return data }
         throw URLError(.notConnectedToInternet)
     }
 }
 
-fileprivate final class Tick { var t = Date(timeIntervalSince1970: 1_800_000_000) }
-fileprivate final class Launches { var n = 0 }
+fileprivate final class Tick: @unchecked Sendable { var t = Date(timeIntervalSince1970: 1_800_000_000) }
+fileprivate final class Launches: @unchecked Sendable { var n = 0 }
 
 final class RatesFixTests: XCTestCase {
     let fx = "https://api.frankfurter.dev/v1/latest"
@@ -27,8 +27,9 @@ final class RatesFixTests: XCTestCase {
 
     fileprivate func make(_ net: Net, _ clock: Tick, launches: Launches? = nil, deadline: Double = 6) -> RatesService {
         var s = Settings(); s.fiatCacheHours = 6; s.cryptoCacheMinutes = 5
-        return RatesService(dataDir: dir, settings: s, http: net, now: { clock.t },
-                            refreshLauncher: launches.map { l in { l.n += 1 } }, deadline: deadline)
+        var launcher: (@Sendable () -> Void)?
+        if let launches { launcher = { launches.n += 1 } }
+        return RatesService(dataDir: dir, settings: s, http: net, now: { clock.t }, refreshLauncher: launcher, deadline: deadline)
     }
 
     func fxData(_ rates: String, date: String = "2026-12-18") -> Data { Data(#"{"base":"USD","date":"\#(date)","rates":{\#(rates)}}"#.utf8) }
@@ -74,7 +75,10 @@ final class RatesFixTests: XCTestCase {
         let n = Net(), c = Tick()
         n.routes[gecko] = Data(#"{"bitcoin":{"usd":50000},"ethereum":{"usd":2500},"solana":{"usd":100},"dogecoin":{"usd":0.1}}"#.utf8)
         await withTaskGroup(of: Void.self) { g in
-            for s in ["BTC", "ETH", "SOL", "DOGE"] { g.addTask { _ = try? await self.make(n, c).cryptoRates(symbols: [s]) } }
+            for s in ["BTC", "ETH", "SOL", "DOGE"] {
+                let svc = make(n, c)
+                g.addTask { _ = try? await svc.cryptoRates(symbols: [s]) }
+            }
         }
         let t = try await make(Net(), c).cryptoRates(symbols: [])
         XCTAssertEqual(Set(t.rates.keys), ["BTC", "ETH", "SOL", "DOGE"])
@@ -198,7 +202,7 @@ final class RatesFixTests: XCTestCase {
     }
 }
 
-fileprivate final class FixRates: RatesProviding {
+fileprivate final class FixRates: RatesProviding, @unchecked Sendable {
     var fiatFails = false
     func fiatRates() async throws -> RateTable {
         if fiatFails { throw RatesError.unavailable("offline") }

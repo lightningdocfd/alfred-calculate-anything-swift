@@ -1,7 +1,7 @@
 import XCTest
 @testable import CalcCore
 
-private final class StubRates: RatesProviding {
+private final class StubRates: RatesProviding, @unchecked Sendable {
     func fiatRates() async throws -> RateTable {
         RateTable(base: "USD", rates: ["EUR": 0.9, "GBP": 0.8], fetchedAt: Date(), source: "test")
     }

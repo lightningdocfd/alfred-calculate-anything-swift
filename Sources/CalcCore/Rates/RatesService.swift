@@ -5,9 +5,9 @@ public final class RatesService: RatesProviding {
     let dataDir: URL
     let settings: Settings
     let http: HTTPFetching
-    let now: () -> Date
+    let now: @Sendable () -> Date
     /// Starts a detached `calc --refresh`; nil means expired caches are refreshed in-process.
-    let refreshLauncher: (() -> Void)?
+    let refreshLauncher: (@Sendable () -> Void)?
     let deadline: Double
     let lockWait: Double
 
@@ -18,8 +18,8 @@ public final class RatesService: RatesProviding {
     /// Two providers within this relative gap confirm a rate that moved past the sanity bound.
     static let agreement = 0.02
 
-    public init(dataDir: URL, settings: Settings, http: HTTPFetching = URLSessionFetcher(), now: @escaping () -> Date = Date.init,
-                refreshLauncher: (() -> Void)? = RatesService.defaultLauncher(), deadline: Double = 6, lockWait: Double = 2) {
+    public init(dataDir: URL, settings: Settings, http: HTTPFetching = URLSessionFetcher(), now: @escaping @Sendable () -> Date = Date.init,
+                refreshLauncher: (@Sendable () -> Void)? = RatesService.defaultLauncher(), deadline: Double = 6, lockWait: Double = 2) {
         self.dataDir = dataDir; self.settings = settings; self.http = http; self.now = now
         self.refreshLauncher = refreshLauncher; self.deadline = deadline; self.lockWait = lockWait
     }

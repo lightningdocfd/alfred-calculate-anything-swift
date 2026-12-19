@@ -1,7 +1,7 @@
 import Foundation
 
 /// Everything a tool needs to answer a query.
-public struct Context {
+public struct Context: Sendable {
     public var settings: Settings
     public var strings: Strings
     public var rates: RatesProviding?
@@ -14,7 +14,7 @@ public struct Context {
 }
 
 /// A calculator. Returns nil when the query is not for this tool, so the engine tries the next one.
-public protocol Tool {
+public protocol Tool: Sendable {
     var name: String { get }
     func evaluate(_ query: String, context: Context) async -> [AlfredItem]?
 }

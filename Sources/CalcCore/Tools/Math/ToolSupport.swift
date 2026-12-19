@@ -46,17 +46,23 @@ enum ToolSupport {
         }
     }
 
-    private static let cacheLock = NSLock()
-    private static var regexCache: [String: NSRegularExpression] = [:]
+    /// Pattern-keyed cache of compiled regexes; the lock makes it safe to share between threads.
+    private final class RegexCache: @unchecked Sendable {
+        private let lock = NSLock()
+        private var table: [String: NSRegularExpression] = [:]
+
+        func regex(_ pattern: String) -> NSRegularExpression? {
+            lock.lock(); defer { lock.unlock() }
+            if let re = table[pattern] { return re }
+            guard let re = try? NSRegularExpression(pattern: "^" + pattern + "$", options: [.caseInsensitive]) else { return nil }
+            table[pattern] = re
+            return re
+        }
+    }
+    private static let regexCache = RegexCache()
 
     /// Anchored case-insensitive regex, compiled once per pattern.
-    private static func compiled(_ pattern: String) -> NSRegularExpression? {
-        cacheLock.lock(); defer { cacheLock.unlock() }
-        if let re = regexCache[pattern] { return re }
-        guard let re = try? NSRegularExpression(pattern: "^" + pattern + "$", options: [.caseInsensitive]) else { return nil }
-        regexCache[pattern] = re
-        return re
-    }
+    private static func compiled(_ pattern: String) -> NSRegularExpression? { regexCache.regex(pattern) }
 
     /// Digits shown for a non-zero value that would otherwise round to 0.
     static let tinyDigits = 8

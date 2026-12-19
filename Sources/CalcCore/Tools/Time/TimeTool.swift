@@ -1,7 +1,7 @@
 import Foundation
 
 /// Settings for the time tool: the zone dates are read and shown in, and the date pattern letters (j F, Y, g:i a) for result rows.
-public struct TimeOptions {
+public struct TimeOptions: Sendable {
     public var zone: TimeZone
     public var formats: [String]
     /// The timezone setting when it names no known zone; results then carry a warning row.
