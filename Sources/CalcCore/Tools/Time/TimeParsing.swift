@@ -4,7 +4,11 @@ enum TimeUnit { case second, minute, hour, day, week, month, year, weekday }
 
 struct TimeTerm { var amount: Double; var unit: TimeUnit }
 
-struct ParsedDate { var date: Date; var hasTime: Bool; var yearImplicit = false }
+/// A parsed instant; `wall` is the typed local wall-clock reading (y, m, d, h, mi) when no offset was given.
+struct ParsedDate {
+    var date: Date; var hasTime: Bool; var yearImplicit = false
+    var wall: (y: Int, m: Int, d: Int, h: Int, mi: Int)?
+}
 
 /// Parses natural-language dates ("next friday", "2024-01-05 + 30 days", "31 December, 2021 18:00") in one zone.
 struct DateParser {
@@ -35,22 +39,30 @@ struct DateParser {
     }()
     static let monthAlt = monthNames.keys.sorted { $0.count > $1.count }.joined(separator: "|")
 
+    /// Fixed-date holidays as (month, day).
+    static let holidays: [String: (Int, Int)] = [
+        "christmas": (12, 25), "christmas day": (12, 25), "xmas": (12, 25), "christmas eve": (12, 24),
+        "new year": (1, 1), "new years": (1, 1), "new year's": (1, 1), "new year's day": (1, 1), "new years day": (1, 1),
+        "new year's eve": (12, 31), "new years eve": (12, 31), "halloween": (10, 31), "valentine's day": (2, 14),
+        "valentines day": (2, 14),
+    ]
+
     static let weekdayNames: [String: Int] = [
         "sunday": 1, "monday": 2, "tuesday": 3, "wednesday": 4, "thursday": 5, "friday": 6, "saturday": 7,
         "sun": 1, "mon": 2, "tue": 3, "tues": 3, "wed": 4, "thu": 5, "thur": 5, "thurs": 5, "fri": 6, "sat": 7,
     ]
     static let weekdayAlt = weekdayNames.keys.sorted { $0.count > $1.count }.joined(separator: "|")
 
-    static let clockPattern = #"(?:\d{1,2}(?::\d{2}){1,2}\s*(?:am|pm|a\.m\.|p\.m\.)?|\d{1,2}\s*(?:am|pm|a\.m\.|p\.m\.)|noon|midnight)"#
+    static let clockPattern = #"(?:[0-9]{1,2}(?::[0-9]{2}){1,2}\s*(?:am|pm|a\.m\.|p\.m\.)?|[0-9]{1,2}\s*(?:am|pm|a\.m\.|p\.m\.)|noon|midnight)"#
 
     /// "3pm", "15:00", "9:30 am", "noon" -> (hour, minute, second); a bare number is not a clock.
     static func parseClock(_ text: String) -> (Int, Int, Int)? {
         let t = text.trimmingCharacters(in: .whitespaces).lowercased()
         if t == "noon" { return (12, 0, 0) }
         if t == "midnight" { return (0, 0, 0) }
-        guard let g = ToolSupport.match(#"(\d{1,2})(?::(\d{2}))?(?::(\d{2}))?\s*(am|pm|a\.m\.|p\.m\.)?"#, in: t) else { return nil }
+        guard let g = ToolSupport.match(#"([0-9]{1,2})(?::([0-9]{2}))?(?::([0-9]{2}))?\s*(am|pm|a\.m\.|p\.m\.)?"#, in: t) else { return nil }
         guard !g[3].isEmpty || !g[1].isEmpty else { return nil }
-        var h = Int(g[0])!
+        guard var h = Int(g[0]) else { return nil }
         let m = Int(g[1]) ?? 0, s = Int(g[2]) ?? 0
         guard m < 60, s < 60 else { return nil }
         if !g[3].isEmpty {
@@ -79,7 +91,7 @@ struct DateParser {
 
     /// "3 days", "+2 weeks", "- 1 month", "an hour"; every term needs a sign when `signed`, none may have one otherwise.
     func parseTerms(_ text: String, signed: Bool) -> [TimeTerm]? {
-        let pattern = #"(?<![a-z0-9.])(?:(\+|-|plus|minus)\s*)?(?:(\d+(?:\.\d+)?(?:e[+-]?\d{1,2})?)\s*|(an?|one)\s+)("# + Self.unitAlt + #")\b"#
+        let pattern = #"(?<![a-z0-9.])(?:(\+|-|plus|minus)\s*)?(?:([0-9]+(?:\.[0-9]+)?(?:e[+-]?[0-9]{1,2})?)\s*|(an?|one)\s+)("# + Self.unitAlt + #")\b"#
         guard let re = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else { return nil }
         let ns = text as NSString
         let matches = re.matches(in: text, range: NSRange(location: 0, length: ns.length))
@@ -104,7 +116,32 @@ struct DateParser {
         return terms
     }
 
-    private func isWeekend(_ d: Date) -> Bool { [0, 6].contains(TimeCal.civil(d, zone).weekday) }
+    /// True when the local civil day exists in the zone (a skipped day such as 2011-12-30 in Samoa does not).
+    private func dayExists(_ days: Int) -> Bool {
+        let c = TimeCal.civilFromDays(days)
+        let start = TimeCal.resolve(c.y, c.m, c.d, 0, 0, 0, in: zone)
+        let got = TimeCal.civil(start, zone)
+        return got.y == c.y && got.m == c.m && got.d == c.d
+    }
+
+    /// Moves over `count` existing weekdays (negative = backwards) on the civil calendar, keeping the clock time.
+    private func addWeekdays(_ count: Int, to date: Date) -> Date? {
+        if count == 0 { return date }
+        let c = TimeCal.civil(date, zone)
+        var days = TimeCal.daysFromCivil(c.y, c.m, c.d)
+        let step = count < 0 ? -1 : 1
+        var left = abs(count), guardSteps = abs(count) * 3 + 16
+        while left > 0 {
+            guard guardSteps > 0 else { return nil }
+            guardSteps -= 1
+            days += step
+            if ((days % 7) + 11) % 7 % 6 != 0 && dayExists(days) { left -= 1 }
+        }
+        let t = TimeCal.civilFromDays(days)
+        let frac = date.timeIntervalSince1970 - date.timeIntervalSince1970.rounded(.down)
+        let result = TimeCal.resolve(t.y, t.m, t.d, c.h, c.mi, c.s, in: zone).addingTimeInterval(frac)
+        return TimeCal.inRange(result) ? result : nil
+    }
 
     func apply(_ terms: [TimeTerm], factor: Double = 1, to start: Date) -> Date? {
         var date = start
@@ -130,13 +167,8 @@ struct DateParser {
             case .month: guard let d = TimeCal.add(.month, Int(n), to: date, in: zone) else { return nil }; date = d
             case .year: guard let d = TimeCal.add(.year, Int(n), to: date, in: zone) else { return nil }; date = d
             case .weekday:
-                let step = n < 0 ? -1 : 1
-                var left = Int(abs(n))
-                while left > 0 {
-                    guard let d = TimeCal.add(.day, step, to: date, in: zone) else { return nil }
-                    date = d
-                    if !isWeekend(date) { left -= 1 }
-                }
+                guard let d = addWeekdays(Int(n), to: date) else { return nil }
+                date = d
             }
             guard TimeCal.inRange(date) else { return nil }
         }
@@ -148,7 +180,7 @@ struct DateParser {
     func parse(_ raw: String, explicit: Bool) -> ParsedDate? {
         var s = raw.trimmingCharacters(in: .whitespaces).lowercased()
         if s.hasPrefix("on ") { s = String(s.dropFirst(3)) }
-        let termPattern = #"(?:\s*(?:\+|-|plus|minus)\s*(?:\d+(?:\.\d+)?(?:e[+-]?\d{1,2})?\s*|(?:an?|one)\s+)(?:"# + Self.unitAlt + #")\b)+"#
+        let termPattern = #"(?:\s*(?:\+|-|plus|minus)\s*(?:[0-9]+(?:\.[0-9]+)?(?:e[+-]?[0-9]{1,2})?\s*|(?:an?|one)\s+)(?:"# + Self.unitAlt + #")\b)+"#
         if let g = ToolSupport.match("(.*?)(" + termPattern + ")", in: s) {
             let base = g[0].trimmingCharacters(in: .whitespaces)
             guard let terms = parseTerms(g[1], signed: true) else { return nil }
@@ -205,7 +237,7 @@ struct DateParser {
         if let g = ToolSupport.match("(?:(next|last|previous|this)\\s+)?(\(Self.weekdayAlt))(?:\\s+(?:at\\s+)?(.+))?", in: s) {
             let mod = g[0]
             if mod.isEmpty && !g[1].hasSuffix("day") { return nil }
-            let target = Self.weekdayNames[g[1]]!
+            guard let target = Self.weekdayNames[g[1]] else { return nil }
             let today = startOfDay(now)
             let diff = (target - (TimeCal.civil(today, zone).weekday + 1) + 7) % 7
             let delta: Int
@@ -226,21 +258,26 @@ struct DateParser {
     }
 
     func parseAbsolute(_ s: String, explicit: Bool) -> ParsedDate? {
-        // ISO 8601 with optional time and offset
-        if let g = ToolSupport.match(#"(\d{4})-(\d{2})-(\d{2})(?:[t ]\s*(\d{1,2}):(\d{2})(?::(\d{2}))?(?:\.\d+)?\s*(z|[+-]\d{2}(?::?\d{2})?)?)?"#, in: s) {
+        // ISO 8601 with optional time, fraction and offset
+        if let g = ToolSupport.match(#"([0-9]{4})-([0-9]{2})-([0-9]{2})(?:[t ]\s*([0-9]{1,2}):([0-9]{2})(?::([0-9]{2}))?(\.[0-9]+)?\s*(z|[+-][0-9]{2}(?::?[0-9]{2})?)?)?"#, in: s) {
+            guard let y = Int(g[0]), let mo = Int(g[1]), let d = Int(g[2]) else { return nil }
             let hasTime = !g[3].isEmpty
+            let h = Int(g[3]) ?? 0, mi = Int(g[4]) ?? 0, sec = Int(g[5]) ?? 0
             var z = zone
-            if !g[6].isEmpty {
-                if g[6] == "z" { z = TimeZone(secondsFromGMT: 0)! }
-                else {
-                    let digits = g[6].dropFirst().replacingOccurrences(of: ":", with: "")
-                    let hh = Int(digits.prefix(2)) ?? 0, mm = digits.count > 2 ? Int(digits.suffix(2)) ?? 0 : 0
-                    z = TimeZone(secondsFromGMT: (hh * 3600 + mm * 60) * (g[6].hasPrefix("-") ? -1 : 1)) ?? zone
-                }
+            if g[7] == "z" {
+                z = TimeZone(secondsFromGMT: 0) ?? zone
+            } else if !g[7].isEmpty {
+                let digits = g[7].dropFirst().replacingOccurrences(of: ":", with: "")
+                guard let hh = Int(digits.prefix(2)), let mm = digits.count > 2 ? Int(digits.suffix(2)) : 0,
+                      hh * 60 + mm <= 14 * 60, mm < 60,
+                      let fixed = TimeZone(secondsFromGMT: (hh * 3600 + mm * 60) * (g[7].hasPrefix("-") ? -1 : 1)) else { return nil }
+                z = fixed
             }
-            guard let d = makeDate(Int(g[0])!, Int(g[1])!, Int(g[2])!, Int(g[3]) ?? 0, Int(g[4]) ?? 0, Int(g[5]) ?? 0, in: z),
-                  (Int(g[3]) ?? 0) < 24, (Int(g[4]) ?? 0) < 60 else { return nil }
-            return ParsedDate(date: d, hasTime: hasTime)
+            guard var date = makeDate(y, mo, d, h, mi, sec, in: z) else { return nil }
+            if !g[6].isEmpty, let frac = Double("0" + g[6]) { date = date.addingTimeInterval(frac) }
+            var parsed = ParsedDate(date: date, hasTime: hasTime)
+            if g[7].isEmpty { parsed.wall = (y, mo, d, h, mi) }
+            return parsed
         }
         var datePart = s
         var clock: (Int, Int, Int)?
@@ -251,7 +288,10 @@ struct DateParser {
         guard let (day, implicit) = parseDay(datePart, explicit: explicit || clock != nil) else { return nil }
         if let c = clock {
             guard let d = setClock(day, c) else { return nil }
-            return ParsedDate(date: d, hasTime: true, yearImplicit: implicit)
+            let civil = TimeCal.civil(day, zone)
+            var parsed = ParsedDate(date: d, hasTime: true, yearImplicit: implicit)
+            parsed.wall = (civil.y, civil.m, civil.d, c.0, c.1)
+            return parsed
         }
         return ParsedDate(date: day, hasTime: false, yearImplicit: implicit)
     }
@@ -259,19 +299,27 @@ struct DateParser {
     /// A calendar day (start of day): ISO, numeric d/m/Y styles, or "31 December, 2021".
     func parseDay(_ s: String, explicit: Bool) -> (Date, Bool)? {
         let y0 = TimeCal.civil(now, zone).y
-        if let g = ToolSupport.match(#"(\d{4})-(\d{2})-(\d{2})"#, in: s) {
-            return makeDate(Int(g[0])!, Int(g[1])!, Int(g[2])!).map { ($0, false) }
+        if let g = ToolSupport.match(#"([0-9]{4})-([0-9]{2})-([0-9]{2})"#, in: s) {
+            guard let y = Int(g[0]), let m = Int(g[1]), let d = Int(g[2]) else { return nil }
+            return makeDate(y, m, d).map { ($0, false) }
         }
-        if explicit, let g = ToolSupport.match(#"(\d{1,2})([/.-])(\d{1,2})\2(\d{4})"#, in: s) {
-            let a = Int(g[0])!, b = Int(g[2])!, y = Int(g[3])!
+        if explicit, let g = ToolSupport.match(#"([0-9]{1,2})([/.-])([0-9]{1,2})\2([0-9]{4})"#, in: s) {
+            guard let a = Int(g[0]), let b = Int(g[2]), let y = Int(g[3]) else { return nil }
             let dayFirst = g[1] != "/" || a > 12
             let (d, m) = dayFirst ? (a, b) : (b, a)
             if let date = makeDate(y, m, d) ?? makeDate(y, d, m) { return (date, false) }
             return nil
         }
+        if let (m, d) = Self.holidays[s.replacingOccurrences(of: "’", with: "'")] {
+            return makeDate(y0, m, d).map { ($0, true) }
+        }
+        if explicit, let g = ToolSupport.match(#"([0-9]{1,2})/([0-9]{1,2})"#, in: s), let a = Int(g[0]), let b = Int(g[1]) {
+            let (m, d) = a > 12 ? (b, a) : (a, b)
+            return makeDate(y0, m, d).map { ($0, true) }
+        }
         let ord = #"(?:st|nd|rd|th)?"#
-        if let g = ToolSupport.match("(\\d{1,2})\(ord)\\s+(?:of\\s+)?(\(Self.monthAlt))\\.?(?:,?\\s*(\\d{4}))?", in: s)
-            ?? ToolSupport.match("(\(Self.monthAlt))\\.?\\s+(\\d{1,2})\(ord)(?:,?\\s*(\\d{4}))?", in: s).map({ [$0[1], $0[0], $0[2]] }) {
+        if let g = ToolSupport.match("([0-9]{1,2})\(ord)\\s+(?:of\\s+)?(\(Self.monthAlt))\\.?(?:,?\\s*([0-9]{4}))?", in: s)
+            ?? ToolSupport.match("(\(Self.monthAlt))\\.?\\s+([0-9]{1,2})\(ord)(?:,?\\s*([0-9]{4}))?", in: s).map({ [$0[1], $0[0], $0[2]] }) {
             guard let m = Self.monthNames[g[1]], let d = Int(g[0]) else { return nil }
             let y = Int(g[2]) ?? y0
             return makeDate(y, m, d).map { ($0, g[2].isEmpty) }

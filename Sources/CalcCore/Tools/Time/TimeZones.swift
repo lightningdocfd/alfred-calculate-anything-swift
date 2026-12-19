@@ -84,7 +84,7 @@ enum ZoneResolver {
         if let secs = abbreviations[upper], let z = TimeZone(secondsFromGMT: secs) {
             return ResolvedZone(zone: z, label: upper, note: notes[upper])
         }
-        if let g = ToolSupport.match(#"(utc|gmt)\s*([+-])\s*(\d{1,2})(?::?(\d{2}))?"#, in: t),
+        if let g = ToolSupport.match(#"(utc|gmt)\s*([+-])\s*([0-9]{1,2})(?::?([0-9]{2}))?"#, in: t),
            let h = Int(g[2]) {
             let m = Int(g[3]) ?? 0
             guard h <= 14, m < 60 else { return nil }

@@ -78,6 +78,7 @@ enum TimeCal {
     /// Adds days, months or years to the local wall-clock reading (months clamp to month end), resolving the result like `resolve`.
     static func add(_ unit: Calendar.Component, _ n: Int, to date: Date, in zone: TimeZone) -> Date? {
         guard abs(n) < 100_000_000 else { return nil }
+        if n == 0 { return date }
         let c = civil(date, zone)
         let frac = date.timeIntervalSince1970 - date.timeIntervalSince1970.rounded(.down)
         var (y, m, d) = (c.y, c.m, c.d)
