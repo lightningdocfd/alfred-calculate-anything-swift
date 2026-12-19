@@ -145,11 +145,10 @@ public struct TimeTool: Tool {
         if let g = ToolSupport.match(#"(?:unix\s+)?(?:timestamp|epoch|unix)\s+(?:of\s+)?(.+)"#, in: q) { source = g[0] }
         else if let g = ToolSupport.match(#"(.+?)\s+(?:to|in|as)\s+(?:a\s+)?(?:unix\s+)?(?:timestamp|epoch|unix|ts)"#, in: q) { source = g[0] }
         guard let text = source else { return nil }
-        let parsed = text == "now" ? nil : x.parser.parse(text, explicit: true)
-        guard let d = text == "now" ? x.now : parsed?.date, TimeCal.inRange(d) else { return nil }
+        guard let d = text == "now" ? x.now : x.parser.parse(text, explicit: true)?.date, TimeCal.inRange(d) else { return nil }
         let ts = String(stamp(d))
         let sub = String(format: ToolSupport.tr(x.strings, "unix_timestamp_of", "Unix timestamp of %@"), plainDate(d, x))
-        let millis = ts + String(format: "%03d", parsed?.millis ?? 0)
+        let millis = String(Int64((d.timeIntervalSince1970 * 1000).rounded()))
         return [row(ts, sub, raw: ts, x), row(millis, ToolSupport.tr(x.strings, "milliseconds", "Milliseconds"), raw: millis, x)]
     }
 
@@ -176,7 +175,8 @@ public struct TimeTool: Tool {
                 let s = TimeCal.startOfDay(from, zone)
                 return TimeCal.add(.day, 1, to: s, in: zone).map { (s, $0) }
             case "hour":
-                let s = TimeCal.resolve(c.y, c.m, c.d, c.h, 0, 0, in: zone)
+                let t = from.timeIntervalSince1970
+                let s = Date(timeIntervalSince1970: t - Double(c.mi * 60 + c.s) - (t - t.rounded(.down)))
                 return (s, s.addingTimeInterval(3600))
             default: return nil
             }
@@ -211,7 +211,10 @@ public struct TimeTool: Tool {
         guard var target = bareYear.flatMap({ y in x.parser.makeDate(y, 1, 1).map { ParsedDate(date: $0, hasTime: false) } })
                 ?? x.parser.parse(g[2], explicit: true) ?? leapDay(g[2], until: until, x) else { return nil }
         let dayOf: (Date) -> Int = { let c = TimeCal.civil($0, x.zone); return TimeCal.daysFromCivil(c.y, c.m, c.d) }
-        if target.yearImplicit {
+        let targetCivil = TimeCal.civil(target.date, x.zone)
+        if target.yearImplicit, targetCivil.m == 2, targetCivil.d == 29, let leap = leapDay(g[2], until: until, x) {
+            target = leap
+        } else if target.yearImplicit {
             // a date without a time is "past" only once its whole day has gone
             let before = target.hasTime ? target.date < x.now : dayOf(target.date) < dayOf(x.now)
             let after = target.hasTime ? target.date > x.now : dayOf(target.date) > dayOf(x.now)
@@ -269,17 +272,21 @@ public struct TimeTool: Tool {
                 row(plural(days, "day", x), ToolSupport.tr(x.strings, "total_days", "Total days"), copy: String(days), raw: String(days), x)]
     }
 
-    /// "feb 29" without a year: the next leap day for until, the latest past one for since.
+    /// "feb 29" (optionally with a clock time) without a year: the next leap day for until, the latest past one for since.
     private func leapDay(_ text: String, until: Bool, _ x: Env) -> ParsedDate? {
         let m = #"(?:feb|february)\.?"#
-        guard ToolSupport.match("^(?:29(?:st|nd|rd|th)?\\s+(?:of\\s+)?\(m)|\(m)\\s+29(?:st|nd|rd|th)?)$", in: text.trimmingCharacters(in: .whitespaces)) != nil else { return nil }
+        let day = "(?:29(?:st|nd|rd|th)?\\s+(?:of\\s+)?\(m)|\(m)\\s+29(?:st|nd|rd|th)?)"
+        guard let g = ToolSupport.match("^\(day)(?:,?\\s+(?:at\\s+)?(\(DateParser.clockPattern)))?$", in: text.trimmingCharacters(in: .whitespaces)) else { return nil }
+        let clock = g[0].isEmpty ? nil : DateParser.parseClock(g[0])
+        if !g[0].isEmpty, clock == nil { return nil }
         let now = TimeCal.civil(x.now, x.zone)
         let today = TimeCal.daysFromCivil(now.y, now.m, now.d)
         let years = until ? Array(now.y...(now.y + 8)) : Array(stride(from: now.y, through: now.y - 8, by: -1))
         for y in years where TimeCal.isLeap(y) {
-            let leap = TimeCal.daysFromCivil(y, 2, 29)
-            guard until ? leap >= today : leap <= today, let d = x.parser.makeDate(y, 2, 29) else { continue }
-            return ParsedDate(date: d, hasTime: false)
+            guard let d = x.parser.makeDate(y, 2, 29), let at = clock.map({ x.parser.setClock(d, $0) }) ?? d else { continue }
+            let ok = clock == nil ? (until ? TimeCal.daysFromCivil(y, 2, 29) >= today : TimeCal.daysFromCivil(y, 2, 29) <= today)
+                                  : (until ? at >= x.now : at <= x.now)
+            if ok { return ParsedDate(date: at, hasTime: clock != nil) }
         }
         return nil
     }
@@ -376,7 +383,8 @@ public struct TimeTool: Tool {
         var q = q0
         if let g = ToolSupport.match(#"(?:what(?:'s| is)?\s+(?:the\s+)?)?(?:current\s+)?time(?:\s+is\s+it)?\s+(?:in|at)\s+(.+)"#, in: q) {
             if x.parser.parseTerms(g[0], signed: false) != nil { return nil }
-            let hops = Self.hopSplit(g[0])
+            var hops = Self.hopSplit(g[0])
+            if hops.count == 1, let c = ToolSupport.match(#"(.+?)\s+in\s+(.+)"#, in: g[0]), ZoneResolver.resolve(c[0]) != nil { hops = [c[0], c[1]] }
             if hops.count > 1, let from = ZoneResolver.resolve(hops[0]) {
                 return convert(instant: x.now, src: from, isNow: true, targets: hops.dropFirst().joined(separator: ","), explicit: true, x)
             }
@@ -384,7 +392,7 @@ public struct TimeTool: Tool {
         }
         if q.hasPrefix("time ") { q = String(q.dropFirst(5)) }
         // "3pm in new york to tokyo" reads as "3pm new york to tokyo"
-        if let g = ToolSupport.match(#"(.+?)\s+in\s+(.+?)\s+(?:to|into|->)\s+(.+)"#, in: q), ZoneResolver.resolve(g[1]) != nil,
+        if let g = ToolSupport.match(#"(.+?)\s+in\s+(.+?)\s+(?:to|into|in|->)\s+(.+)"#, in: q), ZoneResolver.resolve(g[1]) != nil,
            DateParser.parseClock(g[0]) != nil || ToolSupport.match("(?:.+\\s+)?(?:at\\s+)?(\(DateParser.clockPattern))", in: g[0]) != nil {
             q = g[0] + " " + g[1] + " to " + g[2]
         }
