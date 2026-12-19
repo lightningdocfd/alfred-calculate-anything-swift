@@ -33,6 +33,7 @@ struct MathParser {
     private let settings: Settings
     private(set) var sawOperation = false
     private var depth = 0
+    private var loneHex: (start: Int, end: Int, value: Int64)?
     private static let maxDepth = 100
 
     init(_ chars: [Character], settings: Settings) { self.chars = chars; self.settings = settings }
@@ -56,13 +57,28 @@ struct MathParser {
     private mutating func peek() -> Character? { skipSpaces(); return pos < chars.count ? chars[pos] : nil }
 
     private mutating func expression() throws -> Double {
+        skipSpaces()
+        let start = pos
         var v = try term()
+        var exact = exactHex(from: start)
         while let c = peek(), c == "+" || c == "-" {
-            pos += 1; sawOperation = true
-            let r = try term(percentOf: v)
-            v = c == "+" ? v + r : v - r
+            v = try addTerm(c, to: v, exact: &exact)
         }
         return v
+    }
+
+    /// Consumes the `+`/`-` at `pos` and its term; sums of hex literals stay exact past 2^53 (tracked in `exact`).
+    @inline(never)
+    private mutating func addTerm(_ c: Character, to v: Double, exact: inout Int64?) throws -> Double {
+        pos += 1; sawOperation = true
+        skipSpaces()
+        let start = pos
+        let r = try term(percentOf: v)
+        if let a = exact, let b = exactHex(from: start) {
+            let (sum, overflow) = c == "+" ? a.addingReportingOverflow(b) : a.subtractingReportingOverflow(b)
+            exact = overflow ? nil : sum
+        } else { exact = nil }
+        return exact.map { Double($0) } ?? (c == "+" ? v + r : v - r)
     }
 
     /// True when the "%" at `pos` is a postfix percent rather than modulo: nothing that starts an operand follows it.
@@ -132,9 +148,11 @@ struct MathParser {
         }
     }
 
-    /// Exact remainder; a result within float noise of 0 or of the divisor (0.3 % 0.1) is 0.
+    /// Exact remainder for whole numbers and huge quotients; otherwise a result within float noise of 0 or of the divisor (0.3 % 0.1) is 0.
     private static func remainder(_ v: Double, _ r: Double) -> Double {
         let rem = v.truncatingRemainder(dividingBy: r)
+        if v == v.rounded(), r == r.rounded() { return rem }
+        if abs(v / r) > 4_503_599_627_370_496 { return rem }
         let tolerance = 8 * Double.ulpOfOne * max(abs(v), abs(r))
         return abs(rem) <= tolerance || abs(abs(rem) - abs(r)) <= tolerance ? 0 : rem
     }
@@ -225,10 +243,27 @@ struct MathParser {
 
     /// 0x-prefixed hex digits (ASCII only) as a number.
     private mutating func hexLiteral() -> Double {
+        let start = pos
         pos += 2
-        var v = 0.0
-        while pos < chars.count, chars[pos].isASCII, let d = chars[pos].hexDigitValue { v = v * 16 + Double(d); pos += 1 }
-        return v
+        var exact: UInt64? = 0
+        var approx = 0.0
+        while pos < chars.count, chars[pos].isASCII, let d = chars[pos].hexDigitValue {
+            approx = approx * 16 + Double(d)
+            if let e = exact {
+                let (m, o1) = e.multipliedReportingOverflow(by: 16)
+                let (a, o2) = m.addingReportingOverflow(UInt64(d))
+                exact = o1 || o2 ? nil : a
+            }
+            pos += 1
+        }
+        loneHex = exact.flatMap { $0 <= UInt64(Int64.max) ? (start, pos, Int64($0)) : nil }
+        return exact.map { Double($0) } ?? approx
+    }
+
+    /// The exact integer when the term just parsed (from `start`) is a single hex literal, else nil.
+    private func exactHex(from start: Int) -> Int64? {
+        guard let h = loneHex, h.start == start, chars[h.end..<pos].allSatisfy(\.isWhitespace) else { return nil }
+        return h.value
     }
 
     private mutating func numberLiteral() throws -> Double {
@@ -244,6 +279,11 @@ struct MathParser {
         if pos < chars.count, let mult = Self.suffixes[chars[pos]],
            pos + 1 >= chars.count || !chars[pos + 1].isLetter {
             v *= mult; pos += 1; sawOperation = true
+        }
+        // a constant or function glued to the number ("2pi", "2sin(0)") binds tighter than * and /
+        if pos < chars.count, !chars[pos].isWhitespace, chars[pos].isLetter || chars[pos] == "π", startsImplicitOperand(chars[pos]) {
+            sawOperation = true
+            v *= try power()
         }
         return v
     }

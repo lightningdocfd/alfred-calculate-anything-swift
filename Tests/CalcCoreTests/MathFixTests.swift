@@ -99,7 +99,7 @@ final class MathFixTests: XCTestCase {
         XCTAssertEqual(first("1.2345 + 1", s), "2,23")
         XCTAssertEqual(first("1.234 + 1", s), "1.235")
         XCTAssertEqual(first("1.234.567 + 1", s), "1.234.568")
-        XCTAssertEqual(NumberFormat.parse("12,3456", settings: Settings()), 12.3456)
+        XCTAssertNil(NumberFormat.parse("12,3456", settings: Settings()))
     }
 
     func testDataRates() {

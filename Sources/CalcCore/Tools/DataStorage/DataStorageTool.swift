@@ -38,13 +38,26 @@ public struct DataStorageTool: Tool {
         return u
     }()
 
+    /// Case-exact spellings: Mb, Gb, Tb, Kb are bits; MB, GB, TB, kB, KB are bytes. All-lowercase "kb", "mb", "gb" stay bytes.
+    private static let caseExact: [String: Unit] = {
+        var d: [String: Unit] = [:]
+        for (i, p) in ["k", "M", "G", "T", "P", "E", "Z", "Y"].enumerated() {
+            let bits = Unit(label: ["kbit", "Mbit", "Gbit", "Tbit", "Pbit", "Ebit", "Zbit", "Ybit"][i], bytes: pow(1000, Double(i + 1)) / 8)
+            let bytes = Unit(label: ["kB", "MB", "GB", "TB", "PB", "EB", "ZB", "YB"][i], bytes: pow(1000, Double(i + 1)))
+            if p != "k" { d[p + "b"] = bits }
+            d[p + "B"] = bytes
+        }
+        d["Kb"] = Unit(label: "kbit", bytes: 125); d["KB"] = d["kB"]
+        return d
+    }()
+
     public func evaluate(_ query: String, context: Context) async -> [AlfredItem]? {
         let verdict = ScaleFormat.check(query)
         if verdict == .skip { return nil }
-        let q = ToolSupport.normalize(query)
+        let q = query.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
         let pattern = "(\(ToolSupport.number))\\s*([a-z]+)\\s*(?:(?:to|in|as|=)\\s*)?([a-z]+)"
         guard let g = ToolSupport.match(pattern, in: q),
-              let from = Self.units[g[1]], let to = Self.units[g[2]] else { return nil }
+              let from = Self.caseExact[g[1]] ?? Self.units[g[1].lowercased()], let to = Self.caseExact[g[2]] ?? Self.units[g[2].lowercased()] else { return nil }
         guard verdict == .ok, let amount = NumberFormat.parse(g[0], settings: context.settings) else {
             return verdict == .overflow || ScaleFormat.overflowing(g[0]) ? [ScaleFormat.invalid(context.strings)] : nil
         }

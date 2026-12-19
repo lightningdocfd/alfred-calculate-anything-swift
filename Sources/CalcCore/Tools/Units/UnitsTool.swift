@@ -45,7 +45,7 @@ public struct UnitsTool: Tool {
 
     /// "10 km", "1 lb", "100 f": a few common conversions for an amount with no target unit.
     private static func defaultConversions(amount: Double, unitText: String, query: String, context: Context) -> [AlfredItem]? {
-        var found = UnitsTable.candidates(unitText).filter { UnitsTable.defaultTargets[$0.id] != nil }
+        var found = UnitsTable.candidates(unitText).filter { defaultIds(for: $0) != nil }
         if found.contains(where: { $0.id == "knot" }) { found.removeAll { $0.id == "kilonewton" } }
         guard !found.isEmpty, amount.isFinite else { return nil }
         // "10k", "5m", "2b", "3t" with no space are number suffixes, not units
@@ -56,7 +56,7 @@ public struct UnitsTool: Tool {
         let ambiguous = found.count > 1
         var items: [AlfredItem] = []
         for from in found {
-            let ids = UnitsTable.defaultTargets[from.id] ?? []
+            let ids = defaultIds(for: from) ?? []
             for id in ambiguous ? Array(ids.prefix(1)) : ids {
                 guard let to = UnitsTable.byId[id] else { continue }
                 var rows = Self.rows(amount: amount, from: from, to: to, context: context, fractions: false)
@@ -66,6 +66,11 @@ public struct UnitsTool: Tool {
             }
         }
         return items.isEmpty ? nil : items
+    }
+
+    /// Default targets for a unit; a prefixed SI unit ("Mm", "mJ") uses its base unit's.
+    private static func defaultIds(for unit: UnitDef) -> [String]? {
+        UnitsTable.defaultTargets[unit.id] ?? unit.baseId.flatMap { UnitsTable.defaultTargets[$0] }
     }
 
     // MARK: parsing
@@ -198,21 +203,28 @@ public struct UnitsTool: Tool {
             whole.append(w)
             remaining = (remaining - w) * unit.factor / parts[i + 1].factor
         }
+        guard remaining.isFinite, remaining < 1e15, whole.allSatisfy({ $0.isFinite && $0 < 1e15 }) else { return [ScaleFormat.invalid(context.strings)] }
         var last = Double(NumberFormat.plain(ScaleFormat.clean(remaining), decimals: decimals)) ?? remaining
         // a remainder that rounds up to a whole larger unit carries into it
         for i in stride(from: parts.count - 1, to: 0, by: -1) {
-            let ratio = (parts[i - 1].factor / parts[i].factor).rounded()
+            let ratio = parts[i - 1].factor / parts[i].factor
             let carried = i == parts.count - 1 ? last : whole[i]
-            guard carried >= ratio else { break }
+            guard carried >= ratio * (1 - 1e-12) else { break }
             if i == parts.count - 1 { last = 0 } else { whole[i] = 0 }
             whole[i - 1] += 1
         }
         var s0 = context.settings; s0.decimals = 0
-        var pieces = whole.enumerated().map { "\(NumberFormat.display($1, settings: s0)) \(parts[$0].symbol)" }
-        pieces.append("\(ScaleFormat.show(last, context.settings)) \(parts[parts.count - 1].symbol)")
+        var pieces = whole.enumerated().map { "\(NumberFormat.display($1, settings: s0)) \(compositeLabel(parts[$0]))" }
+        pieces.append("\(ScaleFormat.show(last, context.settings)) \(compositeLabel(parts[parts.count - 1]))")
         let title = (amount < 0 ? "-" : "") + pieces.joined(separator: " ")
         let total = convert(amount, from: from, to: parts[parts.count - 1])
         return [.value(title: title, copy: title, raw: ScaleFormat.raw(total, decimals: 10), withUnit: title, strings: context.strings)]
+    }
+
+    /// Short symbol for a composite row part: time units use h, min, s instead of their long names.
+    private static func compositeLabel(_ unit: UnitDef) -> String {
+        let short = ["s": "s", "ms": "ms", "μs": "μs", "ns": "ns", "min": "min", "hr": "h", "day": "d", "week": "wk", "month": "mo", "year": "yr"]
+        return unit.dim == .time ? short[unit.id] ?? unit.symbol : unit.symbol
     }
 
     // MARK: conversion
