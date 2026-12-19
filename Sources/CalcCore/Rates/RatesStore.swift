@@ -151,7 +151,7 @@ extension RatesService {
 }
 
 /// A lock-protected value shared between concurrent tasks.
-final class Box<T>: @unchecked Sendable {
+final class Box<T: Sendable>: @unchecked Sendable {
     private let lock = NSLock()
     private var value: T
     init(_ value: T) { self.value = value }

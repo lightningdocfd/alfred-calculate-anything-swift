@@ -71,7 +71,7 @@ public struct DataStorageTool: Tool {
         let verdict = ScaleFormat.check(query)
         if verdict == .skip { return nil }
         let q = query.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
-        let pattern = "(\(ToolSupport.number))\\s*([a-z]+)\\s*(?:(?:to|in|as|=)\\s*)?([a-z]+)"
+        let pattern = "(\(ToolSupport.signedNumber))\\s*([a-z]+)\\s*(?:(?:to|in|as|=)\\s*)?([a-z]+)"
         guard let g = ToolSupport.match(pattern, in: q),
               let from = Self.resolve(g[1], otherIsBits: Self.isCasedBits(g[2])), let to = Self.resolve(g[2], otherIsBits: Self.isCasedBits(g[1])) else { return nil }
         guard verdict == .ok, let amount = NumberFormat.parse(g[0], settings: context.settings) else {

@@ -67,7 +67,7 @@ enum ColorMath {
             return fromLab(v[0], v[1], v[2], alpha(3))
         case "lch":
             guard n == 3 || n == 4 else { return nil }
-            let rad = v[2] * .pi / 180
+            let rad = v[2].truncatingRemainder(dividingBy: 360) * .pi / 180
             return fromLab(v[0], v[1] * cos(rad), v[1] * sin(rad), alpha(3))
         case "xyz":
             guard n == 3 || n == 4 else { return nil }

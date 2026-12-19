@@ -12,7 +12,7 @@ final class ReviewFixNumberTests: XCTestCase {
         XCTAssertEqual(NumberFormat.parse("12,34,567", settings: s), 1234567)
         XCTAssertEqual(NumberFormat.parse("1,00,000", settings: s), 100000)
         XCTAssertEqual(NumberFormat.parse("12,34,567.5", settings: s), 1234567.5)
-        for bad in ["1,2,3,4", "1,,2", "123,45,678", "1,234,56"] { XCTAssertNil(NumberFormat.parse(bad, settings: s), bad) }
+        for bad in ["1,2,3,4", "1,,2", "12,3456", "123,45,678", "1,234,56"] { XCTAssertNil(NumberFormat.parse(bad, settings: s), bad) }
     }
 
     func testIndianInputInTools() async {

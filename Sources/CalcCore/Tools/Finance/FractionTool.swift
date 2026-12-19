@@ -19,8 +19,12 @@ public struct FractionTool: Tool {
         func add(_ o: Frac, _ sign: Int) -> Frac? {
             let g = Self.gcd(d, o.d)
             let (da, o1) = (o.d / g).multipliedReportingOverflow(by: n), (db, o2) = (d / g).multipliedReportingOverflow(by: sign * o.n)
-            let (num, o3) = da.addingReportingOverflow(db), (den, o4) = (d / g).multipliedReportingOverflow(by: o.d)
-            return o1 || o2 || o3 || o4 ? nil : Frac(num, den)
+            let (num, o3) = da.addingReportingOverflow(db)
+            guard !o1, !o2, !o3, num != Int.min else { return nil }
+            // gcd(num, den) divides g, so cancelling it first keeps the denominator in range
+            let g2 = Self.gcd(abs(num), g)
+            let (den, o4) = (d / g).multipliedReportingOverflow(by: o.d / g2)
+            return o4 ? nil : Frac(num / g2, den)
         }
         /// Product with cross-cancelled factors.
         func mul(_ o: Frac) -> Frac? {
@@ -85,7 +89,7 @@ public struct FractionTool: Tool {
         return items
     }
 
-    /// Best rational approximation with a denominator up to maxDen, within a relative error of 1e-6.
+    /// Best rational approximation with a denominator up to maxDen, within a relative error of 1e-5.
     static func approximate(_ x: Double, maxDen: Int) -> Frac? {
         guard x.isFinite, x != 0 else { return nil }
         var (h0, h1, k0, k1) = (0.0, 1.0, 1.0, 0.0)

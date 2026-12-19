@@ -13,6 +13,7 @@
 - Fixed: time amounts with a decimal comma (`time +1,5 days`), chained offsets (`time +1 week 2 days`), `end of <day>` when midnight is skipped by DST, a note on a date the zone skipped, `3pm on <date> <zone> to <zone>`, and business days that count today, `feb 29` and skipped days correctly
 - Fixed: typing `--refresh` into a calc keyword no longer runs a refresh and prints plain text; script filters call `./calc -- "$1"` and `calc` stops reading flags after `--`
 - Fixed: scientific results follow the decimal-comma setting; `sin(pi)`-style float noise shows 0; `1e30 % 0.1` and other modulo with a huge quotient are exact; hex sums stay exact through Int64 overflow; `20%^2`; `1e-8 lakh`; the largest finite value no longer formats as `inf`; tiny crypto amounts show in scientific form instead of 0; `kr` works for coins and an offline `kr` query shows one error
+- Fixed: fraction sums whose reduced denominator fits no longer fail (`frac 1/4000000000000000000 + 1/6000000000000000000`); compound interest at tiny rates keeps its interest; huge LCH hues wrap; negative data sizes (`-5 GB to MB`) convert; `Box` requires a `Sendable` value
 - Fixed: `Tests/golden/compare.sh` build path and exit status; issue templates no longer ask for API keys; README quarantine step is scoped to this workflow
 
 ### v4.0.7

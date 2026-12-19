@@ -16,14 +16,15 @@ public struct InterestTool: Tool {
               p.deposit >= 0, p.deposit <= 1e12, p.principal > 0 || p.deposit > 0 else { return [ToolSupport.invalidInput(str)] }
 
         let r = p.rate / 100
-        let apy = p.perYear.isInfinite ? exp(r) - 1 : pow(1 + r / p.perYear, p.perYear) - 1
-        let growth = pow(1 + apy, p.years)
+        // log1p/expm1 keep tiny rates from rounding away
+        let apy = p.perYear.isInfinite ? expm1(r) : expm1(p.perYear * log1p(r / p.perYear))
+        let growth = exp(p.years * log1p(apy))
         var balance = p.principal * growth
         var contributed = p.principal
         if p.deposit > 0 {
             let periods = p.depositsMonthly ? p.years * 12 : p.years
-            let i = p.depositsMonthly ? pow(1 + apy, 1.0 / 12) - 1 : apy
-            let annuity = i == 0 ? periods : (pow(1 + i, periods) - 1) / i
+            let i = p.depositsMonthly ? expm1(log1p(apy) / 12) : apy
+            let annuity = i == 0 ? periods : expm1(periods * log1p(i)) / i
             balance += p.deposit * annuity
             contributed += p.deposit * periods
         }
