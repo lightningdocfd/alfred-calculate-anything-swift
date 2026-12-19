@@ -18,13 +18,11 @@ extension RatesService {
         return age >= 0 && age < ttl
     }
 
-    func stamp(_ t: RateTable, _ code: String) -> Date { t.stamps?[code] ?? t.refreshedAt ?? t.fetchedAt }
-
-    func oldestStamp(_ t: RateTable) -> Date { t.rates.keys.map { stamp(t, $0) }.min() ?? t.fetchedAt }
+    static func nanos(_ seconds: Double) -> UInt64 { UInt64(max(seconds, 0) * 1e9) }
 
     func staleOrThrow(_ cached: RateTable?, _ what: String) throws -> RateTable {
         guard var c = cached else { throw RatesError.unavailable("No \(what) rates: network unavailable and nothing cached") }
-        c.stale = true
+        c.stale = true; c.staleCodes = nil
         return c
     }
 
@@ -52,7 +50,7 @@ extension RatesService {
     }
 
     func writeCache(_ table: RateTable, _ name: String) {
-        var t = table; t.stale = false
+        var t = table; t.stale = false; t.staleCodes = nil
         let enc = JSONEncoder(); enc.dateEncodingStrategy = .iso8601; enc.outputFormatting = [.sortedKeys]
         guard let data = try? enc.encode(t) else { return }
         try? FileManager.default.createDirectory(at: dataDir, withIntermediateDirectories: true)
@@ -61,33 +59,67 @@ extension RatesService {
 
     // MARK: Locking
 
-    /// Holds an advisory flock on a lockfile in the data directory while `body` runs.
-    func withLock<T>(_ name: String, _ body: () -> T) -> T {
+    /// Runs `body` under an advisory flock on a lockfile in the data directory; nil when it is not acquired within `lockWait`.
+    func withLock<T>(_ name: String, _ body: () -> T) -> T? {
         try? FileManager.default.createDirectory(at: dataDir, withIntermediateDirectories: true)
-        let fd = open(dataDir.appendingPathComponent(name).path, O_CREAT | O_RDWR, 0o644)
-        if fd >= 0 { flock(fd, LOCK_EX) }
-        defer { if fd >= 0 { flock(fd, LOCK_UN); close(fd) } }
+        let fd = open(dataDir.appendingPathComponent(name).path, O_CREAT | O_RDWR | O_CLOEXEC, 0o644)
+        guard fd >= 0 else { return nil }
+        defer { close(fd) }
+        let end = Date().addingTimeInterval(lockWait)
+        while flock(fd, LOCK_EX | LOCK_NB) != 0 {
+            guard errno == EWOULDBLOCK, Date() < end else { return nil }
+            usleep(10_000)
+        }
+        defer { flock(fd, LOCK_UN) }
         return body()
     }
 
     // MARK: Background refresh
 
-    /// Launches the detached refresher unless one was started within the backoff window or another process holds the claim.
+    /// Takes the exclusive claim held for the whole of a refresh run: an fd to release, -1 when no claim file can be opened, nil when another refresh holds it.
+    func claimRefresh() -> Int32? {
+        try? FileManager.default.createDirectory(at: dataDir, withIntermediateDirectories: true)
+        let fd = open(dataDir.appendingPathComponent(".refresh.run").path, O_CREAT | O_RDWR | O_CLOEXEC, 0o644)
+        guard fd >= 0 else { return -1 }
+        guard flock(fd, LOCK_EX | LOCK_NB) == 0 else { close(fd); return nil }
+        return fd
+    }
+
+    func releaseRefresh(_ fd: Int32) {
+        guard fd >= 0 else { return }
+        flock(fd, LOCK_UN); close(fd)
+    }
+
+    /// True while another process holds the refresh claim.
+    private func refreshRunning() -> Bool {
+        guard let fd = claimRefresh() else { return true }
+        releaseRefresh(fd)
+        return false
+    }
+
+    /// Launches the detached refresher unless one is running, was started within the backoff window, or another process holds the spawn lock.
     func spawnRefreshIfDue() {
         guard let launcher = refreshLauncher else { return }
         try? FileManager.default.createDirectory(at: dataDir, withIntermediateDirectories: true)
-        let fd = open(dataDir.appendingPathComponent(".refresh.lock").path, O_CREAT | O_RDWR, 0o644)
+        let fd = open(dataDir.appendingPathComponent(".refresh.lock").path, O_CREAT | O_RDWR | O_CLOEXEC, 0o644)
         guard fd >= 0 else { return }
         defer { close(fd) }
         guard flock(fd, LOCK_EX | LOCK_NB) == 0 else { return }
         defer { flock(fd, LOCK_UN) }
+        guard !refreshRunning() else { return }
         let file = dataDir.appendingPathComponent(".lastattempt")
         let t = now().timeIntervalSince1970
         if let s = try? String(contentsOf: file, encoding: .utf8), let last = Double(s.trimmingCharacters(in: .whitespacesAndNewlines)),
            t - last >= 0, t - last < Self.backoff { return }
-        try? String(t).write(to: file, atomically: true, encoding: .utf8)
+        Self.spawnFailed.set(false)
         launcher()
+        guard !Self.spawnFailed.get() else { return }
+        try? String(t).write(to: file, atomically: true, encoding: .utf8)
     }
+
+    /// Set by a launcher whose spawn did not start a process, so no backoff is recorded for it.
+    private static let spawnFailed = Box(false)
+    static func noteSpawnFailure() { spawnFailed.set(true) }
 
     /// Spawns this binary with `--refresh`; nil under tests and inside the refresher itself, where refreshes run in-process.
     public static func defaultLauncher() -> (() -> Void)? {
@@ -95,14 +127,14 @@ extension RatesService {
         guard let exe = Bundle.main.executablePath ?? args.first, !args.contains("--refresh"),
               ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil,
               !exe.contains("xctest") else { return nil }
-        return { spawnDetached(exe) }
+        return { if !spawnDetached(exe) { noteSpawnFailure() } }
     }
 
     /// posix_spawn into a new session with stdio on /dev/null so Alfred killing the parent leaves the refresh running.
-    private static func spawnDetached(_ exe: String) {
+    @discardableResult static func spawnDetached(_ exe: String) -> Bool {
         var attr: posix_spawnattr_t?
         posix_spawnattr_init(&attr)
-        posix_spawnattr_setflags(&attr, Int16(POSIX_SPAWN_SETSID))
+        posix_spawnattr_setflags(&attr, Int16(POSIX_SPAWN_SETSID | POSIX_SPAWN_CLOEXEC_DEFAULT))
         var actions: posix_spawn_file_actions_t?
         posix_spawn_file_actions_init(&actions)
         posix_spawn_file_actions_addopen(&actions, 0, "/dev/null", O_RDONLY, 0)
@@ -111,8 +143,19 @@ extension RatesService {
         var argv: [UnsafeMutablePointer<CChar>?] = [strdup(exe), strdup("--refresh"), nil]
         defer { argv.forEach { free($0) } }
         var pid = pid_t()
-        posix_spawn(&pid, exe, &actions, &attr, argv, environ)
+        let rc = posix_spawn(&pid, exe, &actions, &attr, argv, environ)
         posix_spawn_file_actions_destroy(&actions)
         posix_spawnattr_destroy(&attr)
+        return rc == 0
     }
+}
+
+/// A lock-protected value shared between concurrent tasks.
+final class Box<T>: @unchecked Sendable {
+    private let lock = NSLock()
+    private var value: T
+    init(_ value: T) { self.value = value }
+    func get() -> T { lock.lock(); defer { lock.unlock() }; return value }
+    func set(_ new: T) { lock.lock(); value = new; lock.unlock() }
+    func update(_ change: (inout T) -> Void) { lock.lock(); change(&value); lock.unlock() }
 }

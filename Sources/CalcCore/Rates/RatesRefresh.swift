@@ -11,6 +11,13 @@ public enum RatesRefresh {
     }
 
     public static func run(_ rates: RatesProviding) async -> String {
+        // The claim is held for the whole run so two refreshes never overlap and commit older data over newer.
+        var claim: Int32 = -1
+        if let service = rates as? RatesService {
+            guard let fd = service.claimRefresh() else { return "Rates: refresh already running" }
+            claim = fd
+        }
+        defer { (rates as? RatesService)?.releaseRefresh(claim) }
         async let fiat = describe("Fiat", { try await rates.fiatRates() }, unit: "rates")
         async let crypto = describe("Crypto", { try await rates.cryptoRates(symbols: []) }, unit: "coins")
         return await [fiat, crypto].joined(separator: ". ")

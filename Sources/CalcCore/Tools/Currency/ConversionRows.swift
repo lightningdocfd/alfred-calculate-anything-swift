@@ -29,8 +29,6 @@ enum ConversionRows {
         let s = context.settings
         guard amount.isFinite else { return [invalidRow(context)] }
         let multiple = targets.count > 1
-        let staleTable = [fiat, crypto].compactMap { $0 }.filter { $0.stale }.min { $0.fetchedAt < $1.fetchedAt }
-        let stale = staleTable.map { $0.date ?? dateString($0.fetchedAt) }
         var overflow = false
         var items: [AlfredItem] = []
         for to in targets {
@@ -47,11 +45,24 @@ enum ConversionRows {
                 title: "\(shown) \(to.code)", copy: shown, raw: huge ? scientific(out, settings: nil) : NumberFormat.plain(out, decimals: display.decimals),
                 withUnit: "\(shown) \(to.code)", strings: context.strings)
             item.subtitle = "1 \(from.code) = \(NumberFormat.display(one, settings: rateSettings)) \(to.code)"
-            if let stale { item.subtitle += " (\(text(context, "cached_rates_from", "cached rates from")) \(stale))" }
+            if let stale = staleDate(from, to, fiat: fiat, crypto: crypto) { item.subtitle += " (\(text(context, "cached_rates_from", "cached rates from")) \(stale))" }
             items.append(item)
         }
         if items.isEmpty && overflow { return [invalidRow(context)] }
         return items.isEmpty ? nil : items
+    }
+
+    /// Date of the oldest stale rate this pair uses; nil when every rate it uses is fresh.
+    private static func staleDate(_ from: CurrencyUnit, _ to: CurrencyUnit, fiat: RateTable?, crypto: RateTable?) -> String? {
+        var found: [(Date, String)] = []
+        for unit in [from, to] where unit.isCrypto || unit.code != "USD" {
+            guard let table = unit.isCrypto ? crypto : fiat, table.stale else { continue }
+            if let codes = table.staleCodes, !codes.contains(unit.code) { continue }
+            let stamp = table.stamp(unit.code)
+            let label = table.date.flatMap { stamp >= (table.refreshedAt ?? table.fetchedAt) ? $0 : nil } ?? dateString(stamp)
+            found.append((stamp, label))
+        }
+        return found.min { $0.0 < $1.0 }?.1
     }
 
     private static func invalidRow(_ context: Context) -> AlfredItem {

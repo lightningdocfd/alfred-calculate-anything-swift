@@ -7,7 +7,7 @@ swift build >&2
 BIN="$(swift build --show-bin-path)/calc"
 export alfred_workflow_data="${PWD}/.data/swift"
 APPROVED="Tests/golden/approved_diffs.txt"
-sig='.items|map("\(.title)\t\(.valid // true)\t\(.arg // "")")|join(" | ")'
+sig='.items|map("\(.title)\t\(if .valid == null then true else .valid end)\t\(.arg // "")")|join(" | ")'
 bad=0; seen=()
 while IFS= read -r line; do
   action="$(jq -r .action <<<"${line}")"; query="$(jq -r .query <<<"${line}")"
