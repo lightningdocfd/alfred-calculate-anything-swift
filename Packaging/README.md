@@ -8,7 +8,7 @@
 Packaging/build.sh
 ```
 
-It runs `swift build -c release --arch arm64 --arch x86_64`, checks `lipo -info`, stages `calc`, `info.plist`, `icon.png` and the assets the plist references, ad-hoc signs the binary, zips it and prints the sha256. The root `info.plist` is the workflow definition; it runs `./calc` and has no API-key settings.
+It runs `swift build -c release --arch arm64 --arch x86_64`, checks `lipo -info`, stages `calc`, `info.plist`, `icon.png` and the assets the plist references, ad-hoc signs the binary, zips it and prints the sha256. The root `info.plist` is the workflow definition; every script filter runs `./calc -- "<query>"` (text after `--` is never read as a flag, so typing `--refresh` only searches) and it has no API-key settings.
 
 ## Developer ID signing and notarization
 
@@ -22,9 +22,9 @@ It runs `swift build -c release --arch arm64 --arch x86_64`, checks `lipo -info`
 A workflow downloaded in a browser carries `com.apple.quarantine`, and the extracted `calc` inherits it. With an ad-hoc signature macOS blocks the first run ("cannot be opened") and Alfred shows no results. Fix it once:
 
 ```sh
-xattr -dr com.apple.quarantine ~/Library/Application\ Support/Alfred/Alfred.alfredpreferences/workflows/<this workflow's folder>
+xattr -dr com.apple.quarantine "$HOME/Library/Application Support/Alfred/Alfred.alfredpreferences/workflows/user.workflow.XXXX"
 ```
 
-(or right-click the workflow folder in Alfred, "Open in Terminal", and run `xattr -dr com.apple.quarantine .`). A Developer ID signed and notarized build does not need this.
+Replace `user.workflow.XXXX` with this workflow's folder name (Alfred: right-click the workflow, "Open in Finder"), or right-click the workflow folder in Alfred, "Open in Terminal", and run `xattr -dr com.apple.quarantine .`. A Developer ID signed and notarized build does not need this.
 
 Building needs the Swift 6.0 toolchain or later (Xcode 16 or its command line tools).
