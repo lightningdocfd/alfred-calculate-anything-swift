@@ -40,7 +40,7 @@ Select text in any app and use the Universal Action **Convert with Calculate Any
 
 ## Install
 
-1. Download `CalculateAnything-5.0.2.alfredworkflow` from the [latest release](https://github.com/jheaton141/alfred-calculate-anything-swift/releases/latest), or build it yourself (it needs Swift 5.9 or later and the Xcode command line tools):
+1. Download `CalculateAnything-5.0.2.alfredworkflow` from the [latest release](https://github.com/jheaton141/alfred-calculate-anything-swift/releases/latest), or build it yourself (it needs the Swift 6.0 toolchain or later (Xcode 16 or its command line tools); the package builds in Swift 6 language mode):
 
    ```sh
    zsh Packaging/build.sh

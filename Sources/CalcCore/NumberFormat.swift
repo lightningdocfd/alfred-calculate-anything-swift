@@ -62,8 +62,8 @@ public enum NumberFormat {
         }
         let hasDot = t.contains("."), hasComma = t.contains(",")
         if !hasDot && !hasComma { return t }
-        if hasDot && hasComma {
-            let dec: Character = t.lastIndex(of: ".")! > t.lastIndex(of: ",")! ? "." : ","
+        if let dot = t.lastIndex(of: "."), let comma = t.lastIndex(of: ",") {
+            let dec: Character = dot > comma ? "." : ","
             let thou: Character = dec == "." ? "," : "."
             let halves = t.split(separator: dec, omittingEmptySubsequences: false)
             guard halves.count == 2, !halves[1].contains(thou), isGrouped(halves[0].split(separator: thou, omittingEmptySubsequences: false)) else { return nil }

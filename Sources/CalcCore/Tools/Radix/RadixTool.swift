@@ -9,9 +9,10 @@ public struct RadixTool: Tool {
     private struct Base {
         let radix: Int, prefix: String, label: String
     }
+    private static let decimal = Base(radix: 10, prefix: "", label: "decimal")
     private static let bases: [String: Base] = {
         let bin = Base(radix: 2, prefix: "0b", label: "binary"), oct = Base(radix: 8, prefix: "0o", label: "octal")
-        let dec = Base(radix: 10, prefix: "", label: "decimal"), hex = Base(radix: 16, prefix: "0x", label: "hex")
+        let dec = decimal, hex = Base(radix: 16, prefix: "0x", label: "hex")
         return ["bin": bin, "binary": bin, "oct": oct, "octal": oct, "dec": dec, "decimal": dec, "hex": hex, "hexadecimal": hex]
     }()
     private static let word = "(bin|binary|oct|octal|dec|decimal|hex|hexadecimal)"
@@ -39,9 +40,9 @@ public struct RadixTool: Tool {
         } else if let w = wordBase {
             source = w
         } else if Self.isScientific(token) {
-            source = Self.bases["dec"]!
+            source = Self.decimal
         } else if token.contains(where: { $0.isNumber }), token.allSatisfy({ $0.isNumber || $0 == "." || $0 == "-" || $0 == "_" }) {
-            source = Self.bases["dec"]!
+            source = Self.decimal
         } else {
             return nil
         }

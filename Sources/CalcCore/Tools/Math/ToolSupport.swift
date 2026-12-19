@@ -6,6 +6,11 @@ enum ToolSupport {
     static let number = #"(?:\d+(?:[.,]\d+)*|[.,]\d+)(?:[eE][-+]?\d+)?"#
     static let signedNumber = "-?" + number
 
+    /// Replaces currency symbols and common ISO codes with spaces.
+    static func stripCurrency(_ text: String) -> String {
+        text.replacingOccurrences(of: #"[$€£¥]|\b(?:usd|eur|gbp|jpy|cad|aud|chf|cny|inr|sek|nok|dkk|mxn|brl)\b"#, with: " ", options: .regularExpression)
+    }
+
     /// Rewrites "5 lakh", "1.5 crore" (lac, lakhs, crores) as plain numbers: "5 lakh usd" becomes "500000 usd".
     static func expandIndianMultipliers(_ query: String, settings: Settings) -> String {
         let pattern = "(?<![\\w.,#:])(\\d+(?:[.,]\\d+)*|[.,]\\d+)\\s*(lakhs?|lacs?|crores?)(?![\\p{L}\\d])"

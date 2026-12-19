@@ -26,3 +26,5 @@ xattr -dr com.apple.quarantine ~/Library/Application\ Support/Alfred/Alfred.alfr
 ```
 
 (or right-click the workflow folder in Alfred, "Open in Terminal", and run `xattr -dr com.apple.quarantine .`). A Developer ID signed and notarized build does not need this.
+
+Building needs the Swift 6.0 toolchain or later (Xcode 16 or its command line tools).

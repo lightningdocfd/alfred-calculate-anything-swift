@@ -201,8 +201,6 @@ enum ColorMath {
     private static func labFInv(_ t: Double) -> Double { t * t * t > 216.0 / 24389 ? t * t * t : (116 * t - 16) / (24389.0 / 27) }
 
     /// WCAG 2 relative luminance.
-    static func luminance(_ c: RGBA) -> Double { luminance(unit(c)) }
-
     static func luminance(_ c: (Double, Double, Double)) -> Double {
         0.2126 * linear(c.0) + 0.7152 * linear(c.1) + 0.0722 * linear(c.2)
     }

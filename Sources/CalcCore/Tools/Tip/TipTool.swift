@@ -62,7 +62,7 @@ public struct TipTool: Tool {
     private static func parse(_ q: String, _ settings: Settings) -> Parsed? {
         guard ToolSupport.match(#".*\btip\b.*"#, in: q) != nil else { return nil }
         var rest = q.replacingOccurrences(of: #"\btip\b"#, with: " ", options: .regularExpression)
-        rest = rest.replacingOccurrences(of: #"[$€£¥]|\b(?:usd|eur|gbp|jpy|cad|aud|chf|cny|inr|sek|nok|dkk|mxn|brl)\b"#, with: " ", options: .regularExpression)
+        rest = ToolSupport.stripCurrency(rest)
         rest = rest.split(separator: " ").joined(separator: " ")
         let n = "(" + ToolSupport.number + ")"
         var people: Int?

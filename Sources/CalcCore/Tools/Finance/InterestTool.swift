@@ -52,7 +52,7 @@ public struct InterestTool: Tool {
     private struct Parsed { var principal: Double, rate: Double, years: Double, perYear: Double, deposit: Double, depositsMonthly: Bool }
 
     private static func parse(_ query: String, _ settings: Settings) -> Parsed? {
-        var q = " " + query.replacingOccurrences(of: #"[$€£¥]|\b(?:usd|eur|gbp|jpy|cad|aud|chf|cny|inr|sek|nok|dkk|mxn|brl)\b"#, with: " ", options: .regularExpression) + " "
+        var q = " " + ToolSupport.stripCurrency(query) + " "
         let n = "(" + ToolSupport.number + ")"
         func num(_ t: String) -> Double? { NumberFormat.parse(t, settings: settings) }
 

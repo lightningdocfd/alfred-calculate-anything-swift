@@ -34,7 +34,7 @@ extension RatesService {
             }
             return view(c, scope, fresh: [], ttl: ttl)
         }
-        let table = commitCrypto(got: result.0, source: result.1, attempted: fetchList, ttl: ttl)
+        let table = commitCrypto(got: result.0, source: result.1, attempted: fetchList)
         return view(table, scope, fresh: Set(result.0.keys), ttl: ttl)
     }
 
@@ -56,7 +56,7 @@ extension RatesService {
         }
     }
 
-    private func commitCrypto(got: [String: Double], source: String, attempted: [String], ttl: Double) -> RateTable {
+    private func commitCrypto(got: [String: Double], source: String, attempted: [String]) -> RateTable {
         let t = now()
         let merged: RateTable? = withLock(".rates-crypto.lock") {
             let table = mergeCrypto(readCache("rates-crypto.json"), got: got, source: source, attempted: attempted, at: t)

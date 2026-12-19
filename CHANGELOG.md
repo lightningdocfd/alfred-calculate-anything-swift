@@ -2,6 +2,8 @@
 
 ### Unreleased
 
+- Changed: the package now builds in Swift 6 language mode with strict concurrency; building from source needs the Swift 6.0 toolchain (Xcode 16 or later). The workflow itself still runs on macOS 12 and later
+- Changed: internal cleanups (shared currency-stripping helper, removed unused code and force-unwraps)
 - Fixed: crashes on non-ASCII digits and fullwidth hex; business-day hang in skipped-day zones; ISO offset validation; fractional-second timestamps
 - Fixed: SI prefix case (mPa vs MPa, Mm vs mm), bit vs byte case (Mb, Mib), calorie factor, exact modulo, fraction overflow, composite unit carry (`kg lb`, `ft in`), overflow shown as scientific notation or invalid input
 - Fixed: rates cache races (per-symbol timestamps, file lock, bounded wait), validation of provider values, per-pair stale labels
