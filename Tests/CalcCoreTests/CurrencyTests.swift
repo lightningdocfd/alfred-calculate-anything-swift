@@ -96,8 +96,8 @@ final class CurrencyTests: XCTestCase {
         XCTAssertEqual(titles(one), ["108.3 USD"])
         let two = await fiat("100 eur", s: settings(base: "USD,GBP"))
         XCTAssertEqual(titles(two), ["108.3 USD", "86.64 GBP"])
-        let none = await fiat("100 usd")
-        XCTAssertNil(none)
+        let fallback = await fiat("100 usd")
+        XCTAssertEqual(titles(fallback), ["92.34 EUR", "80 GBP", "15,000 JPY"])
     }
 
     func testUnknownReturnsNil() async {
@@ -116,7 +116,8 @@ final class CurrencyTests: XCTestCase {
     func testStaleSubtitle() async {
         let r = await fiat("100 usd to eur", rates: FakeRates(stale: true))
         XCTAssertEqual(titles(r), ["92.34 EUR"])
-        XCTAssertEqual(r?[0].subtitle, "1 USD = 0.9234 EUR (cached rates from 2025-11-20)")
+        let day = DatePattern.format("Y-m-d", Date(timeIntervalSince1970: 1_763_600_000), TimeZone.current)
+        XCTAssertEqual(r?[0].subtitle, "1 USD = 0.9234 EUR (cached rates from \(day))")
     }
 
     func testProviderErrorRow() async {

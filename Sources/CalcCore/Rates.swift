@@ -7,9 +7,17 @@ public struct RateTable: Codable, Equatable {
     public var fetchedAt: Date
     public var source: String
     public var stale: Bool = false
+    /// Source-reported publication date (yyyy-MM-dd), when the provider gives one.
+    public var date: String?
+    /// When each code was last fetched; codes absent here count as fetched at `fetchedAt`.
+    public var stamps: [String: Date]?
+    /// When the last successful refresh ran; nil means `fetchedAt`.
+    public var refreshedAt: Date?
 
-    public init(base: String, rates: [String: Double], fetchedAt: Date, source: String, stale: Bool = false) {
+    public init(base: String, rates: [String: Double], fetchedAt: Date, source: String, stale: Bool = false,
+                date: String? = nil, stamps: [String: Date]? = nil, refreshedAt: Date? = nil) {
         self.base = base; self.rates = rates; self.fetchedAt = fetchedAt; self.source = source; self.stale = stale
+        self.date = date; self.stamps = stamps; self.refreshedAt = refreshedAt
     }
 
     /// Converts `amount` from one code to another through the base; nil if either code is unknown.

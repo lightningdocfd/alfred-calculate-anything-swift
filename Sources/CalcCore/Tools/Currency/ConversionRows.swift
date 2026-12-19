@@ -5,6 +5,11 @@ enum ConversionRows {
     /// Converts through USD when either side is a coin (crypto table is coins per USD), directly otherwise.
     static func convert(_ amount: Double, from: CurrencyUnit, to: CurrencyUnit, fiat: RateTable?, crypto: RateTable?) -> Double? {
         if !from.isCrypto && !to.isCrypto { return fiat?.convert(amount, from: from.code, to: to.code) }
+        guard let out = convertViaUSD(amount, from: from, to: to, fiat: fiat, crypto: crypto), out.isFinite else { return nil }
+        return out
+    }
+
+    private static func convertViaUSD(_ amount: Double, from: CurrencyUnit, to: CurrencyUnit, fiat: RateTable?, crypto: RateTable?) -> Double? {
         var usd = amount
         if from.isCrypto {
             guard let r = crypto?.rates[from.code], r > 0 else { return nil }
@@ -22,26 +27,45 @@ enum ConversionRows {
 
     static func rows(amount: Double, from: CurrencyUnit, targets: [CurrencyUnit], fiat: RateTable?, crypto: RateTable?, context: Context) -> [AlfredItem]? {
         let s = context.settings
+        guard amount.isFinite else { return [invalidRow(context)] }
         let multiple = targets.count > 1
-        let stale = [fiat, crypto].compactMap { $0 }.filter { $0.stale }.map { $0.fetchedAt }.min()
+        let staleTable = [fiat, crypto].compactMap { $0 }.filter { $0.stale }.min { $0.fetchedAt < $1.fetchedAt }
+        let stale = staleTable.map { $0.date ?? dateString($0.fetchedAt) }
+        var overflow = false
         var items: [AlfredItem] = []
         for to in targets {
             if multiple && to.code == from.code { continue }
-            guard let out = convert(amount, from: from, to: to, fiat: fiat, crypto: crypto),
-                  let one = convert(1, from: from, to: to, fiat: fiat, crypto: crypto) else { continue }
+            guard let one = convert(1, from: from, to: to, fiat: fiat, crypto: crypto), one.isFinite else { continue }
+            guard let out = convert(amount, from: from, to: to, fiat: fiat, crypto: crypto), out.isFinite else { overflow = true; continue }
             var display = ToolSupport.displaySettings([out], s)
             if to.isCrypto && abs(out) < 1 { display.decimals = max(display.decimals, 8) }
-            let shown = NumberFormat.display(out, settings: display)
+            let huge = abs(out) >= 1e15
+            let shown = huge ? scientific(out, settings: s) : NumberFormat.display(out, settings: display)
             var rateSettings = s
             rateSettings.decimals = abs(one) >= 100 ? max(s.decimals, 2) : abs(one) >= 1 ? max(s.decimals, 4) : max(s.decimals, 8)
             var item = AlfredItem.value(
-                title: "\(shown) \(to.code)", copy: shown, raw: NumberFormat.plain(out, decimals: display.decimals),
+                title: "\(shown) \(to.code)", copy: shown, raw: huge ? scientific(out, settings: nil) : NumberFormat.plain(out, decimals: display.decimals),
                 withUnit: "\(shown) \(to.code)", strings: context.strings)
             item.subtitle = "1 \(from.code) = \(NumberFormat.display(one, settings: rateSettings)) \(to.code)"
-            if let stale { item.subtitle += " (\(text(context, "cached_rates_from", "cached rates from")) \(dateString(stale)))" }
+            if let stale { item.subtitle += " (\(text(context, "cached_rates_from", "cached rates from")) \(stale))" }
             items.append(item)
         }
+        if items.isEmpty && overflow { return [invalidRow(context)] }
         return items.isEmpty ? nil : items
+    }
+
+    private static func invalidRow(_ context: Context) -> AlfredItem {
+        AlfredItem.error(text(context, "error_math_domain", "Invalid input"))
+    }
+
+    /// Compact scientific notation such as 1.17e+300, with the locale decimal separator when `settings` is given.
+    private static func scientific(_ v: Double, settings: Settings?) -> String {
+        let parts = String(format: "%.6e", v).split(separator: "e").map(String.init)
+        var mantissa = parts[0]
+        while mantissa.hasSuffix("0") { mantissa.removeLast() }
+        if mantissa.hasSuffix(".") { mantissa.removeLast() }
+        if let settings { mantissa = mantissa.replacingOccurrences(of: ".", with: String(settings.decimalSeparator)) }
+        return mantissa + "e" + parts[1]
     }
 
     static func errorRow(_ error: Error, context: Context) -> [AlfredItem] {
@@ -62,7 +86,7 @@ enum ConversionRows {
         }
         let configured = list.contains { CurrencyLexicon.fiatCodes.contains($0) }
         if codes.isEmpty && !configured { codes = [code == "USD" ? "EUR" : "USD"] }
-        else if codes.isEmpty && code != "USD" { codes = ["USD"] }
+        else if codes.isEmpty { codes = code == "USD" ? ["EUR", "GBP", "JPY"] : ["USD"] }
         return codes.map { CurrencyUnit(code: $0) }
     }
 
@@ -78,7 +102,7 @@ enum ConversionRows {
     private static let dateFormatter: ISO8601DateFormatter = {
         let f = ISO8601DateFormatter()
         f.formatOptions = [.withFullDate]
-        f.timeZone = TimeZone(identifier: "UTC")
+        f.timeZone = TimeZone.current
         return f
     }()
 
