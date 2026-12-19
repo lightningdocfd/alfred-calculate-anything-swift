@@ -25,7 +25,10 @@ enum ScaleFormat {
     }
 
     /// Rounds to 15 significant digits to drop binary float noise.
-    static func clean(_ v: Double) -> Double { v.isFinite ? (Double(String(format: "%.14e", v)) ?? v) : v }
+    static func clean(_ v: Double) -> Double {
+        guard v.isFinite, let c = Double(String(format: "%.14e", v)), c.isFinite else { return v }
+        return c
+    }
 
     private static func localized(_ text: String, _ s: Settings) -> String {
         s.decimalSeparator == "." ? text : text.replacingOccurrences(of: ".", with: String(s.decimalSeparator))
@@ -34,7 +37,7 @@ enum ScaleFormat {
     /// Grouped display text; magnitudes of 1e15 and above and non-zero values that round to 0 print in scientific form.
     static func show(_ v: Double, _ s: Settings) -> String {
         let c = clean(v)
-        if abs(c) >= 1e15 { return localized(ToolSupport.scientific(c), s) }
+        if abs(c) >= 1e15 { return ToolSupport.scientific(c, s) }
         let t = NumberFormat.display(c, settings: s)
         if t == "0", c != 0 { return localized(String(format: "%.4g", c), s) }
         return t
@@ -51,7 +54,10 @@ enum ScaleFormat {
     /// Raw copy value: parseable and exact to 15 significant digits, scientific for very small magnitudes.
     static func raw(_ v: Double, decimals: Int = 10) -> String {
         let c = clean(v)
-        if abs(c) >= 1e15 { return ToolSupport.scientific(c, digits: 15) }
+        if abs(c) >= 1e15 {
+            let text = ToolSupport.scientific(c, digits: 15)
+            return Double(text)?.isFinite == true ? text : ToolSupport.scientific(c, digits: 16)
+        }
         if c != 0, abs(c) < 1e-4 { return String(format: "%.15g", c) }
         return NumberFormat.plain(c, decimals: decimals)
     }

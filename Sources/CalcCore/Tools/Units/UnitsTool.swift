@@ -110,7 +110,9 @@ public struct UnitsTool: Tool {
     static func expandCompound(_ query: String, settings: Settings) -> String? {
         // "-5 ft 3 in": a leading minus negates the whole run
         let trimmed = query.trimmingCharacters(in: .whitespaces)
-        if trimmed.hasPrefix("-"), let positive = expandCompound(String(trimmed.dropFirst()), settings: settings) { return "-" + positive }
+        if trimmed.hasPrefix("-"), !trimmed.dropFirst().hasPrefix("-"), let positive = expandCompound(String(trimmed.dropFirst()), settings: settings) {
+            return "-" + positive
+        }
         if let r = expandCompoundParts(query, settings: settings) { return r }
         // "2 m 30 s": a leading "m" is minutes when a later part is a time unit
         guard let re = try? NSRegularExpression(pattern: #"^(\s*\d+(?:[.,]\d+)?\s*)m(?=\s*\d)"#, options: [.caseInsensitive]),

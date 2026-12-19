@@ -19,8 +19,7 @@ public struct MathTool: Tool {
         } catch { return nil }
         guard parser.sawOperation else { return nil }
         guard value.isFinite else { return [.error(ToolSupport.tr(context.strings, "error_math_domain", "Invalid input"))] }
-        let sci = ToolSupport.usesScientific(value, context.settings)
-        let shown = sci ? ToolSupport.scientific(value) : ToolSupport.fmt(value, context.settings)
+        let shown = ToolSupport.show(value, context.settings)
         let raw = ToolSupport.rawValue(value, context.settings)
         return [.value(title: shown, copy: shown, raw: raw, strings: context.strings)]
     }
@@ -61,25 +60,24 @@ struct MathParser {
         skipSpaces()
         let start = pos
         var v = try term()
-        var exact = exactHex(from: start)
+        var exact = exactHex(from: start).map { Decimal($0) }
         while let c = peek(), c == "+" || c == "-" {
             v = try addTerm(c, to: v, exact: &exact)
         }
         return v
     }
 
-    /// Consumes the `+`/`-` at `pos` and its term; sums of hex literals stay exact past 2^53 (tracked in `exact`).
+    /// Consumes the `+`/`-` at `pos` and its term; sums of hex literals stay exact past 2^53 and through Int64 overflow (tracked in `exact`).
     @inline(never)
-    private mutating func addTerm(_ c: Character, to v: Double, exact: inout Int64?) throws -> Double {
+    private mutating func addTerm(_ c: Character, to v: Double, exact: inout Decimal?) throws -> Double {
         pos += 1; sawOperation = true
         skipSpaces()
         let start = pos
         let r = try term(percentOf: v)
         if let a = exact, let b = exactHex(from: start) {
-            let (sum, overflow) = c == "+" ? a.addingReportingOverflow(b) : a.subtractingReportingOverflow(b)
-            exact = overflow ? nil : sum
+            exact = c == "+" ? a + Decimal(b) : a - Decimal(b)
         } else { exact = nil }
-        return exact.map { Double($0) } ?? (c == "+" ? v + r : v - r)
+        return exact.map { NSDecimalNumber(decimal: $0).doubleValue } ?? (c == "+" ? v + r : v - r)
     }
 
     /// True when the "%" at `pos` is a postfix percent rather than modulo: nothing that starts an operand follows it.
@@ -104,6 +102,23 @@ struct MathParser {
         var i = pos + 1
         while i < chars.count, chars[i].isWhitespace { i += 1 }
         return i < chars.count && "+-*/×÷)".contains(chars[i])
+    }
+
+    /// sin(pi), cos(pi/2), tan(pi): float noise at a non-zero root of a trig function is zero.
+    @inline(never)
+    private static func snapTrigNoise(_ key: String, _ arg: Double, _ result: Double) -> Double {
+        (key == "sin" || key == "cos" || key == "tan") && abs(arg) >= 0.5 && abs(result) < 1e-15 * abs(arg) ? 0 : result
+    }
+
+    /// `base` / 100 after consuming a "%" that is followed by "^" or "**"; `base` unchanged otherwise.
+    @inline(never)
+    private mutating func percentBeforePower(_ base: Double) -> Double {
+        guard peek() == "%" else { return base }
+        var i = pos + 1
+        while i < chars.count, chars[i].isWhitespace { i += 1 }
+        guard i < chars.count, chars[i] == "^" || (chars[i] == "*" && i + 1 < chars.count && chars[i + 1] == "*") else { return base }
+        pos += 1; sawOperation = true
+        return base / 100
     }
 
     /// Applies a postfix "%" to the first factor: N percent of `base` after + or -, else N / 100 before an operator.
@@ -154,14 +169,48 @@ struct MathParser {
         let rem = v.truncatingRemainder(dividingBy: r)
         if v == v.rounded(), r == r.rounded() { return rem }
         if v == 0 { return 0 }
-        guard let dv = decimal15(abs(v)), let dr = decimal15(abs(r)) else { return rem }
+        guard let dv = decimal15(abs(v)), let dr = decimal15(abs(r)), dv / dr < Decimal(sign: .plus, exponent: 27, significand: 1) else {
+            return modularRemainder(abs(v), abs(r)).map { v < 0 ? -$0 : $0 } ?? rem
+        }
         let q = dv / dr
-        guard q < Decimal(sign: .plus, exponent: 27, significand: 1) else { return rem }
         var whole = Decimal()
         var qq = q
         NSDecimalRound(&whole, &qq, 0, .down)
         let result = NSDecimalNumber(decimal: dv - dr * whole).doubleValue
         return v < 0 ? -result : result
+    }
+
+    /// a % b for a huge quotient from the shortest decimal digits: a = m1·10^e1, b = m2·10^e2 with e1 ≥ e2 gives (m1·10^(e1−e2) mod m2)·10^e2.
+    private static func modularRemainder(_ a: Double, _ b: Double) -> Double? {
+        guard let (m1, e1) = decimalDigits(a), let (m2, e2) = decimalDigits(b), e1 >= e2, m2 > 0 else { return nil }
+        func mulMod(_ x: UInt64, _ y: UInt64) -> UInt64 {
+            let wide = x.multipliedFullWidth(by: y)
+            return m2.dividingFullWidth((high: wide.high, low: wide.low)).remainder
+        }
+        var power: UInt64 = 1, base: UInt64 = 10 % m2, exp = e1 - e2
+        while exp > 0 {
+            if exp & 1 == 1 { power = mulMod(power, base) }
+            base = mulMod(base, base); exp >>= 1
+        }
+        let r = mulMod(m1 % m2, power)
+        return Double("\(r)e\(e2)")
+    }
+
+    /// Positive finite `x` as integer significand and power of ten from its shortest round-trip digits ("1.5e-07" is (15, -8)).
+    private static func decimalDigits(_ x: Double) -> (UInt64, Int)? {
+        guard x.isFinite, x > 0 else { return nil }
+        let text = "\(x)".lowercased()
+        let parts = text.split(separator: "e")
+        guard let mantissa = parts.first, parts.count <= 2 else { return nil }
+        var exp = parts.count == 2 ? Int(parts[1]) ?? 0 : 0
+        var digits = mantissa
+        if let dot = digits.firstIndex(of: ".") {
+            exp -= digits.distance(from: dot, to: digits.endIndex) - 1
+            digits.remove(at: dot)
+        }
+        while digits.count > 1, digits.hasSuffix("0") { digits.removeLast(); exp += 1 }
+        guard let m = UInt64(digits) else { return nil }
+        return (m, exp)
     }
 
     /// `x` as the Decimal of its shortest round-trip digits, or nil outside Decimal's comfortable range.
@@ -195,6 +244,8 @@ struct MathParser {
             pos += 1; sawOperation = true
             base = try Self.factorial(base)
         }
+        // "20%^2": a percent sign directly before a power applies to the base
+        base = percentBeforePower(base)
         guard let c = peek() else { return base }
         if c == "^" || (c == "*" && pos + 1 < chars.count && chars[pos + 1] == "*") {
             pos += c == "^" ? 1 : 2; sawOperation = true
@@ -239,7 +290,7 @@ struct MathParser {
             guard peek() == ")" else { throw MathTool.EvalError.syntax }
             pos += 1; sawOperation = true
             if ((key == "asin" || key == "acos") && abs(arg) > 1) || (key == "sqrt" && arg < 0) || ((key == "ln" || key == "log") && arg <= 0) { throw MathTool.EvalError.domain }
-            return f(arg)
+            return Self.snapTrigNoise(key, arg, f(arg))
         }
         throw MathTool.EvalError.syntax
     }

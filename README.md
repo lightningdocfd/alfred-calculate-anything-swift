@@ -36,7 +36,7 @@ Select text in any app and use the Universal Action **Convert with Calculate Any
 | Pricing | `80 plus 8% tax`, `108 incl 8% tax`, `20% + 10% off 100`, `20% off 80 plus 8% tax`, `was 80 now 60` (price change), `cost 60 markup 50%`, `cost 60 margin 40%`, `price 100 margin 40%`, `cost 60 price 100` |
 | Colour | `#ff8800`, `rgb(255,136,0)`, `hsl(32,100%,50%)`, `contrast white vs black`, `lighten #336699 20%`, `darken red 10%` |
 
-**Implicit multiplication.** A number glued to a constant or function with no space (`2pi`, `3e`, `2sin(0)`) binds tighter than `/` and `*`, so `1/2pi` is `1/(2*pi)` and `2pi / 2pi` is 1. A space or a parenthesis keeps strict left-to-right order: `6/2 pi` and `6/2(1+2)` are both read as `(6/2) * ...`.
+**Implicit multiplication.** A number glued to a constant or function with no space (`2pi`, `2sin(0)`; a glued `e` such as `3e` is left alone as an unfinished exponent, so write `3 e` or `3*e`) binds tighter than `/` and `*`, so `1/2pi` is `1/(2*pi)` and `2pi / 2pi` is 1. A space or a parenthesis keeps strict left-to-right order: `6/2 pi` and `6/2(1+2)` are both read as `(6/2) * ...`.
 
 ## Install
 

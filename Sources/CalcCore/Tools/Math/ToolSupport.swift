@@ -11,10 +11,14 @@ enum ToolSupport {
         text.replacingOccurrences(of: #"[$€£¥]|\b(?:usd|eur|gbp|jpy|cad|aud|chf|cny|inr|sek|nok|dkk|mxn|brl)\b"#, with: " ", options: .regularExpression)
     }
 
+    /// A number (with an optional exponent, never starting inside one) followed by lakh, lac or crore.
+    private static let indianMultiplierRegex = try? NSRegularExpression(
+        pattern: "(?<![\\w.,#:])(?<![eE][-+])((?:\\d+(?:[.,]\\d+)*|[.,]\\d+)(?:[eE][-+]?\\d+)?)\\s*(lakhs?|lacs?|crores?)(?![\\p{L}\\d])",
+        options: [.caseInsensitive])
+
     /// Rewrites "5 lakh", "1.5 crore" (lac, lakhs, crores) as plain numbers: "5 lakh usd" becomes "500000 usd".
     static func expandIndianMultipliers(_ query: String, settings: Settings) -> String {
-        let pattern = "(?<![\\w.,#:])(\\d+(?:[.,]\\d+)*|[.,]\\d+)\\s*(lakhs?|lacs?|crores?)(?![\\p{L}\\d])"
-        guard let re = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else { return query }
+        guard let re = indianMultiplierRegex else { return query }
         var out = query
         let ns = query as NSString
         for m in re.matches(in: query, range: NSRange(location: 0, length: ns.length)).reversed() {
@@ -100,8 +104,14 @@ enum ToolSupport {
         return mantissa + s[e...]
     }
 
+    /// Scientific form with the user's decimal separator in the mantissa.
+    static func scientific(_ v: Double, _ s: Settings, digits: Int = 9) -> String {
+        let t = scientific(v, digits: digits)
+        return s.decimalSeparator == "." ? t : t.replacingOccurrences(of: ".", with: String(s.decimalSeparator))
+    }
+
     /// Display string that switches huge and tiny magnitudes to scientific form.
-    static func show(_ v: Double, _ s: Settings) -> String { usesScientific(v, s) ? scientific(v) : fmt(v, s) }
+    static func show(_ v: Double, _ s: Settings) -> String { usesScientific(v, s) ? scientific(v, s) : fmt(v, s) }
 
     /// Raw copy string that never prints hundreds of digits.
     static func rawValue(_ v: Double, _ s: Settings) -> String { usesScientific(v, s) ? scientific(v, digits: 15) : raw(v) }

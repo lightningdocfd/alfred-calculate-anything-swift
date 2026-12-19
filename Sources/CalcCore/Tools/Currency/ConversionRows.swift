@@ -37,12 +37,12 @@ enum ConversionRows {
             guard let out = convert(amount, from: from, to: to, fiat: fiat, crypto: crypto), out.isFinite else { overflow = true; continue }
             var display = ToolSupport.displaySettings([out], s)
             if to.isCrypto && abs(out) < 1 { display.decimals = max(display.decimals, 8) }
-            let huge = abs(out) >= 1e15
-            let shown = huge ? scientific(out, settings: s) : NumberFormat.display(out, settings: display)
+            let sci = ToolSupport.usesScientific(out, display)
+            let shown = sci ? ToolSupport.scientific(out, s, digits: 6) : NumberFormat.display(out, settings: display)
             var rateSettings = s
             rateSettings.decimals = abs(one) >= 100 ? max(s.decimals, 2) : abs(one) >= 1 ? max(s.decimals, 4) : max(s.decimals, 8)
             var item = AlfredItem.value(
-                title: "\(shown) \(to.code)", copy: shown, raw: huge ? scientific(out, settings: nil) : NumberFormat.plain(out, decimals: display.decimals),
+                title: "\(shown) \(to.code)", copy: shown, raw: sci ? ToolSupport.scientific(out, digits: 15) : NumberFormat.plain(out, decimals: display.decimals),
                 withUnit: "\(shown) \(to.code)", strings: context.strings)
             item.subtitle = "1 \(from.code) = \(NumberFormat.display(one, settings: rateSettings)) \(to.code)"
             if let stale = staleDate(from, to, fiat: fiat, crypto: crypto) { item.subtitle += " (\(text(context, "cached_rates_from", "cached rates from")) \(stale))" }
@@ -69,14 +69,28 @@ enum ConversionRows {
         AlfredItem.error(text(context, "error_math_domain", "Invalid input"))
     }
 
-    /// Compact scientific notation such as 1.17e+300, with the locale decimal separator when `settings` is given.
-    private static func scientific(_ v: Double, settings: Settings?) -> String {
-        let parts = String(format: "%.6e", v).split(separator: "e").map(String.init)
-        var mantissa = parts[0]
-        while mantissa.hasSuffix("0") { mantissa.removeLast() }
-        if mantissa.hasSuffix(".") { mantissa.removeLast() }
-        if let settings { mantissa = mantissa.replacingOccurrences(of: ".", with: String(settings.decimalSeparator)) }
-        return mantissa + "e" + parts[1]
+    private static let krWord = try? NSRegularExpression(pattern: "(?<![\\p{L}])kr(?![\\p{L}])", options: .caseInsensitive)
+
+    /// The query with "kr" replaced by each krona it can mean (SEK for sv languages, else SEK, NOK and DKK); nil without "kr".
+    static func kronaVariants(_ query: String, settings: Settings) -> [String]? {
+        let range = NSRange(query.startIndex..., in: query)
+        guard let re = krWord, re.firstMatch(in: query, range: range) != nil else { return nil }
+        let codes = settings.language.lowercased().hasPrefix("sv") ? ["SEK"] : ["SEK", "NOK", "DKK"]
+        return codes.map { re.stringByReplacingMatches(in: query, range: range, withTemplate: $0) }
+    }
+
+    /// Rows for each krona reading; a reading that only errors (rates unavailable) stops the rest so the error shows once.
+    static func eachKrona(_ variants: [String], _ evaluate: (String) async -> [AlfredItem]?) async -> [AlfredItem]? {
+        var rows: [AlfredItem] = []
+        for query in variants {
+            let found = await evaluate(query) ?? []
+            if !found.isEmpty, !found.contains(where: \.valid) {
+                if rows.isEmpty { return found }
+                break
+            }
+            rows += found
+        }
+        return rows.isEmpty ? nil : rows
     }
 
     static func errorRow(_ error: Error, context: Context) -> [AlfredItem] {

@@ -6,6 +6,13 @@ public struct CryptoTool: Tool {
     public init() {}
 
     public func evaluate(_ query: String, context: Context) async -> [AlfredItem]? {
+        if let variants = ConversionRows.kronaVariants(query, settings: context.settings) {
+            return await ConversionRows.eachKrona(variants) { await evaluateResolved($0, context: context) }
+        }
+        return await evaluateResolved(query, context: context)
+    }
+
+    private func evaluateResolved(_ query: String, context: Context) async -> [AlfredItem]? {
         guard let provider = context.rates,
               let parsed = ConversionParser.parse(ToolSupport.expandIndianMultipliers(query, settings: context.settings), settings: context.settings, resolve: { CurrencyLexicon.resolve($0, coins: true) })
         else { return nil }
