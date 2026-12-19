@@ -2,6 +2,10 @@
 
 ### Unreleased
 
+- Fixed: crashes on non-ASCII digits and fullwidth hex; business-day hang in skipped-day zones; ISO offset validation; fractional-second timestamps
+- Fixed: SI prefix case (mPa vs MPa, Mm vs mm), bit vs byte case (Mb, Mib), calorie factor, exact modulo, fraction overflow, composite unit carry (`kg lb`, `ft in`), overflow shown as scientific notation or invalid input
+- Fixed: rates cache races (per-symbol timestamps, file lock, bounded wait), validation of provider values, per-pair stale labels
+- Added: stale-while-revalidate background refresh, until/since months and years, start/end of named periods, multi-hop zone conversion, holidays, implicit multiplication, hex literals, inverse trig, data rates, byte rates
 - Added: CI workflow, golden-corpus XCTest with an approved-differences list, optional notarization in `Packaging/build.sh`
 - Fixed: `Tests/golden/compare.sh` build path and exit status; issue templates no longer ask for API keys; README quarantine step is scoped to this workflow
 
