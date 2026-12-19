@@ -1,7 +1,7 @@
 import Foundation
 
 enum UnitDimension: String {
-    case length, area, volume, mass, speed, time, temperature, pressure, energy, power, angle, count, fuel, force
+    case length, area, volume, mass, speed, time, temperature, pressure, energy, power, angle, count, fuel, force, datarate
 }
 
 struct UnitDef {
@@ -161,8 +161,8 @@ enum UnitsTable {
         u("j", .energy, "j", 1, ["joule"]),
         u("kj", .energy, "kj", 1000, ["kilojoule"]),
         u("mj", .energy, "mj", 1e6, ["megajoule"]),
-        u("cal", .energy, "cal", 4.184, []),
-        u("kcal", .energy, "kcal", 4184, ["calorie", "calories", "kilocalorie"]),
+        u("cal", .energy, "cal", 4.184, ["calorie", "calories"]),
+        u("kcal", .energy, "kcal", 4184, ["kilocalorie", "kilocalories", "foodcalorie", "foodcalories"]),
         u("ftlb", .energy, "ftlb", 1.3558179483314004, ["footpound"]),
         u("whr", .energy, "whr", 3600, ["wh", "watthour"]),
         u("kwhr", .energy, "kwhr", 3_600_000, ["kwh", "kilowatthour"]),
@@ -178,10 +178,16 @@ enum UnitsTable {
         u("hp", .power, "hp", 745.69987158227022, ["horsepower"]),
         // force (base N)
         u("n", .force, "n", 1, ["newton", "newtons"]),
-        u("kilonewton", .force, "kN", 1000, ["kilonewtons"]),
+        u("kilonewton", .force, "kN", 1000, ["kilonewtons", "kn"]),
         u("lbf", .force, "lbf", 4.4482216152605, ["poundforce"]),
         u("kgf", .force, "kgf", 9.80665, ["kilogramforce"]),
         u("dyne", .force, "dyn", 1e-5, ["dynes", "dyn"]),
+        // data rate (base bit/s)
+        u("bps", .datarate, "bps", 1, ["bit/s", "bitpersecond", "bitspersecond"]),
+        u("kbps", .datarate, "kbps", 1e3, ["kbit/s", "kilobitpersecond", "kilobitspersecond"]),
+        u("mbps", .datarate, "Mbps", 1e6, ["mbit/s", "megabitpersecond", "megabitspersecond"]),
+        u("gbps", .datarate, "Gbps", 1e9, ["gbit/s", "gigabitpersecond", "gigabitspersecond"]),
+        u("tbps", .datarate, "Tbps", 1e12, ["tbit/s", "terabitpersecond", "terabitspersecond"]),
         // angle (base degree)
         u("deg", .angle, "deg", 1, ["degree", "°"]),
         u("rad", .angle, "rad", 180 / Double.pi, ["radian"]),
@@ -217,12 +223,55 @@ enum UnitsTable {
         return d
     }()
 
+    /// Properly cased symbols for units whose table symbol is lowercase.
+    private static let casedSymbols: [String: String] = [
+        "pa": "Pa", "hpa": "hPa", "kpa": "kPa", "mpa": "MPa", "j": "J", "kj": "kJ", "mj": "MJ", "w": "W", "kw": "kW", "n": "N",
+    ]
+
+    /// Case-sensitive SI prefixes ("m" milli, "M" mega) and the base symbols they attach to.
+    private static let siPrefixes: [String: Double] = [
+        "Y": 1e24, "Z": 1e21, "E": 1e18, "P": 1e15, "T": 1e12, "G": 1e9, "M": 1e6, "k": 1e3, "h": 1e2,
+        "d": 1e-1, "c": 1e-2, "m": 1e-3, "μ": 1e-6, "µ": 1e-6, "u": 1e-6, "n": 1e-9, "p": 1e-12, "f": 1e-15, "a": 1e-18,
+    ]
+    private static let siBases: [String: (id: String, scale: Double)] = [
+        "m": ("m", 1), "g": ("g", 1), "Pa": ("pa", 1), "J": ("j", 1), "W": ("w", 1), "N": ("n", 1),
+    ]
+
+    /// "mPa", "Mm", "MJ": a prefix plus a case-sensitive SI symbol, resolved before lowercasing; only for text with a capital letter.
+    private static func siUnit(_ text: String) -> UnitDef? {
+        guard text.contains(where: { $0.isUppercase }) else { return nil }
+        for (symbol, base) in siBases where text.hasSuffix(symbol) && text.count > symbol.count {
+            let prefix = String(text.dropLast(symbol.count))
+            guard let mult = siPrefixes[prefix], let unit = byId[base.id] else { continue }
+            let factor = unit.factor * mult
+            // a table unit with the same meaning keeps its default conversions
+            if let same = index[normalize(text)]?.compactMap({ byId[$0] }).first(where: { $0.dim == unit.dim && abs($0.factor - factor) <= 1e-12 * factor }) { return cased(same, typed: text) }
+            return UnitDef(id: "si:" + text, dim: unit.dim, symbol: text, plural: nil, factor: factor, aliases: [])
+        }
+        return nil
+    }
+
+    /// The unit with a properly cased symbol, unless the user typed the lowercase table symbol itself.
+    private static func cased(_ unit: UnitDef, typed: String) -> UnitDef {
+        guard let symbol = casedSymbols[unit.id], typed != unit.symbol else { return unit }
+        return UnitDef(id: unit.id, dim: unit.dim, symbol: symbol, plural: unit.plural, factor: unit.factor, aliases: unit.aliases)
+    }
+
     static func candidates(_ text: String) -> [UnitDef] {
+        let trimmed = text.trimmingCharacters(in: .whitespaces)
+        if ["Cal", "Calorie", "Calories"].contains(trimmed), let kcal = byId["kcal"] { return [kcal] }
+        if let si = siUnit(trimmed) { return [si] }
         let key = normalize(text)
         guard !key.isEmpty else { return [] }
         var ids = index[key]
         if ids == nil, key.count > 2, key.hasSuffix("s") { ids = index[String(key.dropLast())] }
-        return (ids ?? []).compactMap { byId[$0] }
+        return (ids ?? []).compactMap { byId[$0] }.map { cased($0, typed: trimmed) }
+    }
+
+    /// A readable unit name for messages: one-letter symbols use their first word alias.
+    static func displayName(_ unit: UnitDef) -> String {
+        guard unit.symbol.count == 1, let word = unit.aliases.dropFirst().first(where: { $0.count > 2 && $0.allSatisfy(\.isLetter) }) else { return unit.symbol }
+        return word
     }
 
     /// What a bare "10 km" shows: a few common units, mostly the other measuring system. Units not listed are left alone.
@@ -243,6 +292,7 @@ enum UnitsTable {
         "deg": ["rad"], "rad": ["deg"],
         "s": ["min", "hr"], "min": ["s", "hr"], "hr": ["min", "day"], "day": ["hr", "week"], "week": ["day", "hr"], "month": ["day", "week"], "year": ["month", "day"],
         "mpg": ["l100km", "kmpl"], "l100km": ["mpg", "kmpl"], "kmpl": ["mpg", "l100km"],
+        "bps": ["kbps"], "kbps": ["mbps", "bps"], "mbps": ["kbps", "gbps"], "gbps": ["mbps", "tbps"], "tbps": ["gbps"],
         "n": ["lbf", "kgf"], "lbf": ["n", "kgf"], "kgf": ["n", "lbf"], "kilonewton": ["lbf", "kgf"],
     ]
 

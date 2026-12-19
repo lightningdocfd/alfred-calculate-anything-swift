@@ -15,16 +15,20 @@ public struct FractionTool: Tool {
         }
         static func gcd(_ a: Int, _ b: Int) -> Int { b == 0 ? max(a, 1) : gcd(b, a % b) }
         var value: Double { Double(n) / Double(d) }
+        /// Sum over the least common denominator so large coprime-free denominators do not overflow.
         func add(_ o: Frac, _ sign: Int) -> Frac? {
-            let (a, o1) = n.multipliedReportingOverflow(by: o.d), (b, o2) = (sign * o.n).multipliedReportingOverflow(by: d)
-            let (num, o3) = a.addingReportingOverflow(b), (den, o4) = d.multipliedReportingOverflow(by: o.d)
+            let g = Self.gcd(d, o.d)
+            let (da, o1) = (o.d / g).multipliedReportingOverflow(by: n), (db, o2) = (d / g).multipliedReportingOverflow(by: sign * o.n)
+            let (num, o3) = da.addingReportingOverflow(db), (den, o4) = (d / g).multipliedReportingOverflow(by: o.d)
             return o1 || o2 || o3 || o4 ? nil : Frac(num, den)
         }
+        /// Product with cross-cancelled factors.
         func mul(_ o: Frac) -> Frac? {
-            let (num, o1) = n.multipliedReportingOverflow(by: o.n), (den, o2) = d.multipliedReportingOverflow(by: o.d)
+            let g1 = Self.gcd(abs(n), o.d), g2 = Self.gcd(abs(o.n), d)
+            let (num, o1) = (n / g1).multipliedReportingOverflow(by: o.n / g2), (den, o2) = (d / g2).multipliedReportingOverflow(by: o.d / g1)
             return o1 || o2 ? nil : Frac(num, den)
         }
-        func div(_ o: Frac) -> Frac? { o.n == 0 ? nil : mul(Frac(o.d, o.n)!) }
+        func div(_ o: Frac) -> Frac? { o.n == 0 ? nil : Frac(o.d, o.n).flatMap { mul($0) } }
         var text: String { d == 1 ? "\(n)" : "\(n)/\(d)" }
         var mixed: String? {
             guard d != 1, abs(n) > d else { return nil }
@@ -43,7 +47,8 @@ public struct FractionTool: Tool {
             q = String(q.dropLast(suffix.count)); explicit = true
         }
         if q.range(of: #"^\(?\d+/\d+ of "#, options: .regularExpression) != nil { q = q.replacingOccurrences(of: " of ", with: " * "); explicit = true }
-        if !explicit, q.contains(" / ") || q.contains("÷") { return nil }   // spaced division keeps the math tool's left-to-right reading
+        // spaced division keeps the math tool's left-to-right reading unless both sides are fraction literals
+        if !explicit, q.contains(" / ") || q.contains("÷"), q.range(of: #"(?<![\d/])\d+/\d+ ?[/÷] ?\d+/\d+(?![\d/])"#, options: .regularExpression) == nil { return nil }
         let wantsDecimalInput = explicit
         if context.settings.decimalSeparator == "," {
             guard !q.contains(".") else { return nil }   // "." is a thousands separator here; leave it to the math tool

@@ -34,7 +34,7 @@ public enum NumberFormat {
         return s == "-0" ? "0" : s
     }
 
-    /// Parses "1,234.56", "1.234,56", "1234.5" and "1,5": with both separators the last one is the decimal point; a lone one is a decimal point unless repeated or followed by exactly three digits where the setting says thousands. Malformed grouping returns nil.
+    /// Parses "1,234.56", "1.234,56", "1234.5" and "1,5": with both separators the last one is the decimal point; a lone one is a decimal point unless repeated or followed by exactly three digits where the setting says thousands (so with decimal_separator=",", 1.2345 is a decimal and only 1.234 reads as thousands). Malformed grouping returns nil.
     public static func parse(_ text: String, settings: Settings) -> Double? {
         var t = text.trimmingCharacters(in: .whitespaces)
         t.removeAll { $0 == " " }
@@ -72,7 +72,6 @@ public enum NumberFormat {
         let sep: Character = hasDot ? "." : ","
         let parts = t.split(separator: sep, omittingEmptySubsequences: false)
         if parts.count > 2 { return isGrouped(parts) ? parts.joined() : nil }
-        if parts[1].count > 3, sep == settings.thousandsSeparator { return nil }
         if parts[1].count == 3, sep == settings.thousandsSeparator, isGrouped(parts) { return parts.joined() }
         return parts[0] + "." + parts[1]
     }

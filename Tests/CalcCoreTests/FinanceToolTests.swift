@@ -17,7 +17,8 @@ final class FractionToolTests: XCTestCase {
         XCTAssertEqual(f("1/3 + 1/4")?.first, "7/12")
         XCTAssertEqual(f("1 1/2 * 3"), ["9/2", "4 1/2", "4.5"])
         XCTAssertEqual(f("frac 3/4 / 1/2")?.first, "3/2")
-        XCTAssertNil(f("1/2 / 1/4"))   // spaced division stays with the math tool
+        XCTAssertEqual(f("1/2 / 1/4"), ["2"])
+        XCTAssertNil(f("10 / 4"))   // spaced division of plain numbers stays with the math tool
         XCTAssertEqual(f("1/2 - 3/4")?.first, "-1/4")
         XCTAssertEqual(f("(1/2 + 1/3) * 6"), ["5"])
         XCTAssertEqual(f("3/4 of 80"), ["60"])
