@@ -7,29 +7,21 @@ assignees: ''
 
 ---
 
-**Before you create an issue make sure to follow this steps so you can provide concise information**
+**Before you create an issue make sure to follow these steps so you can provide concise information**
 
-1.- **Did you configure your Coinmarket API key?**
+This workflow needs no API keys. Crypto prices come from CoinGecko, with Coinbase as a fallback.
 
-The workflow requires an API key for currency conversion, you need to configure it first. Please check the readme for more information.
+1.- **Did you refresh the rates?**
+Open Alfred and run the rates refresh keyword, or delete the cached rates in the workflow data folder, then try again.
 
-2.- **Did you clear the workflow cache**
-In some cases you need to clear the cache, just open Alfred and type `_caclear`
-
-3.- **If you have added an API key but it's not working**
-
-If the workflow does not display rates then it's not able to get the currency data. You need to test that your API key is working and that you are able to connect to the service. To test your API key follow this steps:
-
-- Open the Terminal.app 
-- Enter the following command, replace `APIKEY_HERE` with your own key and press enter.
+2.- **Can your Mac reach the service?**
+Open the Terminal.app and run:
 
 ```
-curl "https://pro-api.coinmarketcap.com/v1/cryptocurrency/listings/latest?CMC_PRO_API_KEY=APIKEYHERE"
+curl "https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd"
 ```
-- If your API key is woking and you are able to connect to the service you will see a lot of text, all currencies with their value. 
 
-If the command works in the terminal but not in the workflow you can procede and create an issue.
-**If the command in the terminal does not work then it's not the workflow, it can be your API key or your own system (maybe you are using a proxy). DO NOT CREATE AN ISSUE, there's nothing i can do to help. Check your system, proxy, vpn, etc. and try the terminal command again until you are able to connect to the service**
+If it prints a small JSON object with a price the service works. If not, the cause is your network, proxy or VPN and not the workflow; fix that and try again before creating an issue.
 
 **Describe the bug**
 A clear and concise description of what the bug is.
