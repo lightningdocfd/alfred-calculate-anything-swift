@@ -14,8 +14,9 @@ struct ParsedDate {
 struct DateParser {
     let zone: TimeZone
     let now: Date
+    var decimalSeparator: Character = "."
 
-    init(zone: TimeZone, now: Date) { self.zone = zone; self.now = now }
+    init(zone: TimeZone, now: Date, decimalSeparator: Character = ".") { self.zone = zone; self.now = now; self.decimalSeparator = decimalSeparator }
 
     func startOfDay(_ d: Date) -> Date { TimeCal.startOfDay(d, zone) }
 
@@ -89,15 +90,30 @@ struct DateParser {
 
     // MARK: terms
 
-    /// "3 days", "+2 weeks", "- 1 month", "an hour"; every term needs a sign when `signed`, none may have one otherwise.
+    /// A term amount: digits with an optional fraction after the decimal separator and an optional exponent.
+    static func amountPattern(_ separator: Character) -> String {
+        #"[0-9]+(?:"# + NSRegularExpression.escapedPattern(for: String(separator)) + #"[0-9]+)?(?:e[+-]?[0-9]{1,2})?"#
+    }
+
+    /// Compiled term regexes, one per decimal separator.
+    private static let termRegexes: [Character: NSRegularExpression] = {
+        var out: [Character: NSRegularExpression] = [:]
+        for sep: Character in [".", ","] {
+            let pattern = #"(?<![a-z0-9.])(?:(\+|-|plus|minus)\s*)?(?:("# + amountPattern(sep) + #")\s*|(an?|one)\s+)("# + unitAlt + #")\b"#
+            out[sep] = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive])
+        }
+        return out
+    }()
+
+    /// "3 days", "+2 weeks", "- 1 month", "an hour"; when `signed` the first term needs a sign and later unsigned terms take the last one, otherwise no term may have a sign.
     func parseTerms(_ text: String, signed: Bool) -> [TimeTerm]? {
-        let pattern = #"(?<![a-z0-9.])(?:(\+|-|plus|minus)\s*)?(?:([0-9]+(?:\.[0-9]+)?(?:e[+-]?[0-9]{1,2})?)\s*|(an?|one)\s+)("# + Self.unitAlt + #")\b"#
-        guard let re = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else { return nil }
+        guard let re = Self.termRegexes[decimalSeparator == "," ? "," : "."] else { return nil }
         let ns = text as NSString
         let matches = re.matches(in: text, range: NSRange(location: 0, length: ns.length))
         guard !matches.isEmpty else { return nil }
         var terms: [TimeTerm] = []
         var pos = 0
+        var lastSign: String?
         func gapOK(_ from: Int, _ to: Int) -> Bool {
             let gap = ns.substring(with: NSRange(location: from, length: to - from)).lowercased()
             return ToolSupport.match(#"[\s,]*(?:and)?[\s,]*"#, in: gap) != nil
@@ -106,9 +122,11 @@ struct DateParser {
             guard gapOK(pos, m.range.location) else { return nil }
             pos = m.range.location + m.range.length
             func grp(_ i: Int) -> String { m.range(at: i).location == NSNotFound ? "" : ns.substring(with: m.range(at: i)).lowercased() }
-            let sign = grp(1)
-            if signed != !sign.isEmpty { return nil }
-            let amount = grp(2).isEmpty ? 1.0 : Double(grp(2)) ?? 0
+            var sign = grp(1)
+            if !signed, !sign.isEmpty { return nil }
+            if signed, sign.isEmpty { guard let last = lastSign else { return nil }; sign = last }
+            lastSign = sign
+            let amount = grp(2).isEmpty ? 1.0 : Double(grp(2).replacingOccurrences(of: ",", with: ".")) ?? 0
             guard let unit = Self.unitMap[grp(4)] else { return nil }
             terms.append(TimeTerm(amount: sign == "-" || sign == "minus" ? -amount : amount, unit: unit))
         }
@@ -117,7 +135,7 @@ struct DateParser {
     }
 
     /// True when the local civil day exists in the zone (a skipped day such as 2011-12-30 in Samoa does not).
-    private func dayExists(_ days: Int) -> Bool {
+    func dayExists(_ days: Int) -> Bool {
         let c = TimeCal.civilFromDays(days)
         let start = TimeCal.resolve(c.y, c.m, c.d, 0, 0, 0, in: zone)
         let got = TimeCal.civil(start, zone)
@@ -180,7 +198,8 @@ struct DateParser {
     func parse(_ raw: String, explicit: Bool) -> ParsedDate? {
         var s = raw.trimmingCharacters(in: .whitespaces).lowercased()
         if s.hasPrefix("on ") { s = String(s.dropFirst(3)) }
-        let termPattern = #"(?:\s*(?:\+|-|plus|minus)\s*(?:[0-9]+(?:\.[0-9]+)?(?:e[+-]?[0-9]{1,2})?\s*|(?:an?|one)\s+)(?:"# + Self.unitAlt + #")\b)+"#
+        let term = #"(?:"# + Self.amountPattern(decimalSeparator) + #"\s*|(?:an?|one)\s+)(?:"# + Self.unitAlt + #")\b"#
+        let termPattern = #"\s*(?:\+|-|plus|minus)\s*"# + term + #"(?:[\s,]*(?:and)?[\s,]*(?:(?:\+|-|plus|minus)\s*)?"# + term + ")*"
         if let g = ToolSupport.match("(.*?)(" + termPattern + ")", in: s) {
             let base = g[0].trimmingCharacters(in: .whitespaces)
             guard let terms = parseTerms(g[1], signed: true) else { return nil }

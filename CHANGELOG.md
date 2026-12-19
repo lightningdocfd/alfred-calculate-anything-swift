@@ -10,6 +10,7 @@
 - Added: stale-while-revalidate background refresh, until/since months and years, start/end of named periods, multi-hop zone conversion, holidays, implicit multiplication, hex literals, inverse trig, data rates, byte rates
 - Added: CI workflow, golden-corpus XCTest with an approved-differences list, optional notarization in `Packaging/build.sh`
 - Fixed: upper-case unit spellings (`10 KM to MI`, `5 MM to IN`, `1 MS to S`) convert again; symbols whose case makes the SI prefix unclear (`Ms`, `pA`, `Nm`) show an "Ambiguous unit" row instead of nothing; `ML`/`Ml` read as megalitre; `1 Gm 1 Mm to m` and `-5 ft 3 in to cm` compounds work; bare `5 MJ` shows conversions
+- Fixed: time amounts with a decimal comma (`time +1,5 days`), chained offsets (`time +1 week 2 days`), `end of <day>` when midnight is skipped by DST, a note on a date the zone skipped, `3pm on <date> <zone> to <zone>`, and business days that count today, `feb 29` and skipped days correctly
 - Fixed: `Tests/golden/compare.sh` build path and exit status; issue templates no longer ask for API keys; README quarantine step is scoped to this workflow
 
 ### v4.0.7

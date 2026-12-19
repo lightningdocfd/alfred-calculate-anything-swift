@@ -44,7 +44,7 @@ public struct TimeTool: Tool {
 
     private func run(_ query: String, context: Context) -> [AlfredItem]? {
         let now = Date(timeIntervalSince1970: context.now.timeIntervalSince1970.rounded(.down))
-        let x = Env(context: context, parser: DateParser(zone: options.zone, now: now), zone: options.zone, now: now)
+        let x = Env(context: context, parser: DateParser(zone: options.zone, now: now, decimalSeparator: context.settings.decimalSeparator), zone: options.zone, now: now)
         let q0 = TimeLocale.normalize(ToolSupport.normalize(query), language: context.settings.language)
         let explicit = q0 == "time" || q0.hasPrefix("time ")
         guard q0.count <= Self.maxQueryLength else { return explicit ? [invalid(x)] : nil }
@@ -118,6 +118,12 @@ public struct TimeTool: Tool {
     /// The gap or repeat note for a typed wall time that does not map one-to-one onto the zone's clock.
     private func wallNote(_ p: ParsedDate, _ x: Env) -> String? {
         guard let w = p.wall else { return nil }
+        let got = TimeCal.civil(p.date, x.zone)
+        if (got.y, got.m, got.d) != (w.y, w.m, w.d), TimeCal.daysFromCivil(got.y, got.m, got.d) - TimeCal.daysFromCivil(w.y, w.m, w.d) == 1,
+           TimeCal.civil(TimeCal.resolve(w.y, w.m, w.d, 0, 0, 0, in: x.zone), x.zone).d != w.d {
+            let typed = String(format: "%04d-%02d-%02d", w.y, w.m, w.d)
+            return String(format: ToolSupport.tr(x.strings, "skipped_day_note", "%@ was skipped in this time zone; shown as %@"), typed, plainDate(p.date, x))
+        }
         let day = TimeCal.resolve(w.y, w.m, w.d, 12, 0, 0, in: x.zone)
         return wallClockNote(p.date, requested: (w.h, w.mi, 0), day: day, zone: ResolvedZone(zone: x.zone), x)
     }
@@ -160,6 +166,11 @@ public struct TimeTool: Tool {
         let what = g[1]
         let zone = x.zone
         var interval: (Date, Date)?
+        // first instant of a civil day number, even when its midnight is skipped
+        func dayStart(_ days: Int) -> Date {
+            let n = TimeCal.civilFromDays(days)
+            return TimeCal.startOfDay(TimeCal.resolve(n.y, n.m, n.d, 12, 0, 0, in: zone), zone)
+        }
         func bounds(_ from: Date, _ unit: String) -> (Date, Date)? {
             let c = TimeCal.civil(from, zone)
             switch unit {
@@ -168,12 +179,11 @@ public struct TimeTool: Tool {
                 let (ny, nm) = c.m == 12 ? (c.y + 1, 1) : (c.y, c.m + 1)
                 return (TimeCal.resolve(c.y, c.m, 1, 0, 0, 0, in: zone), TimeCal.resolve(ny, nm, 1, 0, 0, 0, in: zone))
             case "week":
-                guard let s = TimeCal.add(.day, -((c.weekday + 6) % 7), to: TimeCal.startOfDay(from, zone), in: zone),
-                      let e = TimeCal.add(.day, 7, to: s, in: zone) else { return nil }
-                return (s, e)
+                let monday = TimeCal.daysFromCivil(c.y, c.m, c.d) - (c.weekday + 6) % 7
+                return (dayStart(monday), dayStart(monday + 7))
             case "day":
-                let s = TimeCal.startOfDay(from, zone)
-                return TimeCal.add(.day, 1, to: s, in: zone).map { (s, $0) }
+                let today = TimeCal.daysFromCivil(c.y, c.m, c.d)
+                return (TimeCal.startOfDay(from, zone), dayStart(today + 1))
             case "hour":
                 let t = from.timeIntervalSince1970
                 let s = Date(timeIntervalSince1970: t - Double(c.mi * 60 + c.s) - (t - t.rounded(.down)))
@@ -328,7 +338,27 @@ public struct TimeTool: Tool {
             let n = days + 1
             return TimeCal.floorDiv(n, 7) * 5 + min(((n % 7) + 7) % 7, 5)
         }
-        return max(0, upTo(TimeCal.civil(b, x.zone)) - upTo(TimeCal.civil(a, x.zone)))
+        return max(0, upTo(TimeCal.civil(b, x.zone)) - upTo(TimeCal.civil(a, x.zone)) - skippedWeekdays(from: a, to: b, x))
+    }
+
+    /// Weekdays after a's day up to b's day that the zone skipped (Samoa's Friday 2011-12-30); transitions after 2100 are not scanned.
+    private func skippedWeekdays(from a: Date, to b: Date, _ x: Env) -> Int {
+        let dayOf: (Date) -> Int = { let c = TimeCal.civil($0, x.zone); return TimeCal.daysFromCivil(c.y, c.m, c.d) }
+        let lower = dayOf(a), upper = dayOf(b)
+        let stop = min(b, Date(timeIntervalSince1970: 4_102_444_800))
+        var count = 0, cursor = a, steps = 4000
+        while steps > 0, let next = x.zone.nextDaylightSavingTimeTransition(after: cursor), next <= stop {
+            steps -= 1
+            cursor = next
+            let jump = x.zone.secondsFromGMT(for: next) - x.zone.secondsFromGMT(for: next.addingTimeInterval(-1))
+            guard jump >= 12 * 3600 else { continue }
+            let before = dayOf(next.addingTimeInterval(-1)), after = dayOf(next)
+            guard after - before > 1 else { continue }
+            for day in (before + 1)..<after where day > lower && day <= upper && ((day % 7) + 11) % 7 % 6 != 0 && !x.parser.dayExists(day) {
+                count += 1
+            }
+        }
+        return count
     }
 
     /// "business days until 2027-01-01", "working days since monday", "business days between a and b" (weekends only, no holidays).
@@ -340,9 +370,18 @@ public struct TimeTool: Tool {
             guard let a = x.parser.parse(g[0], explicit: true)?.date, let b = x.parser.parse(g[1], explicit: true)?.date else { return nil }
             (from, to) = a <= b ? (a, b) : (b, a)
         } else if let g = ToolSupport.match("(?:" + unit + #")\s+(until|till|since|to)\s+(.+)"#, in: q) {
-            guard var t = x.parser.parse(g[1], explicit: true) else { return nil }
             let until = g[0] != "since"
-            if t.yearImplicit, let shifted = TimeCal.add(.year, until ? (t.date < x.now ? 1 : 0) : (t.date > x.now ? -1 : 0), to: t.date, in: x.zone) { t.date = shifted }
+            guard var t = x.parser.parse(g[1], explicit: true) ?? leapDay(g[1], until: until, x) else { return nil }
+            let civil = TimeCal.civil(t.date, x.zone)
+            if t.yearImplicit, civil.m == 2, civil.d == 29, let leap = leapDay(g[1], until: until, x) {
+                t = leap
+            } else if t.yearImplicit {
+                // a date without a time is past only once its whole day has gone, as in untilQuery
+                let dayOf: (Date) -> Int = { let c = TimeCal.civil($0, x.zone); return TimeCal.daysFromCivil(c.y, c.m, c.d) }
+                let before = t.hasTime ? t.date < x.now : dayOf(t.date) < dayOf(x.now)
+                let after = t.hasTime ? t.date > x.now : dayOf(t.date) > dayOf(x.now)
+                if let shifted = TimeCal.add(.year, until ? (before ? 1 : 0) : (after ? -1 : 0), to: t.date, in: x.zone) { t.date = shifted }
+            }
             (from, to) = until ? (x.now, t.date) : (t.date, x.now)
             showAgo = until
         } else { return nil }
@@ -420,8 +459,15 @@ public struct TimeTool: Tool {
             var trailingDay = ""
             if !g[2].isEmpty {
                 if let z = ZoneResolver.resolve(g[2]) { srcZone = z } else if g[0].isEmpty { trailingDay = g[2] } else { return nil }
+                // "3pm on 2026-07-01 est": a trailing day may end in a source zone
+                let words = trailingDay.split(separator: " ").map(String.init)
+                for cut in words.indices.dropFirst() {
+                    guard let z = ZoneResolver.resolve(words[cut...].joined(separator: " ")) else { continue }
+                    srcZone = z; trailingDay = words[..<cut].joined(separator: " "); break
+                }
+                if trailingDay.hasPrefix("on ") { trailingDay = String(trailingDay.dropFirst(3)) }
             }
-            let srcParser = DateParser(zone: srcZone.zone, now: x.now)
+            let srcParser = DateParser(zone: srcZone.zone, now: x.now, decimalSeparator: x.parser.decimalSeparator)
             var day = srcParser.startOfDay(x.now)
             if !trailingDay.isEmpty {
                 guard let p = srcParser.parseBase(trailingDay, explicit: true) else { return nil }
