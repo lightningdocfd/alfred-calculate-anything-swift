@@ -5,7 +5,24 @@ public struct CurrencyTool: Tool {
     public let name = "currency"
     public init() {}
 
+    private static let krWord = try! NSRegularExpression(pattern: "(?<![\\p{L}])kr(?![\\p{L}])", options: .caseInsensitive)
+
     public func evaluate(_ query: String, context: Context) async -> [AlfredItem]? {
+        let range = NSRange(query.startIndex..., in: query)
+        if Self.krWord.firstMatch(in: query, range: range) != nil {
+            // "kr" is Swedish for sv locales, otherwise ambiguous between SEK, NOK and DKK.
+            let codes = context.settings.language.lowercased().hasPrefix("sv") ? ["SEK"] : ["SEK", "NOK", "DKK"]
+            var rows: [AlfredItem] = []
+            for code in codes {
+                let q = Self.krWord.stringByReplacingMatches(in: query, range: range, withTemplate: code)
+                rows += await evaluateResolved(q, context: context) ?? []
+            }
+            return rows.isEmpty ? nil : rows
+        }
+        return await evaluateResolved(query, context: context)
+    }
+
+    private func evaluateResolved(_ query: String, context: Context) async -> [AlfredItem]? {
         guard let provider = context.rates,
               let parsed = ConversionParser.parse(ToolSupport.expandIndianMultipliers(query, settings: context.settings), settings: context.settings, resolve: { CurrencyLexicon.resolve($0, coins: false) }),
               let amount = parsed.amount else { return nil }

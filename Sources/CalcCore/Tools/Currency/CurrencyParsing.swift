@@ -12,8 +12,13 @@ enum ConversionParser {
     private static let numberRegex = try! NSRegularExpression(pattern: "[-+]?(?:\\d[\\d.,]*|[.,]\\d+)(?:[eE][-+]?\\d+)?")
     private static let suffixes: [Character: Double] = ["k": 1e3, "m": 1e6, "b": 1e9, "t": 1e12]
 
+    private static let spacedGroups = try! NSRegularExpression(pattern: "(?<![\\d.,])(\\d{1,3})((?: \\d{3})+)(?!\\d)")
+
     static func parse(_ query: String, settings: Settings, resolve: (String) -> CurrencyUnit?) -> ParsedConversion? {
-        let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        var q = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        // "1 000 usd" is one amount: collapse space-separated thousands groups.
+        q = spacedGroups.stringByReplacingMatches(in: q, range: NSRange(q.startIndex..., in: q), withTemplate: "$1$2")
+            .replacingOccurrences(of: #"(?<=\d) (?=\d{3}(?!\d))"#, with: "", options: .regularExpression)
         var left = q, right = "", hasStop = false
         if let m = stopRegex.firstMatch(in: q, range: NSRange(q.startIndex..., in: q)), let r = Range(m.range, in: q) {
             left = String(q[..<r.lowerBound]); right = String(q[r.upperBound...]); hasStop = true
@@ -31,9 +36,12 @@ enum ConversionParser {
             while let last = numText.last, last == "." || last == "," { numText.removeLast() }
             guard var value = NumberFormat.parse(numText, settings: settings) else { return nil }
             var rest = String(left[r.upperBound...])
-            if let first = rest.first, let scale = suffixes[Character(first.lowercased())],
-               !(rest.dropFirst().first?.isLetter ?? false) {
-                value *= scale; rest.removeFirst()
+            // The suffix may follow a space ("1 k usd") unless that letter is itself a unit.
+            let spaced = rest.first == " "
+            let candidate = spaced ? String(rest.dropFirst()) : rest
+            if let first = candidate.first, let scale = suffixes[Character(first.lowercased())],
+               !(candidate.dropFirst().first?.isLetter ?? false), !(spaced && resolve(String(first)) != nil) {
+                value *= scale; rest = String(candidate.dropFirst())
             }
             amount = value
             let before = words(String(left[..<r.lowerBound])), after = words(rest)

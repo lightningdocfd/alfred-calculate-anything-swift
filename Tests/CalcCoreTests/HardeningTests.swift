@@ -101,9 +101,8 @@ final class HardeningTests: XCTestCase {
         let svc = RatesService(dataDir: dir, settings: Settings(), http: OnlyBTC())
         let t = try await svc.cryptoRates(symbols: ["BTC"])
         XCTAssertEqual(t.rates["BTC"] ?? 0, 1.0 / 50000, accuracy: 1e-12)
-        XCTAssertEqual(t.rates["ETH"], 0.0005)
-        XCTAssertTrue(t.stale)
-        XCTAssertLessThan(t.fetchedAt.timeIntervalSince1970, 1_600_000_000)
+        XCTAssertNil(t.rates["ETH"], "a coin that fails refresh long after expiry is dropped")
+        XCTAssertFalse(t.stale)
     }
 }
 

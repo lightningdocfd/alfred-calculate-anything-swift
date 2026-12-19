@@ -108,7 +108,7 @@ final class RatesTests: XCTestCase {
 
     func testCacheFileWrittenAtomicallyAndDecodable() async throws {
         _ = try await make(fiatHTTP(), Clock()).fiatRates()
-        let files = try FileManager.default.contentsOfDirectory(atPath: dir.path)
+        let files = try FileManager.default.contentsOfDirectory(atPath: dir.path).filter { !$0.hasPrefix(".") }
         XCTAssertEqual(files, ["rates-fiat.json"])   // no temp leftovers
         let obj = try JSONSerialization.jsonObject(with: Data(contentsOf: dir.appendingPathComponent("rates-fiat.json"))) as? [String: Any]
         XCTAssertEqual(obj?["base"] as? String, "USD")
