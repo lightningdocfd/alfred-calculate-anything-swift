@@ -48,8 +48,24 @@ public struct DataStorageTool: Tool {
             d[p + "B"] = bytes
         }
         d["Kb"] = Unit(label: "kbit", bytes: 125); d["KB"] = d["kB"]
+        for (i, p) in ["Ki", "Mi", "Gi", "Ti", "Pi", "Ei", "Zi", "Yi"].enumerated() {
+            let size = pow(1024, Double(i + 1))
+            d[p + "b"] = Unit(label: p + "bit", bytes: size / 8)
+            d[p + "B"] = Unit(label: p + "B", bytes: size)
+        }
         return d
     }()
+
+    /// True for a case-explicit bit spelling (Mb, Gb, Tb, Kb and the binary Kib...Yib).
+    private static func isCasedBits(_ key: String) -> Bool { caseExact[key]?.label.hasSuffix("bit") ?? false }
+
+    /// Resolves one side; an all-lowercase "kb"/"mb"/... reads as bits when the other side is explicitly bits.
+    private static func resolve(_ key: String, otherIsBits: Bool) -> Unit? {
+        if let exact = caseExact[key] { return exact }
+        let lower = key.lowercased()
+        if otherIsBits, key == lower, key.count == 2, key.hasSuffix("b"), let bits = units[lower.dropLast() + "bit"] { return bits }
+        return units[lower]
+    }
 
     public func evaluate(_ query: String, context: Context) async -> [AlfredItem]? {
         let verdict = ScaleFormat.check(query)
@@ -57,7 +73,7 @@ public struct DataStorageTool: Tool {
         let q = query.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
         let pattern = "(\(ToolSupport.number))\\s*([a-z]+)\\s*(?:(?:to|in|as|=)\\s*)?([a-z]+)"
         guard let g = ToolSupport.match(pattern, in: q),
-              let from = Self.caseExact[g[1]] ?? Self.units[g[1].lowercased()], let to = Self.caseExact[g[2]] ?? Self.units[g[2].lowercased()] else { return nil }
+              let from = Self.resolve(g[1], otherIsBits: Self.isCasedBits(g[2])), let to = Self.resolve(g[2], otherIsBits: Self.isCasedBits(g[1])) else { return nil }
         guard verdict == .ok, let amount = NumberFormat.parse(g[0], settings: context.settings) else {
             return verdict == .overflow || ScaleFormat.overflowing(g[0]) ? [ScaleFormat.invalid(context.strings)] : nil
         }

@@ -269,13 +269,21 @@ enum UnitsTable {
         "B/s": "byte/s", "Bps": "byte/s", "kBps": "kbyte/s", "KBps": "kbyte/s", "MBps": "mbyte/s", "GBps": "gbyte/s", "TBps": "tbyte/s",
     ]
 
-    /// True when mixed-case `typed` differs from the unit's cased symbol in an m/M (milli versus mega) position.
+    /// Lowercase SI base symbols that take a one-letter prefix.
+    private static let prefixableBases: Set<String> = ["m", "g", "s", "pa", "j", "w", "n"]
+
+    /// True when the unit's symbol is a one-letter SI prefix plus a base symbol ("mm", "ms", "mg", "pm").
+    private static func isPrefixedSymbol(_ symbol: String) -> Bool {
+        symbol.count >= 2 && prefixableBases.contains(String(symbol.dropFirst()).lowercased()) && siPrefixes[String(symbol.first!)] != nil
+    }
+
+    /// True when `typed` has a capital and differs from the unit's cased symbol in an m/M or p/P (milli/mega, pico/peta) position.
     private static func milliMegaClash(_ typed: String, _ unit: UnitDef) -> Bool {
-        guard typed.contains(where: \.isUppercase), typed.contains(where: \.isLowercase),
-              casedSymbols[unit.id] != nil || unit.dim == .datarate else { return false }
-        let canonical = casedSymbols[unit.id] ?? unit.symbol
+        guard typed.contains(where: \.isUppercase),
+              casedSymbols[unit.id] != nil || unit.dim == .datarate || isPrefixedSymbol(unit.symbol) || isPrefixedSymbol(unit.id) else { return false }
+        let canonical = casedSymbols[unit.id] ?? (isPrefixedSymbol(unit.symbol) ? unit.symbol : isPrefixedSymbol(unit.id) ? unit.id : unit.symbol)
         guard canonical.count == typed.count else { return false }
-        return zip(typed, canonical).contains { $0 != $1 && ($0 == "m" || $0 == "M") }
+        return zip(typed, canonical).contains { $0 != $1 && "mMpP".contains($0) }
     }
 
     static func candidates(_ text: String) -> [UnitDef] {
