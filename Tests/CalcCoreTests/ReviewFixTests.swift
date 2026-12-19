@@ -208,7 +208,7 @@ final class ReviewFixTests: XCTestCase {
             let type = try XCTUnwrap(head.range(of: "<key>argumenttype</key>", options: .backwards))
             XCTAssertTrue(head[type.upperBound...].contains("<integer>1</integer>"), word)
         }
-        XCTAssertTrue(text.contains("case \"$1\" in [0-9.(a-zA-Z]*) ./calc \"-$1\""))
+        XCTAssertTrue(text.contains("case \"$1\" in [0-9.(a-zA-Z]*) ./calc -- \"-$1\""))
     }
 
     func testMinusFunctionQueriesEvaluate() async {
