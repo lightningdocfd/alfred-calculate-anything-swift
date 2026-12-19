@@ -13,12 +13,21 @@ public struct RateTable: Codable, Equatable {
     public var stamps: [String: Date]?
     /// When the last successful refresh ran; nil means `fetchedAt`.
     public var refreshedAt: Date?
+    /// Codes served from an expired or carried-over fetch; nil while `stale` is set means every code.
+    public var staleCodes: Set<String>?
+    /// Out-of-range candidates the last refresh rejected, kept so a persistent move is accepted next time.
+    public var pending: [String: Double]?
 
     public init(base: String, rates: [String: Double], fetchedAt: Date, source: String, stale: Bool = false,
-                date: String? = nil, stamps: [String: Date]? = nil, refreshedAt: Date? = nil) {
+                date: String? = nil, stamps: [String: Date]? = nil, refreshedAt: Date? = nil,
+                staleCodes: Set<String>? = nil, pending: [String: Double]? = nil) {
         self.base = base; self.rates = rates; self.fetchedAt = fetchedAt; self.source = source; self.stale = stale
         self.date = date; self.stamps = stamps; self.refreshedAt = refreshedAt
+        self.staleCodes = staleCodes; self.pending = pending
     }
+
+    /// When `code` was last fetched; codes without their own stamp count as refreshed at `refreshedAt ?? fetchedAt`.
+    public func stamp(_ code: String) -> Date { stamps?[code] ?? refreshedAt ?? fetchedAt }
 
     /// Converts `amount` from one code to another through the base; nil if either code is unknown.
     public func convert(_ amount: Double, from: String, to: String) -> Double? {

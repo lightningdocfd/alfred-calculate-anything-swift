@@ -11,7 +11,7 @@ extension RatesService {
         let missing = wanted.filter { !have.contains($0) }
         func expired(_ syms: [String]) -> [String] {
             guard let c = cached else { return [] }
-            return syms.filter { have.contains($0) && !isFresh(stamp(c, $0), ttl: ttl) }
+            return syms.filter { have.contains($0) && !isFresh(c.stamp($0), ttl: ttl) }
         }
         let expiredWanted = expired(scope)
 
@@ -23,7 +23,9 @@ extension RatesService {
         // Without a launcher every expired cached coin is refreshed with the request.
         let toFetch = Set(missing).union(refreshLauncher == nil ? expired(have.sorted()) + wanted : expiredWanted)
         let fetchList = toFetch.isEmpty ? CoinMap.ids.keys.sorted() : toFetch.sorted()
-        let result = await withDeadline(deadline, { await self.fetchCrypto(fetchList) }) ?? ([:], "coingecko")
+        let box = Box(CryptoGot())
+        _ = await withDeadline(deadline) { await self.fetchCrypto(fetchList, into: box) }
+        let result = box.get().result
 
         if result.0.isEmpty {
             guard let c = cached, wanted.allSatisfy({ c.rates[$0] != nil }) else {
@@ -36,23 +38,30 @@ extension RatesService {
         return view(table, scope, fresh: Set(result.0.keys), ttl: ttl)
     }
 
-    private func fetchCrypto(_ list: [String]) async -> ([String: Double], String) {
-        let prices = await coinGecko(list)
-        var got = prices, source = "coingecko"
-        let missing = list.filter { got[$0] == nil }
-        if !missing.isEmpty {
-            let cb = await coinbase(missing)
-            if !cb.isEmpty { got.merge(cb) { a, _ in a }; source = prices.isEmpty ? "coinbase" : "coingecko+coinbase" }
+    /// Prices gathered so far; read after the deadline so a stalled source cannot discard what the other returned.
+    private struct CryptoGot {
+        var prices: [String: Double] = [:], gecko = 0, coinbase = 0
+        var result: ([String: Double], String) {
+            (prices, gecko > 0 && coinbase > 0 ? "coingecko+coinbase" : coinbase > 0 ? "coinbase" : "coingecko")
         }
-        return (got, source)
+    }
+
+    /// CoinGecko first (capped at half the deadline so Coinbase still gets time), then Coinbase for the coins it lacked.
+    private func fetchCrypto(_ list: [String], into box: Box<CryptoGot>) async {
+        let prices = await withDeadline(deadline / 2) { await self.coinGecko(list) } ?? [:]
+        box.update { $0.prices = prices; $0.gecko = prices.count }
+        let missing = list.filter { prices[$0] == nil }
+        if !missing.isEmpty {
+            await coinbase(missing) { sym, price in box.update { $0.prices[sym] = price; $0.coinbase += 1 } }
+        }
     }
 
     private func commitCrypto(got: [String: Double], source: String, attempted: [String], ttl: Double) -> RateTable {
         let t = now()
-        return withLock(".rates-crypto.lock") {
+        let merged: RateTable? = withLock(".rates-crypto.lock") {
             let disk = readCache("rates-crypto.json")
             var rates = disk?.rates ?? [:], stamps: [String: Date] = [:]
-            for k in rates.keys { stamps[k] = disk.map { stamp($0, k) } ?? t }
+            for k in rates.keys { stamps[k] = disk.map { $0.stamp(k) } ?? t }
             for (sym, price) in got { rates[sym] = 1 / price; stamps[sym] = t }
             // Coins that failed a refresh after expiring are dropped once a day old.
             for sym in attempted where got[sym] == nil {
@@ -62,14 +71,20 @@ extension RatesService {
             writeCache(table, "rates-crypto.json")
             return table
         }
+        if let merged { return merged }
+        // The cache lock stayed busy: serve this fetch without writing so a concurrent writer is never overwritten.
+        let fresh = got.filter { $0.value > 0 }.mapValues { 1 / $0 }
+        return RateTable(base: "USD", rates: fresh, fetchedAt: t, source: source, stamps: fresh.mapValues { _ in t })
     }
 
     /// The table as seen for `scope`: stale when any of its coins is expired and was not just refreshed; age is the oldest of them.
     private func view(_ table: RateTable, _ scope: [String], fresh: Set<String>, ttl: Double) -> RateTable {
         var t = table
         let live = scope.filter { table.rates[$0] != nil }
-        let stamps = live.map { stamp(table, $0) }
-        t.stale = zip(live, stamps).contains { !fresh.contains($0.0) && !isFresh($0.1, ttl: ttl) }
+        let stamps = live.map { table.stamp($0) }
+        let old = zip(live, stamps).filter { !fresh.contains($0.0) && !isFresh($0.1, ttl: ttl) }.map { $0.0 }
+        t.stale = !old.isEmpty
+        t.staleCodes = old.isEmpty ? nil : Set(old)
         t.fetchedAt = stamps.min() ?? table.fetchedAt
         return t
     }
@@ -88,13 +103,11 @@ extension RatesService {
         return out
     }
 
-    private func coinbase(_ symbols: [String]) async -> [String: Double] {
-        var out: [String: Double] = [:]
+    private func coinbase(_ symbols: [String], _ onPrice: @escaping (String, Double) -> Void) async {
         await withTaskGroup(of: (String, Double?).self) { group in
             for sym in symbols { group.addTask { (sym, await self.coinbasePrice(sym)) } }
-            for await (sym, price) in group { if let p = price { out[sym] = p } }
+            for await (sym, price) in group { if let p = price { onPrice(sym, p) } }
         }
-        return out
     }
 
     private func coinbasePrice(_ sym: String) async -> Double? {
