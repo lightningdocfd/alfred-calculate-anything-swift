@@ -14,7 +14,7 @@ It runs `swift build -c release --arch arm64 --arch x86_64`, checks `lipo -info`
 
 1. Install a "Developer ID Application" certificate, then build with `SIGN_IDENTITY="Developer ID Application: Name (TEAMID)" Packaging/build.sh`. This signs with the hardened runtime and a timestamp.
 2. Store credentials once: `xcrun notarytool store-credentials calc-notary --apple-id you@example.com --team-id TEAMID`.
-3. Submit the zip: `xcrun notarytool submit Packaging/dist/CalculateAnything.alfredworkflow --keychain-profile calc-notary --wait`. The service accepts a zip containing a signed binary.
+3. Or set `NOTARY_PROFILE=calc-notary` when running `build.sh` to submit the zip automatically. To submit by hand: `xcrun notarytool submit Packaging/dist/CalculateAnything.alfredworkflow --keychain-profile calc-notary --wait`. The service accepts a zip containing a signed binary.
 4. Stapling does not apply: `stapler` cannot attach a ticket to a bare binary or a zip. Do nothing further; Gatekeeper fetches the ticket online on first run. Offline first runs of a quarantined copy will fail the check, so ship the notarized zip unchanged and never re-zip it after notarizing.
 
 ## Quarantine
@@ -22,7 +22,7 @@ It runs `swift build -c release --arch arm64 --arch x86_64`, checks `lipo -info`
 A workflow downloaded in a browser carries `com.apple.quarantine`, and the extracted `calc` inherits it. With an ad-hoc signature macOS blocks the first run ("cannot be opened") and Alfred shows no results. Fix it once:
 
 ```sh
-xattr -dr com.apple.quarantine ~/Library/Application\ Support/Alfred/Alfred.alfredpreferences/workflows/user.workflow.*/calc
+xattr -dr com.apple.quarantine ~/Library/Application\ Support/Alfred/Alfred.alfredpreferences/workflows/<this workflow's folder>
 ```
 
 (or right-click the workflow folder in Alfred, "Open in Terminal", and run `xattr -dr com.apple.quarantine .`). A Developer ID signed and notarized build does not need this.

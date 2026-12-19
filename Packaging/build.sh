@@ -42,5 +42,12 @@ codesign -dv "${STAGE}/calc" 2>&1 | grep -E 'Signature|Identifier' || true
 
 (cd "${STAGE}" && zip -qry "${OUT}" .)
 rm -rf "${STAGE}"
+
+# Optional notarization (Developer ID builds only); needs a notarytool keychain profile.
+if [[ -n "${NOTARY_PROFILE:-}" ]]; then
+  [[ "${SIGN_ID}" != "-" ]] || { print -u2 "NOTARY_PROFILE requires a Developer ID SIGN_IDENTITY"; exit 1; }
+  xcrun notarytool submit "${OUT}" --keychain-profile "${NOTARY_PROFILE}" --wait
+  # stapler cannot attach a ticket to a bare binary or zip, so Gatekeeper checks the ticket online.
+fi
 print "size: $(du -h "${BIN}" | cut -f1) binary, $(du -h "${OUT}" | cut -f1) zip"
 print "sha256: $(shasum -a 256 "${OUT}")"

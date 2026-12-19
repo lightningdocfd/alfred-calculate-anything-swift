@@ -1,15 +1,27 @@
 #!/usr/bin/env zsh
 set -euo pipefail
-# Runs the Swift binary on every golden query and prints query, upstream titles, Swift titles, SAME/DIFF.
+# Runs calc on every golden query; compares title, valid and arg per item with the upstream recording.
+# Exits 1 on any DIFF whose query is not listed in Tests/golden/approved_diffs.txt, or on an approved entry that no longer differs.
 cd "${0:A:h}/../.."
-BIN="$(swift build --scratch-path .build-lead --show-bin-path)/calc"
+swift build >&2
+BIN="$(swift build --show-bin-path)/calc"
 export alfred_workflow_data="${PWD}/.data/swift"
+APPROVED="Tests/golden/approved_diffs.txt"
+sig='.items|map("\(.title)\t\(.valid // true)\t\(.arg // "")")|join(" | ")'
+bad=0; seen=()
 while IFS= read -r line; do
   action="$(jq -r .action <<<"${line}")"; query="$(jq -r .query <<<"${line}")"
   [[ "${action}" == "color" ]] && continue
-  up_t="$(jq -r '.output|fromjson|.items|map(.title)|join(" | ")' <<<"${line}")"
+  up="$(jq -r ".output|fromjson|${sig}" <<<"${line}")"
   q="${query}"; [[ "${action}" == "vat" && "${query}" != *vat* ]] && q="vat ${query}"
-  sw_t="$("${BIN}" "${q}" | jq -r '.items|map(.title)|join(" | ")')"
-  [[ "${up_t}" == "${sw_t}" ]] && st=SAME || st=DIFF
-  printf '%s\t%s\t%s\t%s\n' "${st}" "${query}" "${up_t}" "${sw_t}"
+  sw="$("${BIN}" "${q}" | jq -r "${sig}")"
+  if [[ "${up}" == "${sw}" ]]; then st=SAME
+  elif grep -qxF -- "${query}" "${APPROVED}"; then st=APPROVED; seen+=("${query}")
+  else st=DIFF; bad=1; fi
+  printf '%s\t%s\t%s\t%s\n' "${st}" "${query}" "${up}" "${sw}"
 done < Tests/golden/expected_upstream.jsonl
+while IFS= read -r a; do
+  [[ -z "${a}" || "${a}" == \#* ]] && continue
+  (( ${seen[(Ie)${a}]} )) || { print -u2 "STALE approval (no longer differs): ${a}"; bad=1; }
+done < "${APPROVED}"
+exit ${bad}

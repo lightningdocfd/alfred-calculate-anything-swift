@@ -1,0 +1,44 @@
+# Queries whose output intentionally differs from the recorded upstream output (title, valid or arg).
+# One query per line, exact match. Recorded from the current build; each was reviewed as a fix or addition.
+# compare.sh and GoldenTests fail on any other difference and on entries here that no longer differ.
+% change from 50 to 75
+0 c to f
+1 cup to ml
+1 gal to l
+1 hectare to acres
+1 l to gal
+1 ml to oz
+1 sqft to sqm
+1 stone to kg
+1 tbsp to ml
+1 tsp to ml
+1 uk gallon to l
+1 year to sec
+1.234,56 + 10%
+10 + 5
+10 / 4
+10 acres to sqm
+10 lb to kg
+10 to 30 % change
+10 years to months
+100
+100 f to c
+100 kph to mph
+100 vat
+12 in to ft
+121 with vat
+1hr s
+2 * 3
+2 ^ 3
+2 days to hours
+20 is 10% of what
+200 -vat
+30 c to k
+500 ml to fl oz
+60 mph to kph
+70 kg to lb
+84 inches to ft
+90 min to hours
+96 in to ft
+sqrt(16)
+what is 20% of 150

@@ -46,10 +46,12 @@ Select text in any app and use the Universal Action **Convert with Calculate Any
 
    The result is `Packaging/dist/CalculateAnything.alfredworkflow`.
 2. Double-click it to import it into Alfred. Alfred 5 with the Powerpack is required. Importing over an earlier version of this fork offers an Update that keeps your settings.
-3. A package downloaded in a browser is quarantined by macOS, and the ad-hoc signed binary will not run until you clear that once:
+3. The release is ad-hoc signed, not notarized by Apple. A package downloaded in a browser is quarantined by macOS, and the binary will not run until you clear that once, for this workflow's folder only (its bundle id is `com.calculateanything.swift`):
 
    ```sh
-   xattr -dr com.apple.quarantine ~/Library/Application\ Support/Alfred/Alfred.alfredpreferences/workflows/user.workflow.*/calc
+   for d in ~/Library/Application\ Support/Alfred/Alfred.alfredpreferences/workflows/*/; do
+     grep -q '<string>com.calculateanything.swift</string>' "${d}info.plist" 2>/dev/null && xattr -dr com.apple.quarantine "${d}"
+   done
    ```
 
    Use your own Alfred preferences folder if it is elsewhere. A package you build locally is not quarantined. See [Packaging/README.md](Packaging/README.md) for Developer ID signing and notarization.
@@ -80,15 +82,15 @@ Open the workflow's configuration panel in Alfred. The same names work as enviro
 
 ## Languages
 
-English, Spanish and Swedish packs for the result text are built into the binary (`Sources/CalcCore/LanguagePacks.swift`). Only the interface text is translated, and the fraction, interest, pricing and tip results are English in every language; unit names, currency names, weekday and month names, the percentage-change title and the "Total days" rows are English. To add a language, add a pack there with the same keys; a test checks that every pack has the same keys and placeholders as English.
+English, Spanish and Swedish packs for the result text are built into the binary (`Sources/CalcCore/LanguagePacks.swift`). Only the interface text is translated, and the fraction, interest, pricing and tip results are English in every language; unit names, currency names, the percentage-change title and the "Total days" rows are English. Month and weekday names are localized for `es_ES` and `sv_SE`. To add a language, add a pack there with the same keys; a test checks that every pack has the same keys and placeholders as English.
 
 ## Develop
 
 ```sh
 swift build
-swift test                   # 275 tests; set RUN_LIVE=1 to include the live-network test
+swift test                   # 300+ tests; set RUN_LIVE=1 to include the live-network test
 ./.build/debug/calc "20% of 150"
-Tests/golden/compare.sh      # compares the Swift output with recorded upstream outputs over a query corpus
+Tests/golden/compare.sh      # exits non-zero on differences not in Tests/golden/approved_diffs.txt; compares the Swift output with recorded upstream outputs over a query corpus
 ```
 
 The code is a `CalcCore` library (tools, rates, formatting), a thin `calc` executable and an XCTest target. A tool returns `nil` for queries that are not its own, and the engine takes the first answer in this order: tip, VAT, percentage, discount and tax, compound interest, fractions, px/em/rem, data storage, time, units, crypto, currency, colour, math. See [PLAN.md](PLAN.md) for the design notes, the progress log and the known gaps.

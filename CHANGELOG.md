@@ -1,5 +1,10 @@
 # Changelog
 
+### Unreleased
+
+- Added: CI workflow, golden-corpus XCTest with an approved-differences list, optional notarization in `Packaging/build.sh`
+- Fixed: `Tests/golden/compare.sh` build path and exit status; issue templates no longer ask for API keys; README quarantine step is scoped to this workflow
+
 ### v4.0.7
 
 - Fixed: Removed old file from process
