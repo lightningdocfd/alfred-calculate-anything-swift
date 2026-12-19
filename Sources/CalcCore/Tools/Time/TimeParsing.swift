@@ -8,6 +8,8 @@ struct TimeTerm { var amount: Double; var unit: TimeUnit }
 struct ParsedDate {
     var date: Date; var hasTime: Bool; var yearImplicit = false
     var wall: (y: Int, m: Int, d: Int, h: Int, mi: Int)?
+    /// The typed fraction of a second as whole milliseconds.
+    var millis = 0
 }
 
 /// Parses natural-language dates ("next friday", "2024-01-05 + 30 days", "31 December, 2021 18:00") in one zone.
@@ -186,7 +188,7 @@ struct DateParser {
             guard let terms = parseTerms(g[1], signed: true) else { return nil }
             let start: ParsedDate? = base.isEmpty ? ParsedDate(date: now, hasTime: true) : parseBase(base, explicit: explicit)
             guard let b = start, let d = apply(terms, to: b.date) else { return nil }
-            return ParsedDate(date: d, hasTime: true)
+            return ParsedDate(date: d, hasTime: true, millis: b.millis)
         }
         if let g = ToolSupport.match(#"in\s+(.+)"#, in: s), let terms = parseTerms(g[0], signed: false), let d = apply(terms, to: now) {
             return ParsedDate(date: d, hasTime: true)
@@ -277,6 +279,7 @@ struct DateParser {
             if !g[6].isEmpty, let frac = Double("0" + g[6]) { date = date.addingTimeInterval(frac) }
             var parsed = ParsedDate(date: date, hasTime: hasTime)
             if g[7].isEmpty { parsed.wall = (y, mo, d, h, mi) }
+            parsed.millis = Int(String(g[6].dropFirst().prefix(3)).padding(toLength: 3, withPad: "0", startingAt: 0)) ?? 0
             return parsed
         }
         var datePart = s
@@ -310,8 +313,12 @@ struct DateParser {
             if let date = makeDate(y, m, d) ?? makeDate(y, d, m) { return (date, false) }
             return nil
         }
-        if let (m, d) = Self.holidays[s.replacingOccurrences(of: "’", with: "'")] {
+        let holiday = s.replacingOccurrences(of: "’", with: "'")
+        if let (m, d) = Self.holidays[holiday] {
             return makeDate(y0, m, d).map { ($0, true) }
+        }
+        if let g = ToolSupport.match(#"(.+?)\s+([0-9]{4})"#, in: holiday), let (m, d) = Self.holidays[g[0]], let y = Int(g[1]) {
+            return makeDate(y, m, d).map { ($0, false) }
         }
         if explicit, let g = ToolSupport.match(#"([0-9]{1,2})/([0-9]{1,2})"#, in: s), let a = Int(g[0]), let b = Int(g[1]) {
             let (m, d) = a > 12 ? (b, a) : (a, b)

@@ -145,12 +145,11 @@ public struct TimeTool: Tool {
         if let g = ToolSupport.match(#"(?:unix\s+)?(?:timestamp|epoch|unix)\s+(?:of\s+)?(.+)"#, in: q) { source = g[0] }
         else if let g = ToolSupport.match(#"(.+?)\s+(?:to|in|as)\s+(?:a\s+)?(?:unix\s+)?(?:timestamp|epoch|unix|ts)"#, in: q) { source = g[0] }
         guard let text = source else { return nil }
-        let date = text == "now" ? x.now : x.parser.parse(text, explicit: true)?.date
-        guard let d = date, TimeCal.inRange(d) else { return nil }
+        let parsed = text == "now" ? nil : x.parser.parse(text, explicit: true)
+        guard let d = text == "now" ? x.now : parsed?.date, TimeCal.inRange(d) else { return nil }
         let ts = String(stamp(d))
         let sub = String(format: ToolSupport.tr(x.strings, "unix_timestamp_of", "Unix timestamp of %@"), plainDate(d, x))
-        let fraction = d.timeIntervalSince1970 - d.timeIntervalSince1970.rounded(.down)
-        let millis = String(stamp(d) * 1000 + min(Int(fraction * 1000 + 0.001), 999))
+        let millis = ts + String(format: "%03d", parsed?.millis ?? 0)
         return [row(ts, sub, raw: ts, x), row(millis, ToolSupport.tr(x.strings, "milliseconds", "Milliseconds"), raw: millis, x)]
     }
 
@@ -191,7 +190,7 @@ public struct TimeTool: Tool {
             interval = x.parser.makeDate(y, m, 1).flatMap { bounds($0, "month") }
         } else if let g = ToolSupport.match("(this|next|last|previous)\\s+(" + periods + ")", in: what), g[1] != "second", g[1] != "minute" {
             let step = g[0] == "this" ? 0 : g[0] == "next" ? 1 : -1
-            let unit: TimeUnit = g[1] == "year" ? .year : g[1] == "month" ? .month : g[1] == "week" ? .week : .day
+            let unit: TimeUnit = g[1] == "year" ? .year : g[1] == "month" ? .month : g[1] == "week" ? .week : g[1] == "hour" ? .hour : .day
             interval = x.parser.apply([TimeTerm(amount: Double(step), unit: unit)], to: x.now).flatMap { bounds($0, g[1]) }
         } else if ToolSupport.match("(" + periods + ")", in: what) != nil {
             interval = bounds(x.now, what)
@@ -208,27 +207,34 @@ public struct TimeTool: Tool {
     private func untilQuery(_ q: String, _ x: Env) -> [AlfredItem]? {
         guard let g = ToolSupport.match(#"(?:(weeks?|days?|hours?|minutes?|seconds?|months?|years?)\s+)?(until|till|since)\s+(.+)"#, in: q) else { return nil }
         let bareYear = ToolSupport.match(#"([0-9]{4})"#, in: g[2]).flatMap { Int($0[0]) }
-        guard var target = bareYear.flatMap({ y in x.parser.makeDate(y, 1, 1).map { ParsedDate(date: $0, hasTime: false) } })
-                ?? x.parser.parse(g[2], explicit: true) else { return nil }
         let until = g[1] != "since"
+        guard var target = bareYear.flatMap({ y in x.parser.makeDate(y, 1, 1).map { ParsedDate(date: $0, hasTime: false) } })
+                ?? x.parser.parse(g[2], explicit: true) ?? leapDay(g[2], until: until, x) else { return nil }
+        let dayOf: (Date) -> Int = { let c = TimeCal.civil($0, x.zone); return TimeCal.daysFromCivil(c.y, c.m, c.d) }
         if target.yearImplicit {
             // a date without a time is "past" only once its whole day has gone
-            let dayOf: (Date) -> Int = { let c = TimeCal.civil($0, x.zone); return TimeCal.daysFromCivil(c.y, c.m, c.d) }
             let before = target.hasTime ? target.date < x.now : dayOf(target.date) < dayOf(x.now)
             let after = target.hasTime ? target.date > x.now : dayOf(target.date) > dayOf(x.now)
             if let shifted = TimeCal.add(.year, until ? (before ? 1 : 0) : (after ? -1 : 0), to: target.date, in: x.zone) {
                 target.date = shifted
             }
         }
+        let clockOnly = ToolSupport.match("^" + DateParser.clockPattern + "$", in: g[2].trimmingCharacters(in: .whitespaces)) != nil
+        if clockOnly {
+            // a bare clock time is its next occurrence for until and its latest past one for since
+            if until, target.date < x.now { target.date = TimeCal.add(.day, 1, to: target.date, in: x.zone) ?? target.date }
+            if !until, target.date > x.now { target.date = TimeCal.add(.day, -1, to: target.date, in: x.zone) ?? target.date }
+        }
+        let dateOnlyToday = !target.hasTime && dayOf(target.date) == dayOf(x.now)
         let diff = target.date.timeIntervalSince(x.now)
-        let ago = until && diff < 0
+        let ago = until && diff < 0 && !dateOnlyToday
         let unitWord = g[0].isEmpty ? "" : x.strings["unit_\(g[0].hasSuffix("s") ? g[0] : g[0] + "s")"]
         let dateOnly = x.strings["date_only_format"]
         let echo = dateOnly.isEmpty || dateOnly == "date_only_format" ? g[2] : DatePattern.format(dateOnly, target.date, x.zone, x.strings)
         let sub = until
             ? String(format: ToolSupport.tr(x.strings, "until_subtitle", "%@ until %@"), unitWord, echo)
             : String(format: ToolSupport.tr(x.strings, "since_subtitle", "%@ since %@"), unitWord, echo)
-        if g[0].isEmpty { return untilSpan(target.date, ago: ago, subtitle: sub.trimmingCharacters(in: .whitespaces), x) }
+        if g[0].isEmpty { return untilSpan(target, ago: ago, subtitle: sub.trimmingCharacters(in: .whitespaces), x) }
         let hours = Int(abs(diff) / 3600)
         let requested = g[0].hasSuffix("s") ? String(g[0].dropLast()) : g[0]
         var unit = requested
@@ -242,7 +248,7 @@ public struct TimeTool: Tool {
         case "day":
             let (a, b) = (TimeCal.civil(target.date, x.zone), TimeCal.civil(x.now, x.zone))
             n = abs(TimeCal.daysFromCivil(a.y, a.m, a.d) - TimeCal.daysFromCivil(b.y, b.m, b.d))
-            if n == 0 { n = hours; unit = "hour" }
+            if n == 0 && !dateOnlyToday { n = hours; unit = "hour" }
         case "hour": n = hours
         case "minute": n = Int(abs(diff) / 60)
         default: n = Int(abs(diff))
@@ -252,12 +258,30 @@ public struct TimeTool: Tool {
     }
 
     /// "1 month, 2 days" and the total days between now and a date, for "until christmas".
-    private func untilSpan(_ date: Date, ago: Bool, subtitle: String, _ x: Env) -> [AlfredItem] {
+    private func untilSpan(_ target: ParsedDate, ago: Bool, subtitle: String, _ x: Env) -> [AlfredItem] {
+        let date = target.date
         let (s, e) = x.now <= date ? (x.now, date) : (date, x.now)
-        let text = span(s, e, x)
-        let days = TimeCal.totalDays(s, e, x.zone)
+        let civil: (Date) -> Int = { let c = TimeCal.civil($0, x.zone); return TimeCal.daysFromCivil(c.y, c.m, c.d) }
+        // a date without a time counts civil days, so "until christmas" and "days until christmas" agree
+        let days = target.hasTime ? TimeCal.totalDays(s, e, x.zone) : abs(civil(date) - civil(x.now))
+        let text = days == 0 && !target.hasTime ? plural(0, "day", x) : span(s, e, x)
         return [row(ago ? agoText(text, x) : text, subtitle, raw: String(Int(e.timeIntervalSince(s))), x),
                 row(plural(days, "day", x), ToolSupport.tr(x.strings, "total_days", "Total days"), copy: String(days), raw: String(days), x)]
+    }
+
+    /// "feb 29" without a year: the next leap day for until, the latest past one for since.
+    private func leapDay(_ text: String, until: Bool, _ x: Env) -> ParsedDate? {
+        let m = #"(?:feb|february)\.?"#
+        guard ToolSupport.match("^(?:29(?:st|nd|rd|th)?\\s+(?:of\\s+)?\(m)|\(m)\\s+29(?:st|nd|rd|th)?)$", in: text.trimmingCharacters(in: .whitespaces)) != nil else { return nil }
+        let now = TimeCal.civil(x.now, x.zone)
+        let today = TimeCal.daysFromCivil(now.y, now.m, now.d)
+        let years = until ? Array(now.y...(now.y + 8)) : Array(stride(from: now.y, through: now.y - 8, by: -1))
+        for y in years where TimeCal.isLeap(y) {
+            let leap = TimeCal.daysFromCivil(y, 2, 29)
+            guard until ? leap >= today : leap <= today, let d = x.parser.makeDate(y, 2, 29) else { continue }
+            return ParsedDate(date: d, hasTime: false)
+        }
+        return nil
     }
 
     // MARK: calendar facts
@@ -352,6 +376,10 @@ public struct TimeTool: Tool {
         var q = q0
         if let g = ToolSupport.match(#"(?:what(?:'s| is)?\s+(?:the\s+)?)?(?:current\s+)?time(?:\s+is\s+it)?\s+(?:in|at)\s+(.+)"#, in: q) {
             if x.parser.parseTerms(g[0], signed: false) != nil { return nil }
+            let hops = Self.hopSplit(g[0])
+            if hops.count > 1, let from = ZoneResolver.resolve(hops[0]) {
+                return convert(instant: x.now, src: from, isNow: true, targets: hops.dropFirst().joined(separator: ","), explicit: true, x)
+            }
             return convert(instant: x.now, src: ResolvedZone(zone: x.zone), isNow: true, targets: g[0], explicit: true, x)
         }
         if q.hasPrefix("time ") { q = String(q.dropFirst(5)) }
@@ -420,8 +448,14 @@ public struct TimeTool: Tool {
         return nil
     }
 
+    /// Splits "a to b into c" and "a -> b" on the hop words.
+    private static func hopSplit(_ text: String) -> [String] {
+        text.replacingOccurrences(of: #"\s+(?:to|into)\s+|\s*->\s*"#, with: "\u{1}", options: .regularExpression)
+            .components(separatedBy: "\u{1}").map { $0.trimmingCharacters(in: .whitespaces) }
+    }
+
     private func convert(instant: Date, src: ResolvedZone, isNow: Bool, targets: String, explicit: Bool, srcNote: String? = nil, _ x: Env) -> [AlfredItem]? {
-        let names = targets.components(separatedBy: CharacterSet(charactersIn: ",&")).flatMap { $0.components(separatedBy: " and ") }
+        let names = Self.hopSplit(targets).joined(separator: ",").components(separatedBy: CharacterSet(charactersIn: ",&")).flatMap { $0.components(separatedBy: " and ") }
             .map { $0.trimmingCharacters(in: .whitespaces) }
         guard !names.isEmpty, !names.contains(where: \.isEmpty) else { return nil }
         let resolved = names.compactMap { ZoneResolver.resolve($0) }
