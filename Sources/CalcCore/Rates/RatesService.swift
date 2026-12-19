@@ -71,8 +71,8 @@ public final class RatesService: RatesProviding {
                 case 2: fawazDone = true
                 default: break
                 }
-                if launch && !fawazStarted { fawazStarted = true; g.addTask { broadBox.set(await self.fawaz()); return 2 } }
-                if tag == 3 || (fxDone && (fawazDone || !fawazStarted && tag == 0)) { break }
+                if launch && !fawazStarted { fawazStarted = true; g.addTask { broadBox.set(await self.fawaz(old: old)); return 2 } }
+                if tag == 3 || (fxDone && (fawazDone || !launch)) { break }
             }
             g.cancelAll()
         }
@@ -91,28 +91,32 @@ public final class RatesService: RatesProviding {
     private func commitFiat(_ f: FiatFetch) -> RateTable {
         let t = now()
         let merged: RateTable? = withLock(".rates-fiat.lock") {
-            let disk = readCache("rates-fiat.json")
-            var rates = f.rates; rates["USD"] = 1
-            var stamps = rates.mapValues { _ in t }
-            var carried = Set<String>()
-            if let d = disk {
-                for (code, v) in d.rates where rates[code] == nil {
-                    let s = d.stamp(code)
-                    guard t.timeIntervalSince(s) < Self.fiatKeep else { continue }
-                    rates[code] = v; stamps[code] = s; carried.insert(code)
-                }
-            }
-            var table = RateTable(base: "USD", rates: rates, fetchedAt: stamps.values.min() ?? t, source: f.source,
-                                  date: f.date, stamps: stamps, refreshedAt: t, pending: f.pending.isEmpty ? nil : f.pending)
+            let table = mergeFiat(f, disk: readCache("rates-fiat.json"), at: t)
             writeCache(table, "rates-fiat.json")
-            table.stale = !carried.isEmpty
-            table.staleCodes = carried.isEmpty ? nil : carried
             return table
         }
         if let merged { return merged }
-        // The cache lock stayed busy: serve this fetch without writing so a concurrent writer is never overwritten.
+        // The cache lock stayed busy: serve the fetch merged with an unlocked read of the cache, without writing.
+        return mergeFiat(f, disk: readCache("rates-fiat.json"), at: t)
+    }
+
+    /// The fetch plus any cached rate it lacks that is under 30 days old, marked stale.
+    private func mergeFiat(_ f: FiatFetch, disk: RateTable?, at t: Date) -> RateTable {
         var rates = f.rates; rates["USD"] = 1
-        return RateTable(base: "USD", rates: rates, fetchedAt: t, source: f.source, date: f.date, refreshedAt: t)
+        var stamps = rates.mapValues { _ in t }
+        var carried = Set<String>()
+        if let d = disk {
+            for (code, v) in d.rates where rates[code] == nil {
+                let s = d.stamp(code)
+                guard t.timeIntervalSince(s) < Self.fiatKeep else { continue }
+                rates[code] = v; stamps[code] = s; carried.insert(code)
+            }
+        }
+        var table = RateTable(base: "USD", rates: rates, fetchedAt: stamps.values.min() ?? t, source: f.source,
+                              date: f.date, stamps: stamps, refreshedAt: t, pending: f.pending.isEmpty ? nil : f.pending)
+        table.stale = !carried.isEmpty
+        table.staleCodes = carried.isEmpty ? nil : carried
+        return table
     }
 
     private func frankfurter() async -> Quote? {
@@ -126,12 +130,17 @@ public final class RatesService: RatesProviding {
     }
 
     /// Tries today's pins, then yesterday's, then `@latest`; the two mirrors of a tier race and each tier is capped.
-    private func fawaz() async -> Quote? {
+    /// A tier with a rate far from the cached one is kept only as a last resort while later tiers are tried.
+    private func fawaz(old: RateTable?) async -> Quote? {
         let cap = min(2.0, deadline / 2)
+        var suspect: Quote?
         for tier in fawazTiers() {
-            if let q = await withDeadline(cap, { await self.raceFawaz(tier) }) ?? nil { return q }
+            guard !Task.isCancelled else { return nil }
+            guard let q = await withDeadline(cap, { await self.raceFawaz(tier) }) ?? nil else { continue }
+            if !hasSuspect(q.rates, old: old) { return q }
+            suspect = suspect ?? q
         }
-        return nil
+        return suspect
     }
 
     private func raceFawaz(_ urls: [String]) async -> Quote? {
