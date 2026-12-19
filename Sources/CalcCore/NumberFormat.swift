@@ -72,6 +72,8 @@ public enum NumberFormat {
         let sep: Character = hasDot ? "." : ","
         let parts = t.split(separator: sep, omittingEmptySubsequences: false)
         if parts.count > 2 { return isGrouped(parts) ? parts.joined() : nil }
+        // under the default US layout a comma followed by 4+ digits is a malformed thousands group
+        if parts[1].count > 3, sep == ",", settings.thousandsSeparator == "," { return nil }
         if parts[1].count == 3, sep == settings.thousandsSeparator, isGrouped(parts) { return parts.joined() }
         return parts[0] + "." + parts[1]
     }

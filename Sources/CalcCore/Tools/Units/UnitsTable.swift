@@ -11,6 +11,7 @@ struct UnitDef {
     let plural: String?
     let factor: Double   // multiplier to the dimension's base unit (unused for temperature)
     let aliases: [String]
+    var baseId: String? = nil   // for prefixed SI units: the table unit they scale
 }
 
 /// Unit table and alias index.
@@ -188,6 +189,12 @@ enum UnitsTable {
         u("mbps", .datarate, "Mbps", 1e6, ["mbit/s", "megabitpersecond", "megabitspersecond"]),
         u("gbps", .datarate, "Gbps", 1e9, ["gbit/s", "gigabitpersecond", "gigabitspersecond"]),
         u("tbps", .datarate, "Tbps", 1e12, ["tbit/s", "terabitpersecond", "terabitspersecond"]),
+        // byte rates are matched by exact case only (MBps is megabytes, Mbps megabits)
+        u("byte/s", .datarate, "B/s", 8, ["bytepersecond", "bytespersecond"]),
+        u("kbyte/s", .datarate, "kBps", 8e3, ["kilobytepersecond", "kilobytespersecond"]),
+        u("mbyte/s", .datarate, "MBps", 8e6, ["megabytepersecond", "megabytespersecond"]),
+        u("gbyte/s", .datarate, "GBps", 8e9, ["gigabytepersecond", "gigabytespersecond"]),
+        u("tbyte/s", .datarate, "TBps", 8e12, ["terabytepersecond", "terabytespersecond"]),
         // angle (base degree)
         u("deg", .angle, "deg", 1, ["degree", "°"]),
         u("rad", .angle, "rad", 180 / Double.pi, ["radian"]),
@@ -246,7 +253,7 @@ enum UnitsTable {
             let factor = unit.factor * mult
             // a table unit with the same meaning keeps its default conversions
             if let same = index[normalize(text)]?.compactMap({ byId[$0] }).first(where: { $0.dim == unit.dim && abs($0.factor - factor) <= 1e-12 * factor }) { return cased(same, typed: text) }
-            return UnitDef(id: "si:" + text, dim: unit.dim, symbol: text, plural: nil, factor: factor, aliases: [])
+            return UnitDef(id: "si:" + text, dim: unit.dim, symbol: text, plural: nil, factor: factor, aliases: [], baseId: unit.id)
         }
         return nil
     }
@@ -257,15 +264,30 @@ enum UnitsTable {
         return UnitDef(id: unit.id, dim: unit.dim, symbol: symbol, plural: unit.plural, factor: unit.factor, aliases: unit.aliases)
     }
 
+    /// Case-exact spellings of byte rates, whose lowercase form would read as bit rates.
+    private static let byteRateSymbols: [String: String] = [
+        "B/s": "byte/s", "Bps": "byte/s", "kBps": "kbyte/s", "KBps": "kbyte/s", "MBps": "mbyte/s", "GBps": "gbyte/s", "TBps": "tbyte/s",
+    ]
+
+    /// True when mixed-case `typed` differs from the unit's cased symbol in an m/M (milli versus mega) position.
+    private static func milliMegaClash(_ typed: String, _ unit: UnitDef) -> Bool {
+        guard typed.contains(where: \.isUppercase), typed.contains(where: \.isLowercase),
+              casedSymbols[unit.id] != nil || unit.dim == .datarate else { return false }
+        let canonical = casedSymbols[unit.id] ?? unit.symbol
+        guard canonical.count == typed.count else { return false }
+        return zip(typed, canonical).contains { $0 != $1 && ($0 == "m" || $0 == "M") }
+    }
+
     static func candidates(_ text: String) -> [UnitDef] {
         let trimmed = text.trimmingCharacters(in: .whitespaces)
+        if let id = byteRateSymbols[trimmed], let unit = byId[id] { return [unit] }
         if ["Cal", "Calorie", "Calories"].contains(trimmed), let kcal = byId["kcal"] { return [kcal] }
         if let si = siUnit(trimmed) { return [si] }
         let key = normalize(text)
         guard !key.isEmpty else { return [] }
         var ids = index[key]
         if ids == nil, key.count > 2, key.hasSuffix("s") { ids = index[String(key.dropLast())] }
-        return (ids ?? []).compactMap { byId[$0] }.map { cased($0, typed: trimmed) }
+        return (ids ?? []).compactMap { byId[$0] }.filter { !milliMegaClash(trimmed, $0) }.map { cased($0, typed: trimmed) }
     }
 
     /// A readable unit name for messages: one-letter symbols use their first word alias.
