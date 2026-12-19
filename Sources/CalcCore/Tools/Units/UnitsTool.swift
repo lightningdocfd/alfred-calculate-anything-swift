@@ -27,6 +27,7 @@ public struct UnitsTool: Tool {
             let shown = ToolSupport.fmt(v, context.settings)
             return [.value(title: shown, copy: shown, raw: ToolSupport.raw(v), strings: context.strings)]
         }
+        if let composite = Self.composite(amount: amount, rest: rest, context: context) { return composite }
         guard let (from, targets) = Self.splitUnits(rest) else {
             return Self.defaultConversions(amount: amount, unitText: rest, query: query, context: context)
         }
@@ -34,7 +35,7 @@ public struct UnitsTool: Tool {
         var items: [AlfredItem] = []
         for target in targets {
             guard let pair = Self.pick(from: from, to: target) else {
-                items.append(.error(String(format: ToolSupport.tr(context.strings, "error_unit_convert", "Error, you can not convert from %@ to %@"), from[0].symbol, target[0].symbol)))
+                items.append(.error(String(format: ToolSupport.tr(context.strings, "error_unit_convert", "Error, you can not convert from %@ to %@"), UnitsTable.displayName(from[0]), UnitsTable.displayName(target[0]))))
                 continue
             }
             items += Self.rows(amount: amount, from: pair.0, to: pair.1, context: context)
@@ -44,7 +45,8 @@ public struct UnitsTool: Tool {
 
     /// "10 km", "1 lb", "100 f": a few common conversions for an amount with no target unit.
     private static func defaultConversions(amount: Double, unitText: String, query: String, context: Context) -> [AlfredItem]? {
-        let found = UnitsTable.candidates(unitText).filter { UnitsTable.defaultTargets[$0.id] != nil }
+        var found = UnitsTable.candidates(unitText).filter { UnitsTable.defaultTargets[$0.id] != nil }
+        if found.contains(where: { $0.id == "knot" }) { found.removeAll { $0.id == "kilonewton" } }
         guard !found.isEmpty, amount.isFinite else { return nil }
         // "10k", "5m", "2b", "3t" with no space are number suffixes, not units
         let spaced = query.range(of: #"[0-9.,]\s+\S"#, options: .regularExpression) != nil
@@ -166,6 +168,51 @@ public struct UnitsTool: Tool {
     static func pick(from: [UnitDef], to: [UnitDef]) -> (UnitDef, UnitDef)? {
         for f in from { for t in to where f.dim == t.dim { return (f, t) } }
         return nil
+    }
+
+    // MARK: composite output
+
+    /// "1 m to ft in", "10 kg to lb oz": a target list of two or three units of one dimension, largest first, shown as whole parts plus a remainder.
+    private static func composite(amount: Double, rest: String, context: Context) -> [AlfredItem]? {
+        let tokens = rest.split(separator: " ").map(String.init)
+        guard amount.isFinite, tokens.count >= 3 else { return nil }
+        for i in 1..<(tokens.count - 1) where stopWords.contains(tokens[i].lowercased()) {
+            let from = UnitsTable.candidates(tokens[0..<i].joined(separator: " "))
+            let targetTokens = Array(tokens[(i + 1)...])
+            guard !from.isEmpty, (2...3).contains(targetTokens.count) else { continue }
+            for f in from where ![.temperature, .fuel, .count].contains(f.dim) {
+                let parts = targetTokens.compactMap { UnitsTable.candidates($0).first(where: { $0.dim == f.dim }) }
+                guard parts.count == targetTokens.count, zip(parts, parts.dropFirst()).allSatisfy({ $0.factor > $1.factor }) else { continue }
+                return compositeRows(amount: amount, from: f, parts: parts, context: context)
+            }
+        }
+        return nil
+    }
+
+    private static func compositeRows(amount: Double, from: UnitDef, parts: [UnitDef], context: Context) -> [AlfredItem] {
+        let decimals = context.settings.decimals
+        var remaining = abs(amount) * from.factor / parts[0].factor
+        var whole: [Double] = []
+        for (i, unit) in parts.enumerated() where i < parts.count - 1 {
+            let w = remaining.rounded(.down)
+            whole.append(w)
+            remaining = (remaining - w) * unit.factor / parts[i + 1].factor
+        }
+        var last = Double(NumberFormat.plain(ScaleFormat.clean(remaining), decimals: decimals)) ?? remaining
+        // a remainder that rounds up to a whole larger unit carries into it
+        for i in stride(from: parts.count - 1, to: 0, by: -1) {
+            let ratio = (parts[i - 1].factor / parts[i].factor).rounded()
+            let carried = i == parts.count - 1 ? last : whole[i]
+            guard carried >= ratio else { break }
+            if i == parts.count - 1 { last = 0 } else { whole[i] = 0 }
+            whole[i - 1] += 1
+        }
+        var s0 = context.settings; s0.decimals = 0
+        var pieces = whole.enumerated().map { "\(NumberFormat.display($1, settings: s0)) \(parts[$0].symbol)" }
+        pieces.append("\(ScaleFormat.show(last, context.settings)) \(parts[parts.count - 1].symbol)")
+        let title = (amount < 0 ? "-" : "") + pieces.joined(separator: " ")
+        let total = convert(amount, from: from, to: parts[parts.count - 1])
+        return [.value(title: title, copy: title, raw: ScaleFormat.raw(total, decimals: 10), withUnit: title, strings: context.strings)]
     }
 
     // MARK: conversion

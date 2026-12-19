@@ -70,9 +70,10 @@ public struct DiscountTool: Tool {
             let isPct = key == "markup" || key == "margin"
             let suffix = isPct ? #"\s*%?"# : ""
             if let r = try? NSRegularExpression(pattern: #"\s(?:"# + alt + #")\s*(?:of|is|=|:|at)?\s*"# + n + suffix + #"(?=\s|$)"#),
-               let m = r.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)), let g = Range(m.range(at: 1), in: text), let v = num(String(text[g])) {
+               let m = r.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)), let g = Range(m.range(at: 1), in: text),
+               let whole = Range(m.range, in: text), let v = num(String(text[g])) {
                 switch key { case "cost": cost = v; case "price": price = v; case "markup": markup = v; default: margin = v }
-                text.replaceSubrange(Range(m.range, in: text)!, with: " ")
+                text.replaceSubrange(whole, with: " ")
             }
         }
         let leftover = text.replacingOccurrences(of: #"\b(?:and|with|at|for|a|the|of|then|is|,)\b|,"#, with: " ", options: .regularExpression).split(separator: " ")

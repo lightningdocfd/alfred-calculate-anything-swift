@@ -1,6 +1,6 @@
 import Foundation
 
-/// Safe arithmetic evaluator: + - * / ^ %, parentheses, unary minus, common functions, pi/e and k/M/B/T suffixes.
+/// Safe arithmetic evaluator: + - * / ^ %, parentheses, implicit multiplication, hex literals, unary minus, common functions (trig in radians), pi/e and k/M/B/T suffixes.
 public struct MathTool: Tool {
     public let name = "math"
     public init() {}
@@ -40,7 +40,7 @@ struct MathParser {
     private static let functions: [String: (Double) -> Double] = [
         "sqrt": { $0.squareRoot() }, "abs": { abs($0) }, "round": { $0.rounded() }, "floor": { floor($0) },
         "ceil": { ceil($0) }, "ln": { log($0) }, "log": { log10($0) }, "sin": { sin($0) },
-        "cos": { cos($0) }, "tan": { tan($0) }, "exp": { exp($0) },
+        "cos": { cos($0) }, "tan": { tan($0) }, "exp": { exp($0) }, "asin": { asin($0) }, "acos": { acos($0) }, "atan": { atan($0) },
     ]
     private static let suffixes: [Character: Double] = ["k": 1e3, "K": 1e3, "M": 1e6, "B": 1e9, "T": 1e12]
 
@@ -107,24 +107,43 @@ struct MathParser {
     /// A product/quotient chain; with `percentOf` set (right of + or -), a leading "N%" means N percent of that base.
     private mutating func term(percentOf base: Double? = nil) throws -> Double {
         var v = percentSuffix(try unary(), base: base)
-        while let c = peek(), "*/%×÷".contains(c) {
-            if c == "*", pos + 1 < chars.count, chars[pos + 1] == "*" { break }
-            pos += 1; sawOperation = true
-            var r = try unary()
-            if "*/×÷".contains(c), peek() == "%", percentFollows() { pos += 1; r /= 100 }
-            switch c {
-            case "*", "×": v *= r
-            case "/", "÷":
-                if r == 0 { throw MathTool.EvalError.divisionByZero }
-                v /= r
-            default:
-                if r == 0 { throw MathTool.EvalError.divisionByZero }
-                let q = v / r
-                // a quotient within float noise of a whole number divides exactly
-                v = abs(q - q.rounded()) <= 1e-12 * max(1, abs(q)) ? 0 : v.truncatingRemainder(dividingBy: r)
-            }
+        while let c = peek() {
+            if startsImplicitOperand(c) { sawOperation = true; v *= try unary(); continue }
+            guard "*/%×÷".contains(c), !(c == "*" && pos + 1 < chars.count && chars[pos + 1] == "*") else { break }
+            v = try applyOperator(c, to: v)
         }
         return v
+    }
+
+    /// Consumes the operator `c` and its right operand, returning `v` combined with it; kept out of line so `term` keeps a small stack frame.
+    @inline(never)
+    private mutating func applyOperator(_ c: Character, to v: Double) throws -> Double {
+        pos += 1; sawOperation = true
+        var r = try unary()
+        if "*/×÷".contains(c), peek() == "%", percentFollows() { pos += 1; r /= 100 }
+        switch c {
+        case "*", "×": return v * r
+        case "/", "÷":
+            if r == 0 { throw MathTool.EvalError.divisionByZero }
+            return v / r
+        default:
+            if r == 0 { throw MathTool.EvalError.divisionByZero }
+            return Self.remainder(v, r)
+        }
+    }
+
+    /// Exact remainder; a result within float noise of 0 or of the divisor (0.3 % 0.1) is 0.
+    private static func remainder(_ v: Double, _ r: Double) -> Double {
+        let rem = v.truncatingRemainder(dividingBy: r)
+        let tolerance = 8 * Double.ulpOfOne * max(abs(v), abs(r))
+        return abs(rem) <= tolerance || abs(abs(rem) - abs(r)) <= tolerance ? 0 : rem
+    }
+
+    /// True when `c` (already past whitespace) starts a factor that follows another with no operator: "(", a letter or π.
+    private func startsImplicitOperand(_ c: Character) -> Bool {
+        // a bare "e" glued to a number ("2e") stays unclaimed rather than reading as 2 * e
+        if c == "e" || c == "E", !(pos + 1 < chars.count && chars[pos + 1].isLetter), pos > 0, !chars[pos - 1].isWhitespace, chars[pos - 1] != ")" { return false }
+        return c == "(" || c == "π" || c.isLetter
     }
 
     private mutating func unary() throws -> Double {
@@ -166,6 +185,7 @@ struct MathParser {
             pos += 1
             return v
         }
+        if c == "0", pos + 2 < chars.count, chars[pos + 1] == "x" || chars[pos + 1] == "X", chars[pos + 2].isASCII, chars[pos + 2].isHexDigit { return hexLiteral() }
         if c.isNumber || c == "." || c == "," { return try numberLiteral() }
         if c.isLetter || c == "π" {
             var word = ""
@@ -178,7 +198,7 @@ struct MathParser {
             let arg = try expression()
             guard peek() == ")" else { throw MathTool.EvalError.syntax }
             pos += 1; sawOperation = true
-            if (key == "sqrt" && arg < 0) || ((key == "ln" || key == "log") && arg <= 0) { throw MathTool.EvalError.domain }
+            if ((key == "asin" || key == "acos") && abs(arg) > 1) || (key == "sqrt" && arg < 0) || ((key == "ln" || key == "log") && arg <= 0) { throw MathTool.EvalError.domain }
             return f(arg)
         }
         throw MathTool.EvalError.syntax
@@ -201,6 +221,14 @@ struct MathParser {
     private static func factorial(_ n: Double) throws -> Double {
         guard n >= 0, n <= 170, n == n.rounded() else { throw MathTool.EvalError.domain }
         return n < 2 ? 1 : (2...Int(n)).reduce(1.0) { $0 * Double($1) }
+    }
+
+    /// 0x-prefixed hex digits (ASCII only) as a number.
+    private mutating func hexLiteral() -> Double {
+        pos += 2
+        var v = 0.0
+        while pos < chars.count, chars[pos].isASCII, let d = chars[pos].hexDigitValue { v = v * 16 + Double(d); pos += 1 }
+        return v
     }
 
     private mutating func numberLiteral() throws -> Double {

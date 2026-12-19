@@ -11,17 +11,20 @@ enum ColorMath {
         let t = text.trimmingCharacters(in: .whitespaces).lowercased()
         if let hex = ColorNames.table[t] { return parseHex(hex) }
         if t.hasPrefix("#") { return parseHex(String(t.dropFirst())) }
-        if allowBareHex, [3, 4, 6, 8].contains(t.count), t.allSatisfy({ $0.isHexDigit }),
+        if allowBareHex, [3, 4, 6, 8].contains(t.count), t.allSatisfy(isAsciiHex),
            t.count == 6 || t.contains(where: { $0.isLetter }) { return parseHex(t) }
         return parseFunction(t)
     }
 
+    private static func isAsciiHex(_ c: Character) -> Bool { c.isASCII && c.isHexDigit }
+
     private static func parseHex(_ h: String) -> RGBA? {
-        guard h.allSatisfy({ $0.isHexDigit }) else { return nil }
+        guard h.allSatisfy(isAsciiHex) else { return nil }
         var digits = Array(h)
         if digits.count == 3 || digits.count == 4 { digits = digits.flatMap { [$0, $0] } }
         guard digits.count == 6 || digits.count == 8 else { return nil }
-        let v = (0..<digits.count / 2).map { Int(String(digits[$0 * 2...$0 * 2 + 1]), radix: 16)! }
+        let v = (0..<digits.count / 2).compactMap { Int(String(digits[$0 * 2...$0 * 2 + 1]), radix: 16) }
+        guard v.count == digits.count / 2 else { return nil }
         return RGBA(r: v[0], g: v[1], b: v[2], a: v.count == 4 ? Double(v[3]) / 255 : 1)
     }
 

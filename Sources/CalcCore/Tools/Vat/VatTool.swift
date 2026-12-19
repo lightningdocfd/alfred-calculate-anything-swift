@@ -32,7 +32,6 @@ public struct VatTool: Tool {
             amountText = g[0]; rateText = g[1].isEmpty ? nil : g[1]
         }
         guard let text = amountText, let amount = NumberFormat.parse(text, settings: context.settings) else { return nil }
-        if amount == 0 { return [Self.hint(context)] }
 
         let str = context.strings
         var p = context.settings.vatPercentage.isFinite && context.settings.vatPercentage > -100 ? context.settings.vatPercentage : 16

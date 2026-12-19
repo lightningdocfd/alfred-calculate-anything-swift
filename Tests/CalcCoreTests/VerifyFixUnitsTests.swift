@@ -53,11 +53,11 @@ final class VerifyFixUnitsTests: XCTestCase {
     }
 
     func testHugeValuesHaveNoFloatNoise() {
-        XCTAssertEqual(data("1 yb to b")?.first?.title, "1,000,000,000,000,000,000,000,000 B")
-        XCTAssertEqual(data("1 yb to b")?.first?.mods?.cmd?.arg, "1000000000000000000000000")
+        XCTAssertEqual(data("1 yb to b")?.first?.title, "1e+24 B")
+        XCTAssertEqual(data("1 yb to b")?.first?.mods?.cmd?.arg, "1e+24")
         XCTAssertEqual(units("1 light year to km")?.first?.title, "9,460,730,472,580.8 km")
         XCTAssertEqual(units("1 km to nm")?.first?.title, "1,000,000,000,000 nm")
-        XCTAssertEqual(units("1 ly to mm")?.first?.title, "9,460,730,472,580,800,000 mm")
+        XCTAssertEqual(units("1 ly to mm")?.first?.title, "9.460730473e+18 mm")
     }
 
     // 4

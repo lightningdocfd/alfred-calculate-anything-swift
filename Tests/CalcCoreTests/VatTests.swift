@@ -41,7 +41,7 @@ final class VatTests: XCTestCase {
     func testEmptyAndNotOurs() {
         let hint = run("vat")
         XCTAssertEqual(hint?.first?.valid, false)
-        XCTAssertEqual(run("vat 0")?.first?.valid, false)
+        XCTAssertEqual(run("vat 0")?.count, 3)
         for q in ["10 km to mi", "100", "vat abc", "hello vat", "20% of 150"] {
             let items = run(q)
             XCTAssertNil(items, q)
