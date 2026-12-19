@@ -59,22 +59,24 @@ extension RatesService {
     private func commitCrypto(got: [String: Double], source: String, attempted: [String], ttl: Double) -> RateTable {
         let t = now()
         let merged: RateTable? = withLock(".rates-crypto.lock") {
-            let disk = readCache("rates-crypto.json")
-            var rates = disk?.rates ?? [:], stamps: [String: Date] = [:]
-            for k in rates.keys { stamps[k] = disk.map { $0.stamp(k) } ?? t }
-            for (sym, price) in got { rates[sym] = 1 / price; stamps[sym] = t }
-            // Coins that failed a refresh after expiring are dropped once a day old.
-            for sym in attempted where got[sym] == nil {
-                if let s = stamps[sym], t.timeIntervalSince(s) >= Self.cryptoKeep { rates[sym] = nil; stamps[sym] = nil }
-            }
-            let table = RateTable(base: "USD", rates: rates, fetchedAt: stamps.values.max() ?? t, source: source, stamps: stamps)
+            let table = mergeCrypto(readCache("rates-crypto.json"), got: got, source: source, attempted: attempted, at: t)
             writeCache(table, "rates-crypto.json")
             return table
         }
         if let merged { return merged }
-        // The cache lock stayed busy: serve this fetch without writing so a concurrent writer is never overwritten.
-        let fresh = got.filter { $0.value > 0 }.mapValues { 1 / $0 }
-        return RateTable(base: "USD", rates: fresh, fetchedAt: t, source: source, stamps: fresh.mapValues { _ in t })
+        // The cache lock stayed busy: serve the fetch merged with an unlocked read of the cache, without writing.
+        return mergeCrypto(readCache("rates-crypto.json"), got: got, source: source, attempted: attempted, at: t)
+    }
+
+    /// The cached coins overlaid with fresh prices; coins that failed a refresh after expiring are dropped once a day old.
+    private func mergeCrypto(_ disk: RateTable?, got: [String: Double], source: String, attempted: [String], at t: Date) -> RateTable {
+        var rates = disk?.rates ?? [:], stamps: [String: Date] = [:]
+        for k in rates.keys { stamps[k] = disk.map { $0.stamp(k) } ?? t }
+        for (sym, price) in got { rates[sym] = 1 / price; stamps[sym] = t }
+        for sym in attempted where got[sym] == nil {
+            if let s = stamps[sym], t.timeIntervalSince(s) >= Self.cryptoKeep { rates[sym] = nil; stamps[sym] = nil }
+        }
+        return RateTable(base: "USD", rates: rates, fetchedAt: stamps.values.max() ?? t, source: source, stamps: stamps)
     }
 
     /// The table as seen for `scope`: stale when any of its coins is expired and was not just refreshed; age is the oldest of them.
