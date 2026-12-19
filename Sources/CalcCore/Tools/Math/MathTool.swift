@@ -33,6 +33,7 @@ struct MathParser {
     private let settings: Settings
     private(set) var sawOperation = false
     private var depth = 0
+    private var inExponent = false
     private var loneHex: (start: Int, end: Int, value: Int64)?
     private static let maxDepth = 100
 
@@ -148,13 +149,25 @@ struct MathParser {
         }
     }
 
-    /// Exact remainder for whole numbers and huge quotients; otherwise a result within float noise of 0 or of the divisor (0.3 % 0.1) is 0.
+    /// Remainder: whole numbers use the exact float remainder; others are computed in Decimal on shortest round-trip digits so 0.3 % 0.1 is 0 and 1e15 % 0.3 is 0.1.
     private static func remainder(_ v: Double, _ r: Double) -> Double {
         let rem = v.truncatingRemainder(dividingBy: r)
         if v == v.rounded(), r == r.rounded() { return rem }
-        if abs(v / r) > 4_503_599_627_370_496 { return rem }
-        let tolerance = 8 * Double.ulpOfOne * max(abs(v), abs(r))
-        return abs(rem) <= tolerance || abs(abs(rem) - abs(r)) <= tolerance ? 0 : rem
+        if v == 0 { return 0 }
+        guard let dv = decimal15(abs(v)), let dr = decimal15(abs(r)) else { return rem }
+        let q = dv / dr
+        guard q < Decimal(sign: .plus, exponent: 27, significand: 1) else { return rem }
+        var whole = Decimal()
+        var qq = q
+        NSDecimalRound(&whole, &qq, 0, .down)
+        let result = NSDecimalNumber(decimal: dv - dr * whole).doubleValue
+        return v < 0 ? -result : result
+    }
+
+    /// `x` as the Decimal of its shortest round-trip digits, or nil outside Decimal's comfortable range.
+    private static func decimal15(_ x: Double) -> Decimal? {
+        guard x.isFinite, x >= 1e-100, x <= 1e100 else { return nil }
+        return Decimal(string: "\(x)", locale: Locale(identifier: "en_US_POSIX"))
     }
 
     /// True when `c` (already past whitespace) starts a factor that follows another with no operator: "(", a letter or π.
@@ -185,6 +198,9 @@ struct MathParser {
         guard let c = peek() else { return base }
         if c == "^" || (c == "*" && pos + 1 < chars.count && chars[pos + 1] == "*") {
             pos += c == "^" ? 1 : 2; sawOperation = true
+            let wasInExponent = inExponent
+            inExponent = true
+            defer { inExponent = wasInExponent }
             let e = try unary()
             let r = pow(base, e)
             if r.isNaN { throw MathTool.EvalError.domain }
@@ -198,6 +214,9 @@ struct MathParser {
         guard let c = peek() else { throw MathTool.EvalError.syntax }
         if c == "(" {
             pos += 1
+            let wasInExponent = inExponent
+            inExponent = false
+            defer { inExponent = wasInExponent }
             let v = try expression()
             guard peek() == ")" else { throw MathTool.EvalError.syntax }
             pos += 1
@@ -213,6 +232,9 @@ struct MathParser {
             if key == "e" { return M_E }
             guard let f = Self.functions[key], peek() == "(" else { throw MathTool.EvalError.syntax }
             pos += 1
+            let wasInExponent = inExponent
+            inExponent = false
+            defer { inExponent = wasInExponent }
             let arg = try expression()
             guard peek() == ")" else { throw MathTool.EvalError.syntax }
             pos += 1; sawOperation = true
@@ -280,8 +302,8 @@ struct MathParser {
            pos + 1 >= chars.count || !chars[pos + 1].isLetter {
             v *= mult; pos += 1; sawOperation = true
         }
-        // a constant or function glued to the number ("2pi", "2sin(0)") binds tighter than * and /
-        if pos < chars.count, !chars[pos].isWhitespace, chars[pos].isLetter || chars[pos] == "π", startsImplicitOperand(chars[pos]) {
+        // a constant or function glued to the number ("2pi", "2sin(0)") binds tighter than * and /, but is not part of an exponent
+        if !inExponent, pos < chars.count, !chars[pos].isWhitespace, chars[pos].isLetter || chars[pos] == "π", startsImplicitOperand(chars[pos]) {
             sawOperation = true
             v *= try power()
         }
