@@ -275,6 +275,7 @@ enum UnitsTable {
     /// Case-exact spellings of byte rates, whose lowercase form would read as bit rates.
     private static let byteRateSymbols: [String: String] = [
         "B/s": "byte/s", "Bps": "byte/s", "kBps": "kbyte/s", "KBps": "kbyte/s", "MBps": "mbyte/s", "GBps": "gbyte/s", "TBps": "tbyte/s",
+        "kB/s": "kbyte/s", "KB/s": "kbyte/s", "MB/s": "mbyte/s", "GB/s": "gbyte/s", "TB/s": "tbyte/s",
     ]
 
     /// Lowercase SI base symbols that take a one-letter prefix, with the dimension a prefixed unit of each has.
@@ -316,7 +317,10 @@ enum UnitsTable {
         guard !key.isEmpty else { return [] }
         var ids = index[key]
         if ids == nil, key.count > 2, key.hasSuffix("s") { ids = index[String(key.dropLast())] }
-        return (ids ?? []).compactMap { byId[$0] }.filter { !prefixClash(trimmed, $0) }.map { cased($0, typed: trimmed) }
+        // a spaced form is checked as typed and merged, so "N m" clashes with nm as "Nm" does
+        let merged = trimmed.filter { !$0.isWhitespace }
+        return (ids ?? []).compactMap { byId[$0] }.filter { !prefixClash(trimmed, $0) && !prefixClash(merged, $0) }
+            .map { cased($0, typed: trimmed) }
     }
 
     /// True when a lone SI prefix letter is spaced off a base symbol ("m m", "k m"); "ft lb" and "kW h" pass.
@@ -348,7 +352,8 @@ enum UnitsTable {
         "acre": ["hectare", "sqm", "sqft"], "hectare": ["acre", "sqm"], "sqcm": ["sqin"], "sqin": ["sqcm"],
         "kcal": ["kj", "whr"], "kj": ["kcal", "j"], "j": ["cal", "kj"], "cal": ["j", "kj"], "kwhr": ["mj", "kcal"], "mj": ["kwhr", "kj"],
         "w": ["kw", "hp"], "kw": ["hp", "w"], "hp": ["kw", "w"],
-        "psi": ["bar", "kpa", "atm"], "bar": ["psi", "kpa", "atm"], "atm": ["kpa", "psi", "bar"], "kpa": ["psi", "bar"], "mmhg": ["kpa", "psi"],
+        "psi": ["bar", "kpa", "atm"], "bar": ["psi", "kpa", "atm"],
+        "kbar": ["psi", "mpa", "atm"], "mbar": ["psi", "kpa", "mmhg"], "atm": ["kpa", "psi", "bar"], "kpa": ["psi", "bar"], "mmhg": ["kpa", "psi"],
         "deg": ["rad"], "rad": ["deg"],
         "s": ["min", "hr"], "min": ["s", "hr"], "hr": ["min", "day"], "day": ["hr", "week"], "week": ["day", "hr"], "month": ["day", "week"], "year": ["month", "day"],
         "mpg": ["l100km", "kmpl"], "l100km": ["mpg", "kmpl"], "kmpl": ["mpg", "l100km"],

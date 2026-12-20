@@ -25,7 +25,8 @@ public struct Engine {
     public init(tools: [Tool]) { self.tools = tools }
 
     public func run(_ rawQuery: String, context: Context) async -> AlfredOutput {
-        let trimmed = rawQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+        // the typographic minus sign U+2212 reads as a hyphen-minus
+        let trimmed = rawQuery.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "\u{2212}", with: "-")
         guard !trimmed.isEmpty else { return AlfredOutput() }
         let q = ToolSupport.expandIndianMultipliers(trimmed, settings: context.settings)
         for tool in tools {

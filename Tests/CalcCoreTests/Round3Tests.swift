@@ -9,8 +9,8 @@ final class Round3UnitsTests: XCTestCase {
         XCTAssertEqual(first("1 ft lb to j"), "1.35581795 j")
         XCTAssertEqual(first("1 kg f to n"), "9.80665 n")
         XCTAssertEqual(first("1 kW h to J"), "3,600,000 J")
-        XCTAssertNotEqual(first("3 m to m m"), "3,000 mm")
-        XCTAssertNotEqual(first("3 m to k m"), "0.003 km")
+        XCTAssertNil(first("3 m to m m"))
+        XCTAssertNil(first("3 m to k m"))
     }
 
     func testDefaultTargetsShowCasedSymbols() {

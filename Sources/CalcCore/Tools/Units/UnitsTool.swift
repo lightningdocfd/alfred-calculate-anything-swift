@@ -10,7 +10,7 @@ public struct UnitsTool: Tool {
     public func evaluate(_ query: String, context: Context) async -> [AlfredItem]? {
         let strict = await evaluateCased(query, context: context)
         // "5 MM to IN": units typed all in capitals are read case-insensitively when their case reading fails
-        let unitText = query.split(separator: " ").filter { !Self.stopWords.contains(String($0)) }.joined()
+        let unitText = query.split(separator: " ").filter { !Self.stopWords.contains($0.lowercased()) }.joined()
         guard strict?.contains(where: \.valid) != true, unitText.contains(where: \.isLetter), !unitText.contains(where: \.isLowercase) else { return strict }
         let caseless = await evaluateCased(query.lowercased(), context: context)
         return caseless?.contains(where: \.valid) == true ? caseless : strict
@@ -265,9 +265,13 @@ public struct UnitsTool: Tool {
             return r.isFinite ? r : v * (from.factor / to.factor)
         }
         let kv = kelvin(v, from)
-        switch to.id {
-        case "c": return kv - 273.15
-        case "f": return kv / 5 * 9 - 459.67
+        guard !kv.isNaN else { return kv }
+        // Celsius and Fahrenheit convert directly so landmarks such as 32 f to c land exactly
+        switch (from.id, to.id) {
+        case ("f", "c"): return (v - 32) / 9 * 5
+        case ("c", "f"): return v / 5 * 9 + 32
+        case (_, "c"): return kv - 273.15
+        case (_, "f"): return kv / 5 * 9 - 459.67
         default: return kv
         }
     }

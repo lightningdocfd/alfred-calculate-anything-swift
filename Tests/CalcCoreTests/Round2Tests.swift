@@ -95,7 +95,7 @@ final class Round2UnitsTests: XCTestCase {
     }
 
     func testSpacedSymbolsAreNotMerged() {
-        XCTAssertNotEqual(first("3 m to m m"), "3,000 mm")
+        XCTAssertNil(first("3 m to m m"))
         XCTAssertEqual(first("1 fl oz to ml"), "29.57352956 ml")
         XCTAssertEqual(first("1 sq m to sq ft"), "10.76391042 sqft")
         XCTAssertEqual(first("1 foot pound to j"), "1.35581795 j")
