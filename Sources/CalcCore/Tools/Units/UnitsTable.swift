@@ -312,10 +312,13 @@ enum UnitsTable {
         return (ids ?? []).compactMap { byId[$0] }.filter { !prefixClash(trimmed, $0) }.map { cased($0, typed: trimmed) }
     }
 
-    /// True for two or more short unit symbols separated by spaces ("m m", "k m"), which are not one unit.
+    /// True when a lone SI prefix letter is spaced off a base symbol ("m m", "k m"); "ft lb" and "kW h" pass.
     private static func isSpacedSymbolRun(_ text: String) -> Bool {
-        let pieces = text.split(whereSeparator: \.isWhitespace)
-        return pieces.count > 1 && pieces.allSatisfy { $0.count <= 2 && index[normalize(String($0))] != nil }
+        let pieces = text.split(whereSeparator: \.isWhitespace).map(String.init)
+        return zip(pieces, pieces.dropFirst()).contains { prefix, base in
+            let isBase = prefixableBases[base.lowercased()] != nil || siBases[base] != nil
+            return prefix.count == 1 && siPrefixes[prefix] != nil && isBase
+        }
     }
 
     /// A readable unit name for messages: one-letter symbols use their first word alias.
