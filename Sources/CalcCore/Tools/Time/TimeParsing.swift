@@ -116,7 +116,7 @@ struct DateParser {
         var lastSign: String?
         func gapOK(_ from: Int, _ to: Int) -> Bool {
             let gap = ns.substring(with: NSRange(location: from, length: to - from)).lowercased()
-            return ToolSupport.match(#"[\s,]*(?:and)?[\s,]*"#, in: gap) != nil
+            return ToolSupport.match(#"[\s,]*(?:and[\s,]*)?"#, in: gap) != nil
         }
         for m in matches {
             guard gapOK(pos, m.range.location) else { return nil }
@@ -200,7 +200,8 @@ struct DateParser {
         if s.hasPrefix("on ") { s = String(s.dropFirst(3)) }
         // "today - -1 days": the amount after an operator may carry its own minus sign
         let term = #"(?:(?:-\s*)?"# + Self.amountPattern(decimalSeparator) + #"\s*|(?:an?|one)\s+)(?:"# + Self.unitAlt + #")\b"#
-        let termPattern = #"\s*(?:\+|-|plus|minus)\s*"# + term + #"(?:[\s,]*(?:and)?[\s,]*(?:(?:\+|-|plus|minus)\s*)?"# + term + ")*"
+        // each later term is atomic: its gap and sign split one way only, so junk after many terms fails in linear time
+        let termPattern = #"\s*(?:\+|-|plus|minus)\s*"# + term + #"(?>[\s,]*(?:and[\s,]*)?(?:(?:\+|-|plus|minus)\s*)?"# + term + ")*"
         if let g = ToolSupport.match("(.*?)(" + termPattern + ")", in: s) {
             let base = g[0].trimmingCharacters(in: .whitespaces)
             guard let terms = parseTerms(g[1], signed: true) else { return nil }
