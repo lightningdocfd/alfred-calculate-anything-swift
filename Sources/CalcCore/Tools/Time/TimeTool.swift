@@ -134,7 +134,7 @@ public struct TimeTool: Tool {
     }
 
     /// True for a whole calendar date whose month or day does not exist: "2026-02-30", "feb 30", "29/02/2026" when `slashes`.
-    static func impossibleDate(_ text: String, slashes: Bool) -> Bool {
+    private static func impossibleDate(_ text: String, slashes: Bool) -> Bool {
         let s = text.trimmingCharacters(in: .whitespaces).lowercased()
         func bad(_ y: Int?, _ m: Int, _ d: Int) -> Bool { !(1...12).contains(m) || d < 1 || d > TimeCal.daysInMonth(y ?? 2000, m) }
         let iso = #"([0-9]{4})-([0-9]{2})-([0-9]{2})(?:[t ]\s*[0-9]{1,2}:[0-9]{2}(?::[0-9]{2})?)?"#
