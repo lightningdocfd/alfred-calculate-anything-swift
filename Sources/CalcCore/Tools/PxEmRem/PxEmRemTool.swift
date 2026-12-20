@@ -12,7 +12,7 @@ public struct PxEmRemTool: Tool {
         if verdict == .skip { return nil }
         let q = ToolSupport.normalize(query)
         let n = ToolSupport.number
-        let pattern = "([-+]?\(n))\\s*(px|em|rem|pt)(?:\\s*(?:(?:to|in|as)\\s+|=\\s*)?(px|em|rem|pt))?(?:\\s+base\\s+(\(n))\\s*(?:px)?)?"
+        let pattern = "([-+]?\(n))\\s*(px|em|rem|pt)(?:\\s*(?:(?:to|in|as)\\s+|=\\s*)?(px|em|rem|pt))?(?:\\s+base\\s+([-+]?\(n))\\s*(?:px)?)?"
         guard let g = ToolSupport.match(pattern, in: q) else { return nil }
         guard verdict == .ok, let amount = NumberFormat.parse(g[0], settings: context.settings) else {
             return verdict == .overflow || ScaleFormat.overflowing(g[0]) ? [ScaleFormat.invalid(context.strings)] : nil

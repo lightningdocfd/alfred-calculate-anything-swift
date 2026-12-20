@@ -68,8 +68,8 @@ public struct TipTool: Tool {
         var people: Int?
         if rest.trimmingCharacters(in: .whitespaces).hasPrefix("-") { return Parsed(bill: -1, percent: nil, people: nil) }
         if let g = ToolSupport.match(#"(.*?)\s*(?:split|between|among|for|/)\s*(\d+)(?:\s*(?:ways|people|persons|guests|diners))?"#, in: rest) {
-            guard let count = Int(g[1]) else { return nil }
-            people = count; rest = g[0]
+            // a count too long for Int is past the people limit, so it is rejected as invalid input
+            people = Int(g[1]) ?? Int.max; rest = g[0]
         }
         func num(_ t: String) -> Double? { NumberFormat.parse(t, settings: settings) }
         let sep = #"(?:\s+(?:(?:at|@|with)\s*)?|\s*@\s*)"#
