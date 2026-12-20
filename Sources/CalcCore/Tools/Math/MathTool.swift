@@ -8,7 +8,11 @@ public struct MathTool: Tool {
     enum EvalError: Error { case syntax, divisionByZero, domain }
 
     public func evaluate(_ query: String, context: Context) async -> [AlfredItem]? {
-        var parser = MathParser(Array(ToolSupport.expandIndianMultipliers(query, settings: context.settings)), settings: context.settings)
+        // "15% of 80 + 1": a percent followed by "of" multiplies; a lone "15% of 80" is the percentage tool's
+        if query.range(of: #"^\s*[-+]?[0-9.,]+\s*%\s*of\s+[-+]?[0-9.,]+\s*$"#, options: [.regularExpression, .caseInsensitive]) != nil { return nil }
+        let text = ToolSupport.expandIndianMultipliers(query, settings: context.settings)
+            .replacingOccurrences(of: #"(?<=[0-9.)])(\s*%)\s*of\s+"#, with: "$1 * ", options: [.regularExpression, .caseInsensitive])
+        var parser = MathParser(Array(text), settings: context.settings)
         let value: Double
         do {
             value = try parser.parseAll()
@@ -119,7 +123,7 @@ struct MathParser {
         guard percentFollows() else { return false }
         var i = pos + 1
         while i < chars.count, chars[i].isWhitespace { i += 1 }
-        return i < chars.count && "+-*/×÷()".contains(chars[i])
+        return i < chars.count && "+-*/×÷()%".contains(chars[i])
     }
 
     /// True when nothing multiplicative follows the "%" just consumed: "100 + 20%" is 20% of 100, "100 + 20% * 50" is 0.2 * 50.
@@ -129,10 +133,11 @@ struct MathParser {
         return i >= chars.count || !"*/×÷%(".contains(chars[i])
     }
 
-    /// sin(pi), cos(pi/2), tan(pi): float noise at a non-zero root is zero, for arguments below 1e9 where that noise is tiny.
+    /// sin(pi), cos(pi/2), tan(pi): float noise at a non-zero root is zero, and tan(pi/2) is a domain error, for arguments below 1e9.
     @inline(never)
-    private static func snapTrigNoise(_ key: String, _ arg: Double, _ result: Double) -> Double {
+    private static func snapTrigNoise(_ key: String, _ arg: Double, _ result: Double) throws -> Double {
         let trig = key == "sin" || key == "cos" || key == "tan"
+        if key == "tan", abs(arg) >= 0.5, abs(arg) < 1e9, abs(cos(arg)) < 1e-15 * abs(arg) { throw MathTool.EvalError.domain }
         return trig && abs(arg) >= 0.5 && abs(arg) < 1e9 && abs(result) < 1e-15 * abs(arg) ? 0 : result
     }
 
@@ -316,7 +321,7 @@ struct MathParser {
             guard peek() == ")" else { throw MathTool.EvalError.syntax }
             pos += 1; sawOperation = true
             if ((key == "asin" || key == "acos") && abs(arg) > 1) || (key == "sqrt" && arg < 0) || ((key == "ln" || key == "log") && arg <= 0) { throw MathTool.EvalError.domain }
-            return Self.snapTrigNoise(key, arg, f(arg))
+            return try Self.snapTrigNoise(key, arg, f(arg))
         }
         throw MathTool.EvalError.syntax
     }

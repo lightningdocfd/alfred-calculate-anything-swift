@@ -272,8 +272,9 @@ enum UnitsTable {
         return UnitDef(id: unit.id, dim: unit.dim, symbol: symbol, plural: unit.plural, factor: unit.factor, aliases: unit.aliases)
     }
 
-    /// Case-exact spellings of byte rates, whose lowercase form would read as bit rates.
+    /// Case-exact spellings of byte rates (capital B) and slash bit rates (small b), whose other cases would be misread.
     private static let byteRateSymbols: [String: String] = [
+        "b/s": "bps", "kb/s": "kbps", "Kb/s": "kbps", "Mb/s": "mbps", "Gb/s": "gbps", "Tb/s": "tbps",
         "B/s": "byte/s", "Bps": "byte/s", "kBps": "kbyte/s", "KBps": "kbyte/s", "MBps": "mbyte/s", "GBps": "gbyte/s", "TBps": "tbyte/s",
         "kB/s": "kbyte/s", "KB/s": "kbyte/s", "MB/s": "mbyte/s", "GB/s": "gbyte/s", "TB/s": "tbyte/s",
         "B/S": "byte/s", "KB/S": "kbyte/s", "MB/S": "mbyte/s", "GB/S": "gbyte/s", "TB/S": "tbyte/s",
