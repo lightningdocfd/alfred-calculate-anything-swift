@@ -48,10 +48,10 @@ final class MathFix2Tests: XCTestCase {
 
     // 5
     func testBitsVersusBytesByCase() {
-        XCTAssertEqual(data("100 Mb to kb")?.first?.title, "100,000 kbit")
-        XCTAssertEqual(data("100 Mb to Kb")?.first?.mods?.cmd?.arg, "100000")
+        XCTAssertEqual(data("100 Mb to kb", Settings(environment: ["size_b_unit": "bits"]))?.first?.title, "100,000 kbit")
+        XCTAssertEqual(data("100 Mb to Kb", Settings(environment: ["size_b_unit": "bits"]))?.first?.mods?.cmd?.arg, "100000")
         XCTAssertEqual(data("1 MB to kB")?.first?.title, "1,000 kB")
-        XCTAssertEqual(data("8 Mb to MB")?.first?.title, "1 MB")
+        XCTAssertEqual(data("8 Mb to MB", Settings(environment: ["size_b_unit": "bits"]))?.first?.title, "1 MB")
         XCTAssertEqual(data("1 mb to kB")?.first?.title, "1,000 kB")
     }
 

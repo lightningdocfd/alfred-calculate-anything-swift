@@ -309,10 +309,14 @@ enum UnitsTable {
         return !(index[key] ?? []).compactMap({ byId[$0] }).isEmpty
     }
 
+    /// True while a query is read with `cal`, `calorie` and `calories` as the small calorie (4.184 J).
+    @TaskLocal static var smallCalorie = false
+
     static func candidates(_ text: String) -> [UnitDef] {
         let trimmed = text.trimmingCharacters(in: .whitespaces)
         if let id = byteRateSymbols[trimmed], let unit = byId[id] { return [unit] }
         if ["Cal", "Calorie", "Calories"].contains(trimmed), let kcal = byId["kcal"] { return [kcal] }
+        if !smallCalorie, ["cal", "calorie", "calories"].contains(trimmed.lowercased()), let kcal = byId["kcal"] { return [kcal] }
         if let si = siUnit(trimmed) { return [si] }
         if isSpacedSymbolRun(trimmed) { return [] }
         let key = normalize(text)

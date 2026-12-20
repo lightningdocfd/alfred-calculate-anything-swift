@@ -3,6 +3,10 @@ import Foundation
 /// User settings. Values come from Alfred workflow variables (environment) with defaults; no API keys exist.
 /// Digit grouping for display: 1,234,567 (western) or 12,34,567 (indian).
 public enum NumberGrouping: String, Equatable, Sendable { case western, indian }
+/// How a bare `b` in a data size (`8 Mb`, `kb`, `b`) is read: bytes, or bits with `B` for bytes.
+public enum SizeBUnit: String, Equatable, Sendable { case bytes, bits }
+/// What `cal`, `calorie` and `calories` mean: the kilocalorie (4184 J) or the small calorie (4.184 J).
+public enum CalorieUnit: String, Equatable, Sendable { case kcal, small }
 
 public struct Settings: Equatable, Sendable {
     public var decimals = 2
@@ -17,6 +21,8 @@ public struct Settings: Equatable, Sendable {
     public var language = "en_EN"
     public var timezone: String?
     public var timeFormat: String?
+    public var sizeBUnit = SizeBUnit.bytes
+    public var calorieUnit = CalorieUnit.kcal
 
     public init() {}
 
@@ -34,6 +40,8 @@ public struct Settings: Equatable, Sendable {
         if let v = env["language"], !v.isEmpty { language = v }
         if let v = env["timezone"] ?? env["time_zone"], !v.isEmpty { timezone = v }
         if let v = env["time_format"], !v.isEmpty { timeFormat = v }
+        if let v = env["size_b_unit"]?.lowercased(), let u = SizeBUnit(rawValue: v) { sizeBUnit = u }
+        if let v = env["calorie_unit"]?.lowercased(), let u = CalorieUnit(rawValue: v) { calorieUnit = u }
     }
 
     /// A decimal written with "." or ",", e.g. "21.5" or "21,5"; nil otherwise.

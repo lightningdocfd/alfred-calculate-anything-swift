@@ -4,7 +4,7 @@ import XCTest
 final class MathFix3Tests: XCTestCase {
     private func math(_ q: String) -> String? { miscBlockingEvaluate(MathTool(), q, Settings())?.first?.title }
     private func units(_ q: String) -> String? { miscBlockingEvaluate(UnitsTool(), q, Settings())?.first?.title }
-    private func data(_ q: String) -> String? { miscBlockingEvaluate(DataStorageTool(), q, Settings())?.first?.title }
+    private func data(_ q: String, _ s: Settings = Settings()) -> String? { miscBlockingEvaluate(DataStorageTool(), q, s)?.first?.title }
 
     func testGluedConstantStaysOutOfExponent() {
         XCTAssertEqual(math("2^3pi"), "25.13")
@@ -24,15 +24,15 @@ final class MathFix3Tests: XCTestCase {
     }
 
     func testBinaryBitUnits() {
-        XCTAssertEqual(data("1 Mib to B"), "131,072 B")
-        XCTAssertEqual(data("1 Kib to B"), "128 B")
+        XCTAssertEqual(data("1 Mib to B", Settings(environment: ["size_b_unit": "bits"])), "131,072 B")
+        XCTAssertEqual(data("1 Kib to B", Settings(environment: ["size_b_unit": "bits"])), "128 B")
         XCTAssertEqual(data("1 MiB to B"), "1,048,576 B")
-        XCTAssertEqual(data("1 Gib to MiB"), "128 MiB")
+        XCTAssertEqual(data("1 Gib to MiB", Settings(environment: ["size_b_unit": "bits"])), "128 MiB")
     }
 
     func testMixedBitByteCase() {
-        XCTAssertEqual(data("1 Mb to kb"), "1,000 kbit")
-        XCTAssertEqual(data("1 Gb to mb"), "1,000 Mbit")
+        XCTAssertEqual(data("1 Mb to kb", Settings(environment: ["size_b_unit": "bits"])), "1,000 kbit")
+        XCTAssertEqual(data("1 Gb to mb", Settings(environment: ["size_b_unit": "bits"])), "1,000 Mbit")
         XCTAssertEqual(data("1 mb to kB"), "1,000 kB")
         XCTAssertEqual(data("1 MB to kb"), "1,000 kB")
     }

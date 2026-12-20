@@ -8,6 +8,10 @@ public struct UnitsTool: Tool {
     private static let stopWords: Set<String> = ["to", "in", "as", "="]
 
     public func evaluate(_ query: String, context: Context) async -> [AlfredItem]? {
+        await UnitsTable.$smallCalorie.withValue(context.settings.calorieUnit == .small) { await evaluateAnyCase(query, context: context) }
+    }
+
+    private func evaluateAnyCase(_ query: String, context: Context) async -> [AlfredItem]? {
         let strict = await evaluateCased(query, context: context)
         // "5 MM to IN": units typed all in capitals are read case-insensitively when their case reading fails
         let unitText = query.split(separator: " ").filter { !Self.stopWords.contains($0.lowercased()) }.joined()
@@ -106,7 +110,9 @@ public struct UnitsTool: Tool {
 
     /// Default targets for a unit; a prefixed SI unit ("Mm", "mJ") uses its base unit's.
     private static func defaultIds(for unit: UnitDef) -> [String]? {
-        UnitsTable.defaultTargets[unit.id] ?? unit.baseId.flatMap { UnitsTable.defaultTargets[$0] }
+        let ids = UnitsTable.defaultTargets[unit.id] ?? unit.baseId.flatMap { UnitsTable.defaultTargets[$0] }
+        // the calorie row follows the calorie setting
+        return UnitsTable.smallCalorie ? ids : ids?.map { $0 == "cal" ? "kcal" : $0 }
     }
 
     // MARK: parsing

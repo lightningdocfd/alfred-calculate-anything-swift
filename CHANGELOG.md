@@ -2,6 +2,8 @@
 
 ### Unreleased
 
+- Changed: in data sizes a bare `b` is bytes by default (`8 Mb to MB` is 8 MB, `8 b to B` is 8 B); the new `size_b_unit` setting set to `bits` reads a lower-case `b` as bits and `B` as bytes (`8 Mb to MB` is 1 MB). Rates such as `Mb/s` stay bits
+- Changed: `cal`, `calorie` and `calories` are the kilocalorie (4184 J) by default, as `kcal` and `Cal` are; the new `calorie_unit` setting set to `small` makes them 4.184 J
 - Changed: `c$` is the Canadian dollar (was the Nicaraguan córdoba, still `nio`); `ca$` (CAD), `a$` (AUD) and `₽` (RUB) are recognised
 - Changed: an overflow in arithmetic is still "Invalid input" but its subtitle says "Result is too large" (`10^400`, `1e308*10`, `171!`, `1e1000 + 1`) or "Result is too small" when dividing by such a number (`1/10^400`, `1 + 17/(45^256)`), in English, Spanish and Swedish
 - Fixed: modulo of whole numbers above 2^53 uses the typed decimal digits (`1e23 % 3` is 1, `1e23 % 7` is 5); the math depth-cap test no longer crashes when run on its own

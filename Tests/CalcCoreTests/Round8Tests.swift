@@ -119,3 +119,77 @@ final class Round8CurrencyTests: XCTestCase {
         XCTAssertEqual(first("1 usd to c$")?.title, "2 CAD")
     }
 }
+
+final class Round8SettingsTests: XCTestCase {
+    private func data(_ query: String, _ settings: Settings = Settings()) -> String? {
+        miscBlockingEvaluate(DataStorageTool(), query, settings)?.first?.title
+    }
+    private func first(_ query: String, _ settings: Settings = Settings()) -> String? {
+        round2Run(query, settings).first?.title
+    }
+    private let bits = Settings(environment: ["size_b_unit": "bits"])
+    private let small = Settings(environment: ["calorie_unit": "small"])
+
+    func testSizeSettingParsing() {
+        XCTAssertEqual(Settings().sizeBUnit, .bytes)
+        XCTAssertEqual(bits.sizeBUnit, .bits)
+        XCTAssertEqual(Settings(environment: ["size_b_unit": " Bits "]).sizeBUnit, .bits)
+        XCTAssertEqual(Settings(environment: ["size_b_unit": "bytes"]).sizeBUnit, .bytes)
+        XCTAssertEqual(Settings(environment: ["size_b_unit": "nibbles"]).sizeBUnit, .bytes)
+        XCTAssertEqual(Settings(environment: ["size_b_unit": ""]).sizeBUnit, .bytes)
+    }
+
+    func testBareBIsBytesByDefault() {
+        XCTAssertEqual(data("8 b to B"), "8 B")
+        XCTAssertEqual(data("8 kb to kB"), "8 kB")
+        XCTAssertEqual(data("8 Mb to MB"), "8 MB")
+        XCTAssertEqual(data("1 Gb to mb"), "1,000 MB")
+        XCTAssertEqual(data("1 Mib to B"), "1,048,576 B")
+        XCTAssertEqual(data("8 mbit to MB"), "1 MB")
+        XCTAssertEqual(data("10 gb to mb"), "10,000 MB")
+    }
+
+    func testTrueBitsWhenSelected() {
+        XCTAssertEqual(data("8 b to B", bits), "1 B")
+        XCTAssertEqual(data("8 kb to kB", bits), "1 kB")
+        XCTAssertEqual(data("8 Mb to MB", bits), "1 MB")
+        XCTAssertEqual(data("100 Mb to kb", bits), "100,000 kbit")
+        XCTAssertEqual(data("1 Kb to b", bits), "1,000 bit")
+        XCTAssertEqual(data("1 Mib to B", bits), "131,072 B")
+        XCTAssertEqual(data("1 MB to kB", bits), "1,000 kB")
+        XCTAssertEqual(data("1 KB to B", bits), "1,000 B")
+        XCTAssertEqual(data("1 MiB to KiB", bits), "1,024 KiB")
+    }
+
+    func testRatesKeepBitsInBothModes() {
+        for settings in [Settings(), bits] {
+            XCTAssertEqual(first("5 Mb/s to MB/s", settings), "0.625 MBps")
+            XCTAssertEqual(first("8 kb/s to kB/s", settings), "1 kBps")
+        }
+    }
+
+    func testCalorieSettingParsing() {
+        XCTAssertEqual(Settings().calorieUnit, .kcal)
+        XCTAssertEqual(small.calorieUnit, .small)
+        XCTAssertEqual(Settings(environment: ["calorie_unit": "KCAL"]).calorieUnit, .kcal)
+        XCTAssertEqual(Settings(environment: ["calorie_unit": "joules"]).calorieUnit, .kcal)
+    }
+
+    func testCalorieIsKilocalorieByDefault() {
+        XCTAssertEqual(first("1 calorie to joules"), "4,184 J")
+        XCTAssertEqual(first("1 cal to J"), "4,184 J")
+        XCTAssertEqual(first("2 calories to kJ"), "8.368 kJ")
+        XCTAssertEqual(first("1 Cal to J"), "4,184 J")
+        XCTAssertEqual(first("1 kcal to J"), "4,184 J")
+        XCTAssertEqual(first("1 food calorie to J"), "4,184 J")
+        XCTAssertEqual(first("4184 J to cal"), "1 kcal")
+    }
+
+    func testSmallCalorieWhenSelected() {
+        XCTAssertEqual(first("1 calorie to joules", small), "4.184 J")
+        XCTAssertEqual(first("1 cal to J", small), "4.184 J")
+        XCTAssertEqual(first("1 Cal to J", small), "4,184 J")
+        XCTAssertEqual(first("1 kcal to cal", small), "1,000 cal")
+        XCTAssertEqual(first("1 food calorie to J", small), "4,184 J")
+    }
+}

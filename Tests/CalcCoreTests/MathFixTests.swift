@@ -35,8 +35,8 @@ final class MathFixTests: XCTestCase {
     }
 
     func testCalorie() {
-        XCTAssertEqual(first("1 calorie to joules"), "4.184 J")
-        XCTAssertEqual(first("1 calorie to cal"), "1 cal")
+        XCTAssertEqual(first("1 calorie to joules", Settings(environment: ["calorie_unit": "small"])), "4.184 J")
+        XCTAssertEqual(first("1 calorie to cal", Settings(environment: ["calorie_unit": "small"])), "1 cal")
         XCTAssertEqual(first("1 Cal to J"), "4,184 J")
         XCTAssertEqual(first("1 kcal to J"), "4,184 J")
         XCTAssertEqual(first("1 food calorie to J"), "4,184 J")

@@ -4653,6 +4653,58 @@ Source and docs: see the repository README.</string>
 			<key>config</key>
 			<dict>
 				<key>default</key>
+				<string>bytes</string>
+				<key>pairs</key>
+				<array>
+					<array>
+						<string>Bytes (8 Mb = 8 MB)</string>
+						<string>bytes</string>
+					</array>
+					<array>
+						<string>Bits (8 Mb = 1 MB)</string>
+						<string>bits</string>
+					</array>
+				</array>
+			</dict>
+			<key>description</key>
+			<string>How a small b in a data size (b, kb, Mb) is read; rates such as Mb/s are always bits</string>
+			<key>label</key>
+			<string>Small b in sizes</string>
+			<key>type</key>
+			<string>popupbutton</string>
+			<key>variable</key>
+			<string>size_b_unit</string>
+		</dict>
+		<dict>
+			<key>config</key>
+			<dict>
+				<key>default</key>
+				<string>kcal</string>
+				<key>pairs</key>
+				<array>
+					<array>
+						<string>Kilocalorie, food calorie (4184 J)</string>
+						<string>kcal</string>
+					</array>
+					<array>
+						<string>Small calorie (4.184 J)</string>
+						<string>small</string>
+					</array>
+				</array>
+			</dict>
+			<key>description</key>
+			<string>What cal, calorie and calories mean; kcal and Cal are always kilocalories</string>
+			<key>label</key>
+			<string>Calorie</string>
+			<key>type</key>
+			<string>popupbutton</string>
+			<key>variable</key>
+			<string>calorie_unit</string>
+		</dict>
+		<dict>
+			<key>config</key>
+			<dict>
+				<key>default</key>
 				<string>none</string>
 				<key>pairs</key>
 				<array>
