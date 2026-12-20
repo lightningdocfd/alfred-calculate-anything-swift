@@ -161,6 +161,13 @@ final class Round2TimeTests: XCTestCase {
         XCTAssertEqual(titles("today - 1 days").first, "2026-12-18 00:00:00 -05:00")
     }
 
+    func testDaysUntilClockTimeAgreesWithTotalDays() {
+        XCTAssertEqual(titles("days until 2026-12-20 08:00").first, "21 hours")
+        XCTAssertEqual(titles("until 2026-12-20 08:00").dropFirst().first, "0 days")
+        XCTAssertEqual(titles("days until 2026-12-22 08:00").first, "2 days")
+        XCTAssertEqual(titles("days until 2026-12-25").first, "6 days")
+    }
+
     func testPairedHolidaysResolveRelativeToEachOther() {
         XCTAssertEqual(titles("christmas to new year", now: "2026-12-26T10:00:00-05:00").first, "7 days")
         XCTAssertEqual(titles("christmas to new year").first, "7 days")

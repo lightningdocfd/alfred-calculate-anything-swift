@@ -264,6 +264,9 @@ public struct TimeTool: Tool {
         case "day":
             let (a, b) = (TimeCal.civil(target.date, x.zone), TimeCal.civil(x.now, x.zone))
             n = abs(TimeCal.daysFromCivil(a.y, a.m, a.d) - TimeCal.daysFromCivil(b.y, b.m, b.d))
+            // a target with a clock time counts whole elapsed days, as the "until" Total days row does
+            let (early, late) = x.now <= target.date ? (x.now, target.date) : (target.date, x.now)
+            if target.hasTime { n = TimeCal.totalDays(early, late, x.zone) }
             if n == 0 && !dateOnlyToday { n = hours; unit = "hour" }
         case "hour": n = hours
         case "minute": n = Int(abs(diff) / 60)
