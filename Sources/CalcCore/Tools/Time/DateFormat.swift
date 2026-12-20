@@ -165,6 +165,8 @@ enum DatePattern {
         let leap = TimeCal.isLeap(y)
         let (isoYear, isoWeek) = isoWeek(c)
         func p2(_ n: Int) -> String { String(format: "%02d", n) }
+        let secs = date.timeIntervalSince1970
+        let micros = min(Int(((secs - secs.rounded(.down)) * 1e6).rounded()), 999_999)
         var out = ""
         var escape = false
         for ch in pattern {
@@ -200,8 +202,8 @@ enum DatePattern {
             case "H": out += p2(h)
             case "i": out += p2(mi)
             case "s": out += p2(s)
-            case "u": out += "000000"
-            case "v": out += "000"
+            case "u": out += String(format: "%06d", micros)
+            case "v": out += String(format: "%03d", micros / 1000)
             case "e": out += ZoneResolver.identifierLabel(zone)
             case "I": out += zone.isDaylightSavingTime(for: date) ? "1" : "0"
             case "O": out += TimeCal.offset(zone, date).replacingOccurrences(of: ":", with: "")

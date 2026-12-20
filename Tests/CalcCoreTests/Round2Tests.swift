@@ -122,3 +122,53 @@ final class Round2RewriteTests: XCTestCase {
         XCTAssertEqual(titles("10 lakh to crore, lakh"), ["0.1 crore", "10 lakh"])
     }
 }
+
+final class Round2TimeTests: XCTestCase {
+    private func titles(
+        _ query: String, now iso: String = "2026-12-19T10:22:00-05:00", zone: String = "America/New_York",
+        format: String = "Y-m-d H:i:s P"
+    ) -> [String] {
+        guard let tzone = TimeZone(identifier: zone), let now = ISO8601DateFormatter().date(from: iso) else { return [] }
+        var options = TimeOptions(zone: tzone)
+        options.formats = [format]
+        let ctx = Context(now: now, dataDir: URL(fileURLWithPath: "/tmp"))
+        final class Box: @unchecked Sendable { var value: [AlfredItem]? }
+        let box = Box(), done = DispatchSemaphore(value: 0)
+        let tool = TimeTool(options: options)
+        Task.detached { box.value = await tool.evaluate(query, context: ctx); done.signal() }
+        done.wait()
+        return box.value?.map(\.title) ?? []
+    }
+
+    func testBareHolidayRollsToNextOccurrence() {
+        XCTAssertEqual(titles("new year").first, "2027-01-01 00:00:00 -05:00")
+        XCTAssertEqual(titles("christmas").first, "2026-12-25 00:00:00 -05:00")
+        XCTAssertEqual(titles("new year 2026").first, "2026-01-01 00:00:00 -05:00")
+    }
+
+    func testAccentedAndEtcZones() {
+        XCTAssertNotEqual(titles("time in zürich").first, "Unknown time zone")
+        XCTAssertEqual(titles("time in zürich").first, titles("time in zurich").first)
+        XCTAssertEqual(titles("time in são paulo").first, titles("time in sao paulo").first)
+        XCTAssertEqual(titles("time in etc/utc").first?.hasPrefix("15:22 "), true)
+        XCTAssertEqual(titles("time in Etc/GMT+5").first?.hasPrefix("10:22 "), true)
+    }
+
+    func testNegativeRelativeTermIsNotADate() {
+        XCTAssertFalse(titles("today - -1 days").contains("0 days"))
+    }
+
+    func testStartOfHourAcrossHalfHourShift() {
+        XCTAssertEqual(
+            titles("time start of hour", now: "2024-10-05T15:50:00Z", zone: "Australia/Lord_Howe").first,
+            "2024-10-06 02:30:00 +11:00")
+        XCTAssertEqual(
+            titles("time start of hour", now: "2024-10-05T16:10:00Z", zone: "Australia/Lord_Howe").first,
+            "2024-10-06 03:00:00 +11:00")
+    }
+
+    func testFractionalSecondLetters() {
+        XCTAssertEqual(titles("2024-01-01T00:00:00.999Z", zone: "UTC", format: "Y-m-d H:i:s.v").first, "2024-01-01 00:00:00.999")
+        XCTAssertEqual(titles("2024-01-01T00:00:00.25Z", zone: "UTC", format: "s.u").first, "00.250000")
+    }
+}

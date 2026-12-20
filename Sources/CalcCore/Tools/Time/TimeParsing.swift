@@ -331,7 +331,10 @@ struct DateParser {
         }
         let holiday = s.replacingOccurrences(of: "’", with: "'")
         if let (m, d) = Self.holidays[holiday] {
-            return makeDate(y0, m, d).map { ($0, true) }
+            // a bare holiday that has already passed this year means the next one
+            let today = TimeCal.civil(now, zone)
+            let passed = m < today.m || (m == today.m && d < today.d)
+            return makeDate(passed ? y0 + 1 : y0, m, d).map { ($0, true) }
         }
         if let g = ToolSupport.match(#"(.+?)\s+([0-9]{4})"#, in: holiday), let (m, d) = Self.holidays[g[0]], let y = Int(g[1]) {
             return makeDate(y, m, d).map { ($0, false) }

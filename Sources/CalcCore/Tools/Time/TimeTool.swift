@@ -186,8 +186,11 @@ public struct TimeTool: Tool {
                 return (TimeCal.startOfDay(from, zone), dayStart(today + 1))
             case "hour":
                 let t = from.timeIntervalSince1970
-                let s = Date(timeIntervalSince1970: t - Double(c.mi * 60 + c.s) - (t - t.rounded(.down)))
-                return (s, s.addingTimeInterval(3600))
+                var s = Date(timeIntervalSince1970: t - Double(c.mi * 60 + c.s) - (t - t.rounded(.down)))
+                var e = s.addingTimeInterval(3600)
+                // a half-hour offset change inside the local hour bounds it (Lord Howe)
+                if let shift = zone.nextDaylightSavingTimeTransition(after: s), shift < e { if shift <= from { s = shift } else { e = shift } }
+                return (s, e)
             default: return nil
             }
         }
@@ -404,6 +407,8 @@ public struct TimeTool: Tool {
         let ns = body as NSString
         for m in re.matches(in: body, range: NSRange(location: 0, length: ns.length)).prefix(Self.maxSplits) {
             let left = ns.substring(to: m.range.location), right = ns.substring(from: m.range.location + m.range.length)
+            // "today - -1 days": a right side of relative terms is an offset, not a second date
+            if x.parser.parseTerms(right, signed: true) != nil || x.parser.parseTerms(right, signed: false) != nil { continue }
             guard let a = x.parser.parse(left, explicit: isExplicit)?.date, let b = x.parser.parse(right, explicit: isExplicit)?.date else { continue }
             let (s, e) = a <= b ? (a, b) : (b, a)
             let days = TimeCal.totalDays(s, e, x.zone)

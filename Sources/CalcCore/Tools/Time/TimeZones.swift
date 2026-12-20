@@ -70,7 +70,7 @@ enum ZoneResolver {
     }()
 
     static func resolve(_ raw: String) -> ResolvedZone? {
-        var t = raw.lowercased().split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
+        var t = raw.lowercased().folding(options: .diacriticInsensitive, locale: nil).split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
         t = t.trimmingCharacters(in: CharacterSet(charactersIn: ".,"))
         if t.isEmpty { return nil }
         if let r = resolveExact(t) { return r }
@@ -99,6 +99,8 @@ enum ZoneResolver {
         if t.contains("/"), !t.contains(" ") {
             let cased = t.split(separator: "/").map { $0.split(separator: "_").map { $0.prefix(1).uppercased() + $0.dropFirst() }.joined(separator: "_") }.joined(separator: "/")
             if let z = TimeZone(identifier: cased) { return ResolvedZone(zone: z) }
+            // Etc/UTC, Etc/GMT+5: the zone part of an Etc id is upper case
+            if cased.hasPrefix("Etc/"), let z = TimeZone(identifier: "Etc/" + cased.dropFirst(4).uppercased()) { return ResolvedZone(zone: z) }
         }
         if let id = cityIndex[t], let z = TimeZone(identifier: id) { return ResolvedZone(zone: z) }
         return nil
