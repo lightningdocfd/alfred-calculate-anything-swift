@@ -12,7 +12,7 @@ final class MathFix2Tests: XCTestCase {
         XCTAssertEqual(mathTitle("1e15 % 7"), "6")
         XCTAssertEqual(mathTitle("2^53 % 3"), "2")
         XCTAssertEqual(mathTitle("1e16 % 7"), "4")
-        XCTAssertNotNil(mathTitle("1e200 % 3e-150"))
+        XCTAssertEqual(mathTitle("1e200 % 3e-150"), "1e-150")
         XCTAssertEqual(mathTitle("0.3 % 0.1"), "0")
         XCTAssertEqual(mathTitle("10 % 3"), "1")
     }

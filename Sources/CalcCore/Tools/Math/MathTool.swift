@@ -7,7 +7,10 @@ public struct MathTool: Tool {
 
     enum EvalError: Error { case syntax, divisionByZero, domain }
 
-    public func evaluate(_ query: String, context: Context) async -> [AlfredItem]? {
+    public func evaluate(_ query: String, context: Context) async -> [AlfredItem]? { result(for: query, context: context) }
+
+    /// The synchronous evaluation behind `evaluate`.
+    func result(for query: String, context: Context) -> [AlfredItem]? {
         // "15% of 80 + 1": a percent followed by "of" multiplies; a lone "15% of 80" is the percentage tool's
         if query.range(of: #"^\s*[-+]?[0-9.,]+\s*%\s*of\s+[-+]?[0-9.,]+\s*$"#, options: [.regularExpression, .caseInsensitive]) != nil { return nil }
         let text = ToolSupport.expandIndianMultipliers(query, settings: context.settings)
@@ -195,10 +198,11 @@ struct MathParser {
         }
     }
 
-    /// Remainder: whole numbers use the exact float remainder; others are computed in Decimal on shortest round-trip digits so 0.3 % 0.1 is 0 and 1e15 % 0.3 is 0.1.
+    /// Remainder: whole numbers up to 2^53 use the exact float remainder; others are computed in Decimal on shortest round-trip digits so 0.3 % 0.1 is 0 and 1e15 % 0.3 is 0.1.
     private static func remainder(_ v: Double, _ r: Double) -> Double {
         let rem = v.truncatingRemainder(dividingBy: r)
-        if v == v.rounded(), r == r.rounded() { return rem }
+        let exactLimit = 9_007_199_254_740_992.0
+        if v == v.rounded(), r == r.rounded(), abs(v) <= exactLimit, abs(r) <= exactLimit { return rem }
         if v == 0 { return 0 }
         guard let dv = decimal15(abs(v)), let dr = decimal15(abs(r)), dv / dr < Decimal(sign: .plus, exponent: 27, significand: 1) else {
             return modularRemainder(abs(v), abs(r)).map { v < 0 ? -$0 : $0 } ?? rem

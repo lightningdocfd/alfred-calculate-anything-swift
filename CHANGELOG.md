@@ -2,6 +2,7 @@
 
 ### Unreleased
 
+- Fixed: modulo of whole numbers above 2^53 uses the typed decimal digits (`1e23 % 3` is 1, `1e23 % 7` is 5); the math depth-cap test no longer crashes when run on its own
 - Changed: `vat 121 incl 21%` and `121 incl vat` (also `inc`, `incl.`) show all three rows led by "minus VAT", since the amount already includes VAT, as `108 incl 8% tax` does; `excl`, `exc`, `excl.` and `ex` show all three rows led by "plus VAT"; a spaced sign, `with` or `without` still shows one row
 - Fixed: a sign glued to a VAT rate is kept (`vat 100 -10%` is a rate of -10%, as `vat 100 at -10%` is); `vat -100` is invalid input
 - Fixed: `hours until today`, `minutes until today` and `hours until christmas` on Christmas keep "ago" for the hours already gone (a date-only today is still `0 days`); `days since 2027-01-01` and other since-a-future-date counts read "in 13 days"; `start of next minute`, `end of last minute` and `start of this second` bound the minute or second instead of the whole day

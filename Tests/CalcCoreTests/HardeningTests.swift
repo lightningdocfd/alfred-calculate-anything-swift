@@ -48,13 +48,21 @@ final class HardeningTests: XCTestCase {
     }
 
     func testMathDepthCapDoesNotCrash() async {
+        // XCTest's throw hook demangles on first use, which needs more stack than a cooperative thread has at depth 100
+        func onLargeStack(_ query: String) -> [AlfredItem]? {
+            final class Box: @unchecked Sendable { var value: [AlfredItem]? }
+            let box = Box(), done = DispatchSemaphore(value: 0)
+            let ctx = Context(dataDir: URL(fileURLWithPath: NSTemporaryDirectory()))
+            let thread = Thread { box.value = MathTool().result(for: query, context: ctx); done.signal() }
+            thread.stackSize = 16 << 20
+            thread.start()
+            done.wait()
+            return box.value
+        }
         let deep = String(repeating: "(", count: 400) + "1" + String(repeating: ")", count: 400) + "+1"
-        let r1 = await run(deep)
-        XCTAssertTrue(r1.isEmpty)
-        let r2 = await run(String(repeating: "-", count: 5000) + "1")
-        XCTAssertTrue(r2.isEmpty)
-        let r3 = await run(Array(repeating: "2", count: 2000).joined(separator: "^"))
-        XCTAssertTrue(r3.isEmpty)
+        XCTAssertNil(onLargeStack(deep))
+        XCTAssertNil(onLargeStack(String(repeating: "-", count: 5000) + "1"))
+        XCTAssertNil(onLargeStack(Array(repeating: "2", count: 2000).joined(separator: "^")))
         let ok = await run(String(repeating: "(", count: 50) + "1" + String(repeating: ")", count: 50) + "+1")
         XCTAssertEqual(ok, ["2"])
     }

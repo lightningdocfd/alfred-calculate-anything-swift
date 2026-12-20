@@ -20,7 +20,7 @@ final class MathFix3Tests: XCTestCase {
         XCTAssertEqual(math("1000000000000.001 % 0.1"), "0.001")
         XCTAssertEqual(math("0.3 % 0.1"), "0")
         XCTAssertEqual(math("7.5 % 2"), "1.5")
-        XCTAssertNotNil(math("1e200 % 3e-150"))
+        XCTAssertEqual(math("1e200 % 3e-150"), "1e-150")
     }
 
     func testBinaryBitUnits() {

@@ -49,3 +49,15 @@ final class Round8VatTests: XCTestCase {
         }
     }
 }
+
+final class Round8MathTests: XCTestCase {
+    private func math(_ query: String) -> String? { miscBlockingEvaluate(MathTool(), query, Settings())?.first?.title }
+
+    func testModuloAboveTwoToFiftyThreeUsesDecimalDigits() {
+        XCTAssertEqual(math("1e23 % 3"), "1")
+        XCTAssertEqual(math("1e23 % 7"), "5")
+        XCTAssertEqual(math("1e16 % 7"), "4")
+        XCTAssertEqual(math("2^53 % 3"), "2")
+        XCTAssertEqual(math("-1e23 % 7"), "-5")
+    }
+}
