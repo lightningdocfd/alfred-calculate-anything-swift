@@ -19,8 +19,9 @@ public struct MathTool: Tool {
         } catch { return nil }
         guard parser.sawOperation else { return nil }
         guard value.isFinite else { return [.error(ToolSupport.tr(context.strings, "error_math_domain", "Invalid input"))] }
-        let shown = ToolSupport.show(value, context.settings)
-        let raw = Self.exactHexSum(query).map { NSDecimalNumber(decimal: $0).stringValue } ?? ToolSupport.rawValue(value, context.settings)
+        let exact = Self.exactHexSum(query)
+        let shown = ToolSupport.show(exact.map { NSDecimalNumber(decimal: $0).doubleValue } ?? value, context.settings)
+        let raw = exact.map { NSDecimalNumber(decimal: $0).stringValue } ?? ToolSupport.rawValue(value, context.settings)
         return [.value(title: shown, copy: shown, raw: raw, strings: context.strings)]
     }
 
@@ -369,7 +370,8 @@ struct MathParser {
         }
         guard text.contains(where: { $0.isNumber }), var v = NumberFormat.parse(text, settings: settings) else { throw MathTool.EvalError.syntax }
         if let exp = scientificExponent() {
-            guard let scaled = NumberFormat.parse(text + "e\(exp)", settings: settings) else { throw MathTool.EvalError.syntax }
+            // a mantissa that parses but overflows with its exponent is out of range, not a typo
+            guard let scaled = NumberFormat.parse(text + "e\(exp)", settings: settings) else { sawOperation = true; throw MathTool.EvalError.domain }
             v = scaled; sawOperation = true
         }
         if pos < chars.count, let mult = Self.suffixes[chars[pos]],

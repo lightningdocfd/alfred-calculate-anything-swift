@@ -47,3 +47,37 @@ final class Round3RatesTests: XCTestCase {
         XCTAssertEqual(row?.subtitle, "1 VND = 4e-10 BTC")
     }
 }
+
+final class Round3MathTests: XCTestCase {
+    private func first(_ query: String) -> AlfredItem? { round2Run(query).first }
+
+    func testVatOfHugeFiniteAmount() {
+        let titles = round2Run("vat 1e308").map(\.title)
+        XCTAssertEqual(titles.count, 3)
+        XCTAssertFalse(titles.contains("Invalid input"))
+    }
+
+    func testOverflowingLiteralIsInvalidInput() {
+        XCTAssertEqual(first("1e1000 + 1")?.title, "Invalid input")
+        XCTAssertEqual(first("2 * 1e309")?.title, "Invalid input")
+        XCTAssertEqual(first("1e-1000 + 1")?.title, "1")
+    }
+
+    func testHugeFahrenheitToCelsius() {
+        XCTAssertEqual(first("1e308 f to c")?.title.hasPrefix("5.555555556e+307"), true)
+        XCTAssertEqual(first("212 f to c")?.title, "100 c")
+        XCTAssertEqual(first("100 c to f")?.title, "212 f")
+    }
+
+    func testExactHexSumTitleMatchesCopy() {
+        let row = first("0xFFFFFFFFFFFFFFFF - 0xFFFFFFFFFFFFFFFE")
+        XCTAssertEqual(row?.title, "1")
+        XCTAssertEqual(row?.mods?.cmd?.arg, "1")
+    }
+
+    func testSmallResultCopyKeepsTenSignificantDigits() {
+        XCTAssertEqual(first("1/7*1e-5")?.mods?.cmd?.arg, "0.000001428571429")
+        XCTAssertEqual(first("1/3")?.mods?.cmd?.arg, "0.3333333333")
+        XCTAssertEqual(first("0.05 * 1")?.mods?.cmd?.arg, "0.05")
+    }
+}

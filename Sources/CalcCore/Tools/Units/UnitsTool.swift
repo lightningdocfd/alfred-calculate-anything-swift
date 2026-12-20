@@ -267,7 +267,7 @@ public struct UnitsTool: Tool {
         let kv = kelvin(v, from)
         switch to.id {
         case "c": return kv - 273.15
-        case "f": return kv * 9 / 5 - 459.67
+        case "f": return kv / 5 * 9 - 459.67
         default: return kv
         }
     }
@@ -277,7 +277,7 @@ public struct UnitsTool: Tool {
         let k: Double
         switch from.id {
         case "c": k = v + 273.15
-        case "f": k = (v + 459.67) * 5 / 9
+        case "f": k = (v + 459.67) / 9 * 5
         default: k = v
         }
         if k < -1e-9 { return .nan }

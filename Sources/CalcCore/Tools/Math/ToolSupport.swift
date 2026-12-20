@@ -121,9 +121,15 @@ enum ToolSupport {
     /// Display string that switches huge and tiny magnitudes to scientific form.
     static func show(_ v: Double, _ s: Settings) -> String { usesScientific(v, s) ? scientific(v, s) : fmt(v, s) }
 
-    /// Raw copy string that never prints hundreds of digits.
+    /// Raw copy string that never prints hundreds of digits; values below 0.1 keep ten significant digits.
     static func rawValue(_ v: Double, _ s: Settings) -> String {
-        usesScientific(v, s) ? scientific(v, digits: 15) : NumberFormat.plain(v, decimals: max(10, s.decimals))
+        if usesScientific(v, s) { return scientific(v, digits: 15) }
+        guard v != 0, abs(v) < 0.1 else { return NumberFormat.plain(v, decimals: max(10, s.decimals)) }
+        let decimals = max(10, s.decimals, 9 - Int(floor(log10(abs(v)))))
+        var text = String(format: "%.\(decimals)f", Double(String(format: "%.14e", v)) ?? v)
+        while text.hasSuffix("0") { text.removeLast() }
+        if text.hasSuffix(".") { text.removeLast() }
+        return text
     }
 
     /// Plain number text with the user's decimal separator.

@@ -39,7 +39,8 @@ public struct VatTool: Tool {
             guard let v = NumberFormat.parse(r, settings: context.settings), v.isFinite, v > -100, v <= 1_000 else { return [ToolSupport.invalidInput(str)] }
             p = v
         }
-        let vat = amount * p / 100
+        let scaled = amount * p / 100
+        let vat = scaled.isFinite ? scaled : amount * (p / 100)
         let plus = amount + vat
         let minus = amount / (1 + p / 100)
         guard [vat, plus, minus].allSatisfy({ $0.isFinite }) else { return [ToolSupport.invalidInput(str)] }
