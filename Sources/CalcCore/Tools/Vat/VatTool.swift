@@ -13,15 +13,15 @@ public struct VatTool: Tool {
         let n = "(\(ToolSupport.number))"
         var amountText: String?
         var rateText: String?
-        // optional per-query rate: "5", "5%", "at 5%", "@ 5", "rate 5"
-        let rate = "(?:\\s+(?:at|@|rate|rate of)?\\s*(\(ToolSupport.number))\\s*%?)?"
+        // optional per-query rate: "5", "5%", "at 5%", "@ 5", "rate 5", "at -10%"
+        let rate = "(?:\\s+(?:at|@|rate|rate of)?\\s*(\(ToolSupport.signedNumber))\\s*%?)?"
 
         if q == "vat" { return [Self.hint(context)] }
         if q.hasPrefix("vat ") {
             let rest = String(q.dropFirst(4))
             let pattern = "\(n)(?:\\s*(?:\\+|-|plus|minus|with|without|incl\\.?|excl\\.?|inc|exc|ex)?\\s*(?:of\\s+)?(?:vat)?)?"
             if let g = ToolSupport.match(pattern, in: rest) { amountText = g[0] }
-            else if let g = ToolSupport.match("\(n)(?:\\s*(?:\\+|-|plus|minus|with|without|incl\\.?|excl\\.?|inc|exc|ex)\\s*|\\s+)(?:(?:at|@|rate|rate of)\\s*)?(\(ToolSupport.number))\\s*%?", in: rest), !g[1].isEmpty {
+            else if let g = ToolSupport.match("\(n)(?:\\s*(?:\\+|-|plus|minus|with|without|incl\\.?|excl\\.?|inc|exc|ex)\\s*|\\s+)(?:(?:at|@|rate|rate of)\\s*)?(\(ToolSupport.signedNumber))\\s*%?", in: rest), !g[1].isEmpty {
                 amountText = g[0]; rateText = g[1]
             } else { return nil }
         } else if let g = ToolSupport.match("\(n)\\s*(\\+|plus|with|incl\\.?|inc)\\s*vat\(rate)", in: q) {

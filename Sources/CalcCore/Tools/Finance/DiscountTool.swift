@@ -100,7 +100,7 @@ public struct DiscountTool: Tool {
         if cost == nil { items.append(item("Cost \(ToolSupport.fmt(cc, s))", "Selling price \(ToolSupport.fmt(pp, s))", ToolSupport.fmt(cc, s), cc)) }
         if price == nil { items.append(item("Price \(ToolSupport.fmt(pp, s))", "Cost \(ToolSupport.fmt(cc, s))", ToolSupport.fmt(pp, s), pp)) }
         items.append(item("Profit \(ToolSupport.fmt(profit, s))", "Price minus cost", ToolSupport.fmt(profit, s), profit))
-        if margin == nil { items.append(item("Margin \(pctOf(outMargin))", "Profit as a share of the price", ToolSupport.plainLocal(outMargin, decimals: 2, s), outMargin)) }
+        if margin == nil, pp > 0 { items.append(item("Margin \(pctOf(outMargin))", "Profit as a share of the price", ToolSupport.plainLocal(outMargin, decimals: 2, s), outMargin)) }
         if markup == nil, cc > 0 { items.append(item("Markup \(pctOf(outMarkup))", "Profit as a share of the cost", ToolSupport.plainLocal(outMarkup, decimals: 2, s), outMarkup)) }
         return items
     }
