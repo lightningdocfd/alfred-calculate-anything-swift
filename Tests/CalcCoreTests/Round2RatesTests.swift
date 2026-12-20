@@ -82,6 +82,19 @@ final class Round2RatesTests: XCTestCase {
         XCTAssertTrue(RatesRefresh.failed(summary), summary)
     }
 
+    func testRefreshWithUnwritableCacheFileReportsFailure() async throws {
+        try FileManager.default.createDirectory(at: dir.appendingPathComponent("rates-fiat.json"), withIntermediateDirectories: true)
+        let net = ScriptedNet()
+        net.respond = { url, _ in
+            if url.contains("frankfurter") { return fxNew }
+            if url.contains("coingecko") { return Data(#"{"bitcoin":{"usd":50000}}"#.utf8) }
+            return nil
+        }
+        let summary = await RatesRefresh.run(service(net))
+        XCTAssertTrue(summary.contains("Cache: not saved"), summary)
+        XCTAssertTrue(RatesRefresh.failed(summary), summary)
+    }
+
     func testHugeAmountConvertsThroughRateRatio() {
         let table = RateTable(base: "USD", rates: ["EUR": 0.5, "GBP": 0.4], fetchedAt: Date(), source: "fake")
         XCTAssertEqual(table.convert(1e308, from: "EUR", to: "GBP") ?? 0, 8e307, accuracy: 1e293)

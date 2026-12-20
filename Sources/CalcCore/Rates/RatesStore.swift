@@ -67,12 +67,19 @@ extension RatesService {
         return t.rates.isEmpty ? nil : t
     }
 
-    /// True when the data directory exists (or can be created) as a writable directory.
+    /// True when the data directory is writable and each cache file is absent or a writable regular file.
     func cacheWritable() -> Bool {
-        try? FileManager.default.createDirectory(at: dataDir, withIntermediateDirectories: true)
+        let files = FileManager.default
+        try? files.createDirectory(at: dataDir, withIntermediateDirectories: true)
         var isDir: ObjCBool = false
-        return FileManager.default.fileExists(atPath: dataDir.path, isDirectory: &isDir) && isDir.boolValue
-            && FileManager.default.isWritableFile(atPath: dataDir.path)
+        guard files.fileExists(atPath: dataDir.path, isDirectory: &isDir), isDir.boolValue,
+              files.isWritableFile(atPath: dataDir.path) else { return false }
+        return ["rates-fiat.json", "rates-crypto.json"].allSatisfy { name in
+            let path = dataDir.appendingPathComponent(name).path
+            var fileIsDir: ObjCBool = false
+            guard files.fileExists(atPath: path, isDirectory: &fileIsDir) else { return true }
+            return !fileIsDir.boolValue && files.isWritableFile(atPath: path)
+        }
     }
 
     func writeCache(_ table: RateTable, _ name: String) {
