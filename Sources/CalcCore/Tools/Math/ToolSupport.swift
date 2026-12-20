@@ -27,17 +27,22 @@ enum ToolSupport {
             let word = ns.substring(with: m.range(at: 2)).lowercased()
             let scaled = v * (word.hasPrefix("c") ? 1e7 : 1e5)
             guard scaled.isFinite else { continue }
-            var text = NumberFormat.plain(scaled, decimals: 10)
-            if settings.decimalSeparator != "." { text = text.replacingOccurrences(of: ".", with: String(settings.decimalSeparator)) }
-            out = (out as NSString).replacingCharacters(in: m.range, with: text)
+            out = (out as NSString).replacingCharacters(in: m.range, with: roundTripText(scaled, settings))
         }
         return out
     }
 
     /// True when the text after a multiplier word is "to <count unit>" ("10 lakh to crore"): a unit conversion, not a plain number.
     private static func countTargetFollows(_ tail: String) -> Bool {
-        guard let g = match(#"\s*(?:to|in|as|=)\s*(\p{L}+)(?:\s.*)?"#, in: tail) else { return false }
+        guard let g = match(#"\s*(?:to|in|as|=)\s*(\p{L}+)(?:[\s,].*)?"#, in: tail) else { return false }
         return UnitsTable.candidates(g[0]).contains { $0.dim == .count }
+    }
+
+    /// Number text for rewriting a query: 10 decimals, or the shortest round-trip digits when that would lose the value ("1e-15").
+    static func roundTripText(_ v: Double, _ s: Settings) -> String {
+        let plain = NumberFormat.plain(v, decimals: 10)
+        let text = Double(plain) == v ? plain : "\(v)"
+        return s.decimalSeparator == "." ? text : text.replacingOccurrences(of: ".", with: String(s.decimalSeparator))
     }
 
     /// Lowercases, trims and collapses whitespace.

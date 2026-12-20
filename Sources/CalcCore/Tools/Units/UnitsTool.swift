@@ -146,8 +146,7 @@ public struct UnitsTool: Tool {
         let word = rest.split(separator: " ").first?.lowercased() ?? ""
         guard rest.isEmpty || stopWords.contains(word) || rest.hasPrefix("=") else { return nil }
         let total = parts.reduce(0.0) { $0 + $1.0 * $1.1.factor } / smallest.factor
-        var text = NumberFormat.plain(total, decimals: 10)
-        if settings.decimalSeparator != "." { text = text.replacingOccurrences(of: ".", with: String(settings.decimalSeparator)) }
+        let text = ToolSupport.roundTripText(total, settings)
         if rest.isEmpty {
             // no target: show the total in the largest unit given and in the base unit
             let base = UnitsTable.all.first { $0.dim == smallest.dim && $0.factor == 1 }.map(token)

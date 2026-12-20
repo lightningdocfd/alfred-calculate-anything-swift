@@ -106,3 +106,19 @@ final class Round2UnitsTests: XCTestCase {
         XCTAssertEqual(first("1.23456789 nm to m"), "1.23456789e-09 m")
     }
 }
+
+final class Round2RewriteTests: XCTestCase {
+    private func titles(_ query: String) -> [String] { round2Run(query).map(\.title) }
+
+    func testCompoundTotalKeepsTinyPrecision() {
+        XCTAssertEqual(titles("0.000000000000001 km 0.000000000000001 m to pm").first, "1.001 pm")
+    }
+
+    func testTinyLakhKeepsPrecision() {
+        XCTAssertEqual(titles("1e-20 lakh").first, "1e-15")
+    }
+
+    func testLakhBeforeCommaTargetList() {
+        XCTAssertEqual(titles("10 lakh to crore, lakh"), ["0.1 crore", "10 lakh"])
+    }
+}
