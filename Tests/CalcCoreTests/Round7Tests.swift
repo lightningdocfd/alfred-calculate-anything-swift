@@ -115,6 +115,7 @@ final class Round7Tests: XCTestCase {
     func testDiscountOverOneHundredPercentIsInvalid() {
         XCTAssertEqual(first("200% off 50"), "Invalid input")
         XCTAssertEqual(first("100% off 50"), "0")
+        XCTAssertEqual(first("-10% off 50"), "Invalid input")
         XCTAssertEqual(first("20% off 150"), "120")
     }
 }

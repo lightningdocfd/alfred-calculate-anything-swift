@@ -33,6 +33,8 @@ public struct PercentageTool: Tool {
 
         // P% off N
         if let g = ToolSupport.match("\(sn) ?% off \(sn)", in: q), let p = num(g[0]), let a = num(g[1]) {
+            // a discount runs from 0% to 100%, as in the discount tool
+            guard p >= 0, p <= 100 else { return invalid }
             return plain(a - Self.percentOf(p, a))
         }
 
