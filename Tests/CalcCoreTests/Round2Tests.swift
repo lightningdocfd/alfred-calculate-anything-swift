@@ -71,14 +71,14 @@ final class Round2UnitsTests: XCTestCase {
     private func first(_ query: String) -> String? { round2Run(query).first?.title }
 
     func testPrefixedWattHourElectronvoltAndBar() {
-        XCTAssertEqual(first("1 mWh to Wh"), "0.001 whr")
-        XCTAssertEqual(first("1 meV to eV"), "0.001 ev")
+        XCTAssertEqual(first("1 mWh to Wh"), "0.001 Wh")
+        XCTAssertEqual(first("1 meV to eV"), "0.001 eV")
         XCTAssertEqual(first("1 Mbar to bar"), "1,000,000 bar")
-        XCTAssertEqual(first("1 keV to eV"), "1,000 ev")
-        XCTAssertEqual(first("1 MWh to kWh"), "1,000 kwhr")
-        XCTAssertEqual(first("1 MeV to eV"), "1,000,000 ev")
+        XCTAssertEqual(first("1 keV to eV"), "1,000 eV")
+        XCTAssertEqual(first("1 MWh to kWh"), "1,000 kWh")
+        XCTAssertEqual(first("1 MeV to eV"), "1,000,000 eV")
         XCTAssertEqual(first("1 mbar to bar"), "0.001 bar")
-        XCTAssertEqual(first("1 kWh to Wh"), "1,000 whr")
+        XCTAssertEqual(first("1 kWh to Wh"), "1,000 Wh")
     }
 
     func testWholeAndRemainderRowUsesUnroundedValue() {

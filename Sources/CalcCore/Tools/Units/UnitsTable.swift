@@ -154,6 +154,7 @@ enum UnitsTable {
         u("mpa", .pressure, "mpa", 1e6, ["megapascal"]),
         u("bar", .pressure, "bar", 1e5, []),
         u("mbar", .pressure, "mbar", 100, ["millibar"]),
+        u("kbar", .pressure, "kbar", 1e8, ["kilobar"]),
         u("psi", .pressure, "psi", 6894.757293168361, []),
         u("atm", .pressure, "atm", 101_325, ["atmosphere"]),
         u("mmhg", .pressure, "mmhg", 133.322387415, []),
@@ -233,6 +234,7 @@ enum UnitsTable {
     /// Properly cased symbols for units whose table symbol is lowercase.
     private static let casedSymbols: [String: String] = [
         "pa": "Pa", "hpa": "hPa", "kpa": "kPa", "mpa": "MPa", "j": "J", "kj": "kJ", "mj": "MJ", "w": "W", "kw": "kW", "n": "N",
+        "whr": "Wh", "kwhr": "kWh", "mwhr": "MWh", "ev": "eV", "mev": "MeV"
     ]
 
     /// Case-sensitive SI prefixes ("m" milli, "M" mega) and the base symbols they attach to.
@@ -257,6 +259,11 @@ enum UnitsTable {
             return UnitDef(id: "si:" + text, dim: unit.dim, symbol: text, plural: nil, factor: factor, aliases: [], baseId: unit.id)
         }
         return nil
+    }
+
+    /// A table unit by id with its properly cased symbol, for targets the user did not type.
+    static func displayUnit(_ id: String) -> UnitDef? {
+        byId[id].map { cased($0, typed: "") }
     }
 
     /// The unit with a properly cased symbol, unless the user typed the lowercase table symbol itself.

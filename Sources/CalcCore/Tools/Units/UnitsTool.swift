@@ -67,7 +67,7 @@ public struct UnitsTool: Tool {
         for from in found {
             let ids = defaultIds(for: from) ?? []
             for id in ambiguous ? Array(ids.prefix(1)) : ids {
-                guard let to = UnitsTable.byId[id] else { continue }
+                guard let to = UnitsTable.displayUnit(id) else { continue }
                 var rows = Self.rows(amount: amount, from: from, to: to, context: context, fractions: false)
                 if let bad = rows.first(where: { !$0.valid }) { return [bad] }   // out of range: one error, no partial answer
                 if ambiguous { for i in rows.indices { rows[i].subtitle = ToolSupport.tr(context.strings, "unit_dim_" + from.dim.rawValue, from.dim.rawValue.capitalized) } }
