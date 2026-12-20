@@ -141,12 +141,12 @@ enum ColorMath {
     }
 
     static func fromHWB(_ h: Double, _ w: Double, _ b: Double, _ a: Double = 1) -> RGBA {
-        var ww = min(max(w, 0), 1), bb = min(max(b, 0), 1)
+        var ww = min(max(w, 0), 1)
+        let bb = min(max(b, 0), 1)
         if ww + bb >= 1 { let g = ww / (ww + bb); return RGBA(r: clamp255(g * 255), g: clamp255(g * 255), b: clamp255(g * 255), a: a) }
         let pure = fromChroma(h, 1, 0, a)
         let k = 1 - ww - bb
         ww *= 255
-        bb = 0
         return RGBA(r: clamp255(Double(pure.r) * k + ww), g: clamp255(Double(pure.g) * k + ww), b: clamp255(Double(pure.b) * k + ww), a: a)
     }
 
