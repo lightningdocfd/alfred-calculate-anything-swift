@@ -29,7 +29,7 @@ enum CurrencyLexicon {
     static let aliases: [String: String] = [
         "€": "EUR", "$": "USD", "£": "GBP", "¥": "JPY", "r$": "BRL", "c¥": "CNY", "₹": "INR", "₩": "KRW",
         "₺": "TRY", "₪": "ILS", "₦": "NGN", "₴": "UAH", "₱": "PHP", "₡": "CRC", "៛": "KHR", "лв": "BGN",
-        "kč": "CZK", "j$": "JMD", "tt$": "TTD", "c$": "NIO", "rd$": "DOP", "s/.": "PEN", "b/.": "PAB",
+        "kč": "CZK", "j$": "JMD", "tt$": "TTD", "c$": "CAD", "ca$": "CAD", "a$": "AUD", "₽": "RUB", "rd$": "DOP", "s/.": "PEN", "b/.": "PAB",
         "ƒ": "ANG", "ден": "MKD",
         "euro": "EUR", "euros": "EUR", "eurs": "EUR", "yen": "JPY", "yens": "JPY",
         "dollar": "USD", "dollars": "USD", "us dollar": "USD", "us dollars": "USD", "buck": "USD", "bucks": "USD",

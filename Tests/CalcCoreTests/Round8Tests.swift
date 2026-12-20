@@ -99,3 +99,23 @@ final class Round8OverflowTests: XCTestCase {
         XCTAssertEqual(subtitle("1/10^400", "sv_SE"), "Resultatet är för litet")
     }
 }
+
+private final class Round8Rates: RatesProviding, @unchecked Sendable {
+    func fiatRates() async throws -> RateTable {
+        RateTable(base: "USD", rates: ["CAD": 2, "AUD": 4, "RUB": 100, "NIO": 40], fetchedAt: Date(), source: "fake")
+    }
+    func cryptoRates(symbols: [String]) async throws -> RateTable { throw RatesError.unavailable("none") }
+}
+
+final class Round8CurrencyTests: XCTestCase {
+    private func first(_ query: String) -> AlfredItem? { round2Run(query, rates: Round8Rates()).first }
+
+    func testDollarPrefixesAndRuble() {
+        XCTAssertEqual(first("2 c$ to usd")?.title, "1 USD")
+        XCTAssertEqual(first("2 ca$ to usd")?.title, "1 USD")
+        XCTAssertEqual(first("4 a$ to usd")?.title, "1 USD")
+        XCTAssertEqual(first("100 ₽ to usd")?.title, "1 USD")
+        XCTAssertEqual(first("40 nio to usd")?.title, "1 USD")
+        XCTAssertEqual(first("1 usd to c$")?.title, "2 CAD")
+    }
+}
