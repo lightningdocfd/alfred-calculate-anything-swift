@@ -313,12 +313,12 @@ public struct UnitsTool: Tool {
         var items = [AlfredItem.value(title: title, copy: shown, raw: raw, withUnit: title, strings: context.strings)]
 
         if fractions, converted >= 1, UnitsTable.fractionTargets.contains(to.id), let smallID = UnitsTable.fraction[to.id], let small = UnitsTable.byId[smallID] {
-            let rounded = Double(NumberFormat.plain(converted, decimals: s.decimals)) ?? converted
-            let whole = rounded.rounded(.towardZero)
-            let frac = rounded - whole
-            if frac > 1e-9 {
-                let fracValue = convert(frac, from: to, to: small)
-                let fs = settingsFor(small, context.settings)
+            let whole = converted.rounded(.towardZero)
+            let fs = settingsFor(small, context.settings)
+            let fracValue = ScaleFormat.clean(convert(converted - whole, from: to, to: small))
+            let shownFrac = Double(NumberFormat.plain(fracValue, decimals: fs.decimals)) ?? fracValue
+            // a remainder that rounds to zero or to a whole larger unit gets no row
+            if shownFrac > 0, shownFrac < ScaleFormat.clean(convert(1, from: to, to: small)) {
                 var s0 = context.settings; s0.decimals = 0
                 let ft = "\(NumberFormat.display(whole, settings: s0)) \(to.symbol), \(show(fracValue, fs)) \(small.symbol)"
                 items.append(.value(title: ft, copy: shown, raw: raw, withUnit: ft, strings: context.strings))

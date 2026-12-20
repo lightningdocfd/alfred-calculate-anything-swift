@@ -242,6 +242,7 @@ enum UnitsTable {
     ]
     private static let siBases: [String: (id: String, scale: Double)] = [
         "m": ("m", 1), "g": ("g", 1), "Pa": ("pa", 1), "J": ("j", 1), "W": ("w", 1), "N": ("n", 1), "l": ("l", 1), "L": ("l", 1),
+        "Wh": ("whr", 1), "eV": ("ev", 1), "bar": ("bar", 1),
     ]
 
     /// "mPa", "Mm", "MJ": a prefix plus a case-sensitive SI symbol, resolved before lowercasing; only for text with a capital letter.
@@ -269,20 +270,22 @@ enum UnitsTable {
         "B/s": "byte/s", "Bps": "byte/s", "kBps": "kbyte/s", "KBps": "kbyte/s", "MBps": "mbyte/s", "GBps": "gbyte/s", "TBps": "tbyte/s",
     ]
 
-    /// Lowercase SI base symbols that take a one-letter prefix.
-    private static let prefixableBases: Set<String> = ["m", "g", "s", "pa", "j", "w", "n"]
+    /// Lowercase SI base symbols that take a one-letter prefix, with the dimension a prefixed unit of each has.
+    private static let prefixableBases: [String: UnitDimension] = [
+        "m": .length, "g": .mass, "s": .time, "pa": .pressure, "j": .energy, "w": .power, "n": .force,
+    ]
 
-    /// True when the unit's symbol is a one-letter SI prefix plus a base symbol ("mm", "ms", "mg", "pm").
-    private static func isPrefixedSymbol(_ symbol: String) -> Bool {
-        guard symbol.count >= 2, let first = symbol.first else { return false }
-        return prefixableBases.contains(String(symbol.dropFirst()).lowercased()) && siPrefixes[String(first)] != nil
+    /// True when the symbol is a one-letter SI prefix plus a base symbol of the unit's own dimension ("mm", "ms", "mg"; not "ps" horsepower).
+    private static func isPrefixedSymbol(_ symbol: String, _ dim: UnitDimension? = nil) -> Bool {
+        guard symbol.count >= 2, let first = symbol.first, let baseDim = prefixableBases[String(symbol.dropFirst()).lowercased()] else { return false }
+        return siPrefixes[String(first)] != nil && (dim == nil || dim == baseDim)
     }
 
     /// True when `typed` differs from the unit's cased symbol at an m/M, p/P or N letter: anywhere if mixed case ("Ms", "mM", "Nm"), in the prefix slot if all capitals ("MM", not "KM").
     private static func prefixClash(_ typed: String, _ unit: UnitDef) -> Bool {
         guard typed.contains(where: \.isUppercase),
-              casedSymbols[unit.id] != nil || unit.dim == .datarate || isPrefixedSymbol(unit.symbol) || isPrefixedSymbol(unit.id) else { return false }
-        let canonical = casedSymbols[unit.id] ?? (isPrefixedSymbol(unit.symbol) ? unit.symbol : isPrefixedSymbol(unit.id) ? unit.id : unit.symbol)
+              casedSymbols[unit.id] != nil || unit.dim == .datarate || isPrefixedSymbol(unit.symbol, unit.dim) || isPrefixedSymbol(unit.id, unit.dim) else { return false }
+        let canonical = casedSymbols[unit.id] ?? (isPrefixedSymbol(unit.symbol, unit.dim) ? unit.symbol : isPrefixedSymbol(unit.id, unit.dim) ? unit.id : unit.symbol)
         guard canonical.count == typed.count else { return false }
         let pairs = typed.contains(where: \.isLowercase) ? Array(zip(typed, canonical)) : Array(zip(typed, canonical).prefix(1))
         return pairs.contains { $0 != $1 && "mMpPN".contains($0) }
@@ -301,11 +304,18 @@ enum UnitsTable {
         if let id = byteRateSymbols[trimmed], let unit = byId[id] { return [unit] }
         if ["Cal", "Calorie", "Calories"].contains(trimmed), let kcal = byId["kcal"] { return [kcal] }
         if let si = siUnit(trimmed) { return [si] }
+        if isSpacedSymbolRun(trimmed) { return [] }
         let key = normalize(text)
         guard !key.isEmpty else { return [] }
         var ids = index[key]
         if ids == nil, key.count > 2, key.hasSuffix("s") { ids = index[String(key.dropLast())] }
         return (ids ?? []).compactMap { byId[$0] }.filter { !prefixClash(trimmed, $0) }.map { cased($0, typed: trimmed) }
+    }
+
+    /// True for two or more short unit symbols separated by spaces ("m m", "k m"), which are not one unit.
+    private static func isSpacedSymbolRun(_ text: String) -> Bool {
+        let pieces = text.split(whereSeparator: \.isWhitespace)
+        return pieces.count > 1 && pieces.allSatisfy { $0.count <= 2 && index[normalize(String($0))] != nil }
     }
 
     /// A readable unit name for messages: one-letter symbols use their first word alias.

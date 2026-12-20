@@ -65,3 +65,44 @@ final class Round2MathTests: XCTestCase {
         XCTAssertNotNil(first("0.000000000000001 to fraction"))
     }
 }
+
+final class Round2UnitsTests: XCTestCase {
+    private func titles(_ query: String) -> [String] { round2Run(query).map(\.title) }
+    private func first(_ query: String) -> String? { round2Run(query).first?.title }
+
+    func testPrefixedWattHourElectronvoltAndBar() {
+        XCTAssertEqual(first("1 mWh to Wh"), "0.001 whr")
+        XCTAssertEqual(first("1 meV to eV"), "0.001 ev")
+        XCTAssertEqual(first("1 Mbar to bar"), "1,000,000 bar")
+        XCTAssertEqual(first("1 keV to eV"), "1,000 ev")
+        XCTAssertEqual(first("1 MWh to kWh"), "1,000 kwhr")
+        XCTAssertEqual(first("1 MeV to eV"), "1,000,000 ev")
+        XCTAssertEqual(first("1 mbar to bar"), "0.001 bar")
+        XCTAssertEqual(first("1 kWh to Wh"), "1,000 whr")
+    }
+
+    func testWholeAndRemainderRowUsesUnroundedValue() {
+        XCTAssertEqual(titles("5 ft 10 in").dropFirst().first, "5 ft, 10 in")
+        XCTAssertEqual(titles("1 m to ft").last, "3 ft, 3.37007874 in")
+        XCTAssertEqual(titles("100 ft to m").last, "30 m, 48 cm")
+        XCTAssertEqual(titles("6 ft to m").count, 2)
+    }
+
+    func testMetricHorsepowerSymbol() {
+        XCTAssertEqual(first("1 PS to kW"), "0.73549875 kW")
+        XCTAssertEqual(first("1 Ps to kW"), "0.73549875 kW")
+        XCTAssertTrue(first("1 Ms to s")?.hasPrefix("Ambiguous unit") == true)
+    }
+
+    func testSpacedSymbolsAreNotMerged() {
+        XCTAssertNotEqual(first("3 m to m m"), "3,000 mm")
+        XCTAssertEqual(first("1 fl oz to ml"), "29.57352956 ml")
+        XCTAssertEqual(first("1 sq m to sq ft"), "10.76391042 sqft")
+        XCTAssertEqual(first("1 foot pound to j"), "1.35581795 j")
+    }
+
+    func testTinyResultsKeepNineDigits() {
+        XCTAssertEqual(first("1 ev to j"), "1.602176634e-19 j")
+        XCTAssertEqual(first("1.23456789 nm to m"), "1.23456789e-09 m")
+    }
+}

@@ -118,7 +118,7 @@ final class UnitsTests: XCTestCase {
         got = await first("1 Km TO M"); XCTAssertEqual(got, "1,000 m")
         let multi = await run("10 km to mi, ft, yd")
         XCTAssertEqual(multi?.map(\.title).first, "6.21371192 mi")
-        XCTAssertEqual(multi?.map(\.title), ["6.21371192 mi", "32,808.39895013 ft", "32,808 ft, 4.78740156 in", "10,936.13298338 yd"])
+        XCTAssertEqual(multi?.map(\.title), ["6.21371192 mi", "32,808.39895013 ft", "32,808 ft, 4.78740157 in", "10,936.13298338 yd"])
     }
 
     func testItemFields() async {

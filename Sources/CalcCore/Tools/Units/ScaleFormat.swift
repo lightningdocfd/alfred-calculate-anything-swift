@@ -30,16 +30,12 @@ enum ScaleFormat {
         return c
     }
 
-    private static func localized(_ text: String, _ s: Settings) -> String {
-        s.decimalSeparator == "." ? text : text.replacingOccurrences(of: ".", with: String(s.decimalSeparator))
-    }
-
     /// Grouped display text; magnitudes of 1e15 and above and non-zero values that round to 0 print in scientific form.
     static func show(_ v: Double, _ s: Settings) -> String {
         let c = clean(v)
         if abs(c) >= 1e15 { return ToolSupport.scientific(c, s) }
         let t = NumberFormat.display(c, settings: s)
-        if t == "0", c != 0 { return localized(String(format: "%.4g", c), s) }
+        if t == "0", c != 0 { return ToolSupport.scientific(c, s) }
         return t
     }
 
@@ -48,7 +44,7 @@ enum ScaleFormat {
         let c = clean(v)
         if abs(c) >= 1e15 { return ToolSupport.scientific(c) }
         let p = NumberFormat.plain(c, decimals: decimals)
-        return p == "0" && c != 0 ? String(format: "%.4g", c) : p
+        return p == "0" && c != 0 ? ToolSupport.scientific(c) : p
     }
 
     /// Raw copy value: parseable and exact to 15 significant digits, scientific for very small magnitudes.
