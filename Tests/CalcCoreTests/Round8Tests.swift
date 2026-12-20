@@ -245,3 +245,29 @@ final class Round8TimeTests: XCTestCase {
         XCTAssertTrue(isInvalidDate(time("time 2026-02-30 in tokyo")))
     }
 }
+
+final class Round8RatesTests: XCTestCase {
+    func testRateTooSmallToInvertIsRejected() {
+        XCTAssertNil(RatesService.positive(NSNumber(value: 1e-320)))
+        XCTAssertEqual(RatesService.positive(NSNumber(value: 1e-300)), 1e-300)
+        XCTAssertEqual(RatesService.positive(NSNumber(value: 0.5)), 0.5)
+    }
+
+    func testCachedRateTooSmallToInvertIsDropped() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("round8-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let json = #"{"base":"USD","fetchedAt":"2026-12-20T00:00:00Z","rates":{"JPY":1e-320,"EUR":0.9},"source":"x","stale":false}"#
+        try Data(json.utf8).write(to: dir.appendingPathComponent("rates-fiat.json"))
+        let table = RatesService(dataDir: dir, settings: Settings()).readCache("rates-fiat.json")
+        XCTAssertEqual(table?.rates, ["EUR": 0.9])
+    }
+
+    func testNanosClampsHugeAndInvalidDeadlines() {
+        XCTAssertEqual(RatesService.nanos(1.5), 1_500_000_000)
+        XCTAssertEqual(RatesService.nanos(-3), 0)
+        XCTAssertEqual(RatesService.nanos(.nan), 0)
+        XCTAssertEqual(RatesService.nanos(.infinity), UInt64.max)
+        XCTAssertEqual(RatesService.nanos(1e20), UInt64.max)
+    }
+}

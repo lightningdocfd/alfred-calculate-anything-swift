@@ -2,6 +2,7 @@
 
 ### Unreleased
 
+- Fixed: a provider or cached rate too small to invert (such as 1e-320) is dropped instead of making conversions return nothing; a huge, infinite or NaN rates deadline passed to `RatesService` no longer traps
 - Fixed: a date that does not exist shows "Enter a valid date" in arithmetic and zone conversions too (`2026-02-30 + 1 day`, `feb 30 + 1 day`, `2026-02-30 02:30 to utc`, `3pm on 2026-02-30 est to tokyo`, `what day is 2026-02-29 3pm`); a day outside 1 to 31 next to a month word (`40 oct`, `32 dec`, `may 0`) is no longer claimed as a date; `hours until tomorrow` and `since yesterday` count from or to midnight, as a typed date does
 - Added: `time 2026-03-01 in tokyo` converts midnight of that date in your zone to the target zones
 - Changed: in data sizes a bare `b` is bytes by default (`8 Mb to MB` is 8 MB, `8 b to B` is 8 B); the new `size_b_unit` setting set to `bits` reads a lower-case `b` as bits and `B` as bytes (`8 Mb to MB` is 1 MB). Rates such as `Mb/s` stay bits

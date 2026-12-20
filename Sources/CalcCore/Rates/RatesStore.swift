@@ -4,12 +4,15 @@ import Darwin
 extension RatesService {
     // MARK: Validation
 
-    /// A finite positive JSON number; booleans (which bridge to NSNumber) are rejected.
+    /// A finite positive JSON number whose inverse is finite too; booleans (which bridge to NSNumber) are rejected.
     static func positive(_ v: Any?) -> Double? {
         guard let n = v as? NSNumber, CFGetTypeID(n) != CFBooleanGetTypeID() else { return nil }
         let d = n.doubleValue
-        return d.isFinite && d > 0 ? d : nil
+        return usable(d) ? d : nil
     }
+
+    /// True for a rate that can be used and inverted: finite, positive and not so small that 1/rate overflows.
+    static func usable(_ d: Double) -> Bool { d.isFinite && d > 0 && (1 / d).isFinite }
 
     // MARK: Freshness
 
@@ -18,7 +21,12 @@ extension RatesService {
         return age >= 0 && age < ttl
     }
 
-    static func nanos(_ seconds: Double) -> UInt64 { UInt64(max(seconds, 0) * 1e9) }
+    /// Whole nanoseconds for a deadline; negative or NaN is 0 and anything past UInt64 is clamped to its maximum.
+    static func nanos(_ seconds: Double) -> UInt64 {
+        guard seconds > 0 else { return 0 }
+        let n = seconds * 1e9
+        return n >= Double(UInt64.max) ? UInt64.max : UInt64(n)
+    }
 
     func staleOrThrow(_ cached: RateTable?, _ what: String) throws -> RateTable {
         guard var c = cached else { throw RatesError.unavailable("No \(what) rates: network unavailable and nothing cached") }
@@ -62,7 +70,7 @@ extension RatesService {
     func readCache(_ name: String) -> RateTable? {
         guard let data = try? Data(contentsOf: dataDir.appendingPathComponent(name)) else { return nil }
         guard var t = try? decoder().decode(RateTable.self, from: data) else { return nil }
-        t.rates = t.rates.filter { $0.value > 0 && $0.value.isFinite }
+        t.rates = t.rates.filter { Self.usable($0.value) }
         t.stamps = t.stamps?.filter { t.rates[$0.key] != nil }
         return t.rates.isEmpty ? nil : t
     }
