@@ -156,6 +156,15 @@ final class Round2TimeTests: XCTestCase {
 
     func testNegativeRelativeTermIsNotADate() {
         XCTAssertFalse(titles("today - -1 days").contains("0 days"))
+        XCTAssertEqual(titles("today - -1 days").first, "2026-12-20 00:00:00 -05:00")
+        XCTAssertEqual(titles("today + -1 days").first, "2026-12-18 00:00:00 -05:00")
+        XCTAssertEqual(titles("today - 1 days").first, "2026-12-18 00:00:00 -05:00")
+    }
+
+    func testPairedHolidaysResolveRelativeToEachOther() {
+        XCTAssertEqual(titles("christmas to new year", now: "2026-12-26T10:00:00-05:00").first, "7 days")
+        XCTAssertEqual(titles("christmas to new year").first, "7 days")
+        XCTAssertEqual(titles("jan 5 to jan 1").first, "4 days")
     }
 
     func testStartOfHourAcrossHalfHourShift() {

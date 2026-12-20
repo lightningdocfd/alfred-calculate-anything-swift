@@ -99,7 +99,7 @@ struct DateParser {
     private static let termRegexes: [Character: NSRegularExpression] = {
         var out: [Character: NSRegularExpression] = [:]
         for sep: Character in [".", ","] {
-            let pattern = #"(?<![a-z0-9.])(?:(\+|-|plus|minus)\s*)?(?:("# + amountPattern(sep) + #")\s*|(an?|one)\s+)("# + unitAlt + #")\b"#
+            let pattern = #"(?<![a-z0-9.])(?:(\+|-|plus|minus)\s*)?(?:(-?"# + amountPattern(sep) + #")\s*|(an?|one)\s+)("# + unitAlt + #")\b"#
             out[sep] = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive])
         }
         return out
@@ -198,7 +198,8 @@ struct DateParser {
     func parse(_ raw: String, explicit: Bool) -> ParsedDate? {
         var s = raw.trimmingCharacters(in: .whitespaces).lowercased()
         if s.hasPrefix("on ") { s = String(s.dropFirst(3)) }
-        let term = #"(?:"# + Self.amountPattern(decimalSeparator) + #"\s*|(?:an?|one)\s+)(?:"# + Self.unitAlt + #")\b"#
+        // "today - -1 days": the amount after an operator may carry its own minus sign
+        let term = #"(?:-?"# + Self.amountPattern(decimalSeparator) + #"\s*|(?:an?|one)\s+)(?:"# + Self.unitAlt + #")\b"#
         let termPattern = #"\s*(?:\+|-|plus|minus)\s*"# + term + #"(?:[\s,]*(?:and)?[\s,]*(?:(?:\+|-|plus|minus)\s*)?"# + term + ")*"
         if let g = ToolSupport.match("(.*?)(" + termPattern + ")", in: s) {
             let base = g[0].trimmingCharacters(in: .whitespaces)

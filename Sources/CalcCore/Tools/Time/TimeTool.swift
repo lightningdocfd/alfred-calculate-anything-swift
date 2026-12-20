@@ -409,7 +409,12 @@ public struct TimeTool: Tool {
             let left = ns.substring(to: m.range.location), right = ns.substring(from: m.range.location + m.range.length)
             // "today - -1 days": a right side of relative terms is an offset, not a second date
             if x.parser.parseTerms(right, signed: true) != nil || x.parser.parseTerms(right, signed: false) != nil { continue }
-            guard let a = x.parser.parse(left, explicit: isExplicit)?.date, let b = x.parser.parse(right, explicit: isExplicit)?.date else { continue }
+            guard let pa = x.parser.parse(left, explicit: isExplicit), let pb = x.parser.parse(right, explicit: isExplicit) else { continue }
+            let a = pa.date
+            var b = pb.date
+            // two year-less days more than half a year backwards mean the later one's next occurrence ("christmas to new year")
+            if pa.yearImplicit, pb.yearImplicit, a.timeIntervalSince(b) > 183 * 86_400,
+               let next = TimeCal.add(.year, 1, to: b, in: x.zone) { b = next }
             let (s, e) = a <= b ? (a, b) : (b, a)
             let days = TimeCal.totalDays(s, e, x.zone)
             let hours = Int(e.timeIntervalSince(s) / 3600)
