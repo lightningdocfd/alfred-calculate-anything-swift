@@ -81,3 +81,15 @@ final class Round3MathTests: XCTestCase {
         XCTAssertEqual(first("0.05 * 1")?.mods?.cmd?.arg, "0.05")
     }
 }
+
+final class Round3RemainderTests: XCTestCase {
+    private func titles(_ query: String) -> [String] { round2Run(query).map(\.title) }
+
+    func testHugeFeetRemainderIsExact() {
+        XCTAssertEqual(titles("1e15 in to ft").last, "83,333,333,333,333 ft, 4 in")
+        XCTAssertEqual(titles("1 m to ft").last, "3 ft, 3.37007874 in")
+        XCTAssertEqual(titles("100 ft to m").last, "30 m, 48 cm")
+        XCTAssertEqual(titles("6 ft to m").count, 2)
+        XCTAssertEqual(titles("1e300 in to ft").count, 1)
+    }
+}

@@ -312,12 +312,15 @@ public struct UnitsTool: Tool {
         var items = [AlfredItem.value(title: title, copy: shown, raw: raw, withUnit: title, strings: context.strings)]
 
         if fractions, converted >= 1, UnitsTable.fractionTargets.contains(to.id), let smallID = UnitsTable.fraction[to.id], let small = UnitsTable.byId[smallID] {
-            let whole = converted.rounded(.towardZero)
             let fs = settingsFor(small, context.settings)
-            let fracValue = ScaleFormat.clean(convert(converted - whole, from: to, to: small))
+            let ratio = ScaleFormat.clean(convert(1, from: to, to: small))
+            // the remainder comes from the amount in the smaller unit, which keeps it exact for huge values
+            let smallTotal = convert(amount, from: from, to: small)
+            let whole = (smallTotal / ratio).rounded(.towardZero)
+            let fracValue = ScaleFormat.clean(smallTotal - whole * ratio)
             let shownFrac = Double(NumberFormat.plain(fracValue, decimals: fs.decimals)) ?? fracValue
-            // a remainder that rounds to zero or to a whole larger unit gets no row
-            if shownFrac > 0, shownFrac < ScaleFormat.clean(convert(1, from: to, to: small)) {
+            // a remainder that rounds to zero or to a whole larger unit, or is below the amount's precision, gets no row
+            if shownFrac > 0, shownFrac < ratio, smallTotal.ulp <= 1 {
                 var s0 = context.settings; s0.decimals = 0
                 let ft = "\(NumberFormat.display(whole, settings: s0)) \(to.symbol), \(show(fracValue, fs)) \(small.symbol)"
                 items.append(.value(title: ft, copy: shown, raw: raw, withUnit: ft, strings: context.strings))
