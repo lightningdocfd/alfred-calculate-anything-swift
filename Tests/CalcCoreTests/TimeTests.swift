@@ -233,7 +233,7 @@ final class TimeTests: XCTestCase {
         let r = run("time 31-11-2019 - 21-11-2019")
         XCTAssertEqual(r?.first?.title, "...")
         XCTAssertEqual(r?.first?.valid, false)
-        XCTAssertNil(run("2024-02-30"))
+        XCTAssertEqual(run("2024-02-30")?.first?.subtitle, "Enter a valid date")
     }
 
     func testUntilAndSince() {
@@ -283,7 +283,7 @@ final class TimeTests: XCTestCase {
                       "time -", "time to", "2024-13-45", "0000-00-00", "start of", "end of 99999", "days until", "days until days until", "1/1/1 - 2/2/2",
                       "31 feb 2024", "next", "last", "in", "ago", "+", "- 3 days", "3 days -", "2024-01-05 + 99999999 days", "9999999999999 days ago"]
         for q in inputs { _ = run(q); _ = run("time " + q) }
-        XCTAssertNil(run("31 feb 2024"))
+        XCTAssertEqual(run("31 feb 2024")?.first?.valid, false)
         XCTAssertNil(run("25pm utc to tokyo"))
     }
 }

@@ -53,6 +53,7 @@ public struct TimeTool: Tool {
         let q = explicit ? String(q0.dropFirst(4)).trimmingCharacters(in: .whitespaces) : q0
         if q.isEmpty || q == "now" { return dateRows(x.now, isNow: true, x) }
         if let r = timestampQuery(q, explicit: explicit, x) { return r }
+        if Self.impossibleDate(q, slashes: explicit) { return [invalid(x)] }
         if let r = boundaryQuery(q, x) { return r }
         if let r = calendarQuery(q, x) { return r }
         if let r = businessDaysQuery(q, x) { return r }
@@ -130,6 +131,21 @@ public struct TimeTool: Tool {
         }
         let day = TimeCal.resolve(w.y, w.m, w.d, 12, 0, 0, in: x.zone)
         return wallClockNote(p.date, requested: (w.h, w.mi, 0), day: day, zone: ResolvedZone(zone: x.zone), x)
+    }
+
+    /// True for a whole calendar date whose month or day does not exist: "2026-02-30", "feb 30", "29/02/2026" when `slashes`.
+    static func impossibleDate(_ text: String, slashes: Bool) -> Bool {
+        let s = text.trimmingCharacters(in: .whitespaces).lowercased()
+        func bad(_ y: Int?, _ m: Int, _ d: Int) -> Bool { !(1...12).contains(m) || d < 1 || d > TimeCal.daysInMonth(y ?? 2000, m) }
+        let iso = #"([0-9]{4})-([0-9]{2})-([0-9]{2})(?:[t ]\s*[0-9]{1,2}:[0-9]{2}(?::[0-9]{2})?)?"#
+        if let g = ToolSupport.match(iso, in: s), let y = Int(g[0]), let m = Int(g[1]), let d = Int(g[2]) { return bad(y, m, d) }
+        if slashes, let g = ToolSupport.match(#"([0-9]{1,2})([/.-])([0-9]{1,2})\2([0-9]{4})"#, in: s),
+           let a = Int(g[0]), let b = Int(g[2]), let y = Int(g[3]) { return bad(y, b, a) && bad(y, a, b) }
+        let ord = #"(?:st|nd|rd|th)?"#, year = #"(?:,?\s*([0-9]{4}))?"#
+        let named = ToolSupport.match("([0-9]{1,2})\(ord)\\s+(?:of\\s+)?(\(DateParser.monthAlt))\\.?" + year, in: s)
+            ?? ToolSupport.match("(\(DateParser.monthAlt))\\.?\\s+([0-9]{1,2})\(ord)" + year, in: s).map { [$0[1], $0[0], $0[2]] }
+        guard let g = named, let m = DateParser.monthNames[g[1]], let d = Int(g[0]) else { return false }
+        return bad(Int(g[2]), m, d)
     }
 
     private func plainDate(_ d: Date, _ x: Env) -> String { DatePattern.format("Y-m-d H:i:s", d, x.zone) }
@@ -229,6 +245,7 @@ public struct TimeTool: Tool {
 
     private func untilQuery(_ q: String, _ x: Env) -> [AlfredItem]? {
         guard let g = ToolSupport.match(#"(?:(weeks?|days?|hours?|minutes?|seconds?|months?|years?)\s+)?(until|till|since)\s+(.+)"#, in: q) else { return nil }
+        if Self.impossibleDate(g[2], slashes: true) { return [invalid(x)] }
         let bareYear = ToolSupport.match(#"([0-9]{4})"#, in: g[2]).flatMap { Int($0[0]) }
         let until = g[1] != "since"
         guard var target = bareYear.flatMap({ y in x.parser.makeDate(y, 1, 1).map { ParsedDate(date: $0, hasTime: false) } })
@@ -334,8 +351,8 @@ public struct TimeTool: Tool {
         else { return nil }
         if text == "it" { text = "today" }
         guard let date = x.parser.parse(text, explicit: true)?.date, TimeCal.inRange(date) else {
-            // an ISO date that does not exist ("2026-02-29") is an invalid date, not someone else's query
-            return ToolSupport.match(#"[0-9]{4}-[0-9]{2}-[0-9]{2}"#, in: text) != nil ? [invalid(x)] : nil
+            // a date that does not exist ("2026-02-29", "feb 30") is an invalid date, not someone else's query
+            return Self.impossibleDate(text, slashes: true) ? [invalid(x)] : nil
         }
         let c = TimeCal.civil(date, x.zone)
         let doy = TimeCal.daysFromCivil(c.y, c.m, c.d) - TimeCal.daysFromCivil(c.y, 1, 1) + 1
@@ -390,10 +407,12 @@ public struct TimeTool: Tool {
         var from = x.now, to = x.now
         var showAgo = false
         if let g = ToolSupport.match("(?:" + unit + #")\s+between\s+(.+?)\s+and\s+(.+)"#, in: q) {
+            if Self.impossibleDate(g[0], slashes: true) || Self.impossibleDate(g[1], slashes: true) { return [invalid(x)] }
             guard let a = x.parser.parse(g[0], explicit: true)?.date, let b = x.parser.parse(g[1], explicit: true)?.date else { return nil }
             (from, to) = a <= b ? (a, b) : (b, a)
         } else if let g = ToolSupport.match("(?:" + unit + #")\s+(until|till|since|to)\s+(.+)"#, in: q) {
             let until = g[0] != "since"
+            if Self.impossibleDate(g[1], slashes: true) { return [invalid(x)] }
             guard var t = x.parser.parse(g[1], explicit: true) ?? leapDay(g[1], until: until, x) else { return nil }
             let civil = TimeCal.civil(t.date, x.zone)
             if t.yearImplicit, civil.m == 2, civil.d == 29, let leap = leapDay(g[1], until: until, x) {
@@ -430,6 +449,11 @@ public struct TimeTool: Tool {
             let left = ns.substring(to: m.range.location), right = ns.substring(from: m.range.location + m.range.length)
             // "today - -1 days": a right side of relative terms is an offset, not a second date
             if x.parser.parseTerms(right, signed: true) != nil || x.parser.parseTerms(right, signed: false) != nil { continue }
+            // one side a date that does not exist and the other a date: an invalid date, not a miss
+            let (badA, badB) = (Self.impossibleDate(left, slashes: isExplicit), Self.impossibleDate(right, slashes: isExplicit))
+            if badA || badB, badA || parseSide(left, explicit: isExplicit, x) != nil, badB || parseSide(right, explicit: isExplicit, x) != nil {
+                return [invalid(x)]
+            }
             guard var pa = parseSide(left, explicit: isExplicit, x), var pb = parseSide(right, explicit: isExplicit, x) else { continue }
             // a bare day word is a whole day unless the other side has a clock time
             let (bareA, bareB) = (Self.bareDayWord(left), Self.bareDayWord(right))

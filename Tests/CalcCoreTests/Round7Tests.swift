@@ -51,7 +51,7 @@ final class Round7Tests: XCTestCase {
     }
 
     func testImpossibleCalendarDatesAreInvalid() {
-        for query in ["days until 2026-02-30", "days between 2026-02-29 and 2026-03-01", "what day is feb 30",
+        for query in ["business days until 2026-02-30", "weekdays between 2026-02-30 and 2026-03-05", "days until 2026-02-30", "days between 2026-02-29 and 2026-03-01", "what day is feb 30",
                   "what day is feb 29 2026", "what day is 29/02/2026", "until 2026-04-31", "2026-02-30 to 2026-03-01",
                   "time 2026-02-30", "feb 30", "31 april 2026"] {
             XCTAssertTrue(isInvalidDate(time(query)), query)
