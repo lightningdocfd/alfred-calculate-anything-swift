@@ -109,8 +109,8 @@ struct MathParser {
             let signAttached = i + 1 < chars.count && !chars[i + 1].isWhitespace
             return !(spacedBefore && signAttached)
         }
-        // "20% (5)" with the % glued to its number multiplies; "20 % (5)" is modulo
-        if n == "(" { return pos > 0 && !chars[pos - 1].isWhitespace }
+        // "20% (5)" with the % glued to a number literal multiplies; "20 % (5)" and "(100)%(7)" are modulo
+        if n == "(" { return pos > 0 && (chars[pos - 1].isNumber || chars[pos - 1] == ".") }
         return !(n.isNumber || n == "." || n == "," || n == "π" || n.isLetter)
     }
 

@@ -27,6 +27,7 @@ final class Round5UnitsMathTests: XCTestCase {
         XCTAssertEqual(first("100 + 20% (2)"), "100.4")
         XCTAssertEqual(first("20 % (5)"), "0")
         XCTAssertEqual(first("21 % (5)"), "1")
+        XCTAssertEqual(first("(100)%(7)"), "2")
         XCTAssertEqual(first("100 + 20%"), "120")
     }
 
