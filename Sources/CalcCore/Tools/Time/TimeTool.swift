@@ -82,6 +82,10 @@ public struct TimeTool: Tool {
         String(format: ToolSupport.tr(x.strings, "time_ago", "%@ ago"), text)
     }
 
+    private func aheadText(_ text: String, _ x: Env) -> String {
+        String(format: ToolSupport.tr(x.strings, "time_in", "in %@"), text)
+    }
+
     /// "1 month, 25 days" between two instants, calendar-aware.
     private func span(_ a: Date, _ b: Date, _ x: Env) -> String {
         let (s, e) = a <= b ? (a, b) : (b, a)
@@ -250,14 +254,17 @@ public struct TimeTool: Tool {
         }
         let dateOnlyToday = !target.hasTime && dayOf(target.date) == dayOf(x.now)
         let diff = target.date.timeIntervalSince(x.now)
-        let ago = until && diff < 0 && !dateOnlyToday
+        // a date-only today is "0 days", not "ago", but clock units still count the hours already gone
+        let clockUnit = ["hour", "hours", "minute", "minutes", "second", "seconds"].contains(g[0])
+        let ago = until && diff < 0 && (!dateOnlyToday || clockUnit)
+        let ahead = !until && diff > 0
         let unitWord = g[0].isEmpty ? "" : x.strings["unit_\(g[0].hasSuffix("s") ? g[0] : g[0] + "s")"]
         let dateOnly = x.strings["date_only_format"]
         let echo = dateOnly.isEmpty || dateOnly == "date_only_format" ? g[2] : DatePattern.format(dateOnly, target.date, x.zone, x.strings)
         let sub = until
             ? String(format: ToolSupport.tr(x.strings, "until_subtitle", "%@ until %@"), unitWord, echo)
             : String(format: ToolSupport.tr(x.strings, "since_subtitle", "%@ since %@"), unitWord, echo)
-        if g[0].isEmpty { return untilSpan(target, ago: ago, subtitle: sub.trimmingCharacters(in: .whitespaces), x) }
+        if g[0].isEmpty { return untilSpan(target, ago: ago, ahead: ahead, subtitle: sub.trimmingCharacters(in: .whitespaces), x) }
         let hours = Int(abs(diff) / 3600)
         let requested = g[0].hasSuffix("s") ? String(g[0].dropLast()) : g[0]
         var unit = requested
@@ -279,19 +286,20 @@ public struct TimeTool: Tool {
         case "minute": n = Int(abs(diff) / 60)
         default: n = Int(abs(diff))
         }
-        let title = ago ? agoText(plural(n, unit, x), x) : plural(n, unit, x)
+        let title = ago ? agoText(plural(n, unit, x), x) : ahead ? aheadText(plural(n, unit, x), x) : plural(n, unit, x)
         return [row(title, sub, copy: String(n), raw: String(n), x)]
     }
 
     /// "1 month, 2 days" and the total days between now and a date, for "until christmas".
-    private func untilSpan(_ target: ParsedDate, ago: Bool, subtitle: String, _ x: Env) -> [AlfredItem] {
+    private func untilSpan(_ target: ParsedDate, ago: Bool, ahead: Bool, subtitle: String, _ x: Env) -> [AlfredItem] {
         let date = target.date
         let (s, e) = x.now <= date ? (x.now, date) : (date, x.now)
         let civil: (Date) -> Int = { let c = TimeCal.civil($0, x.zone); return TimeCal.daysFromCivil(c.y, c.m, c.d) }
         // a date without a time counts civil days, so "until christmas" and "days until christmas" agree
         let days = target.hasTime ? TimeCal.totalDays(s, e, x.zone) : abs(civil(date) - civil(x.now))
         let text = days == 0 && !target.hasTime ? plural(0, "day", x) : span(s, e, x)
-        return [row(ago ? agoText(text, x) : text, subtitle, raw: String(Int(e.timeIntervalSince(s))), x),
+        let marked = ago ? agoText(text, x) : ahead ? aheadText(text, x) : text
+        return [row(marked, subtitle, raw: String(Int(e.timeIntervalSince(s))), x),
                 row(plural(days, "day", x), ToolSupport.tr(x.strings, "total_days", "Total days"), copy: String(days), raw: String(days), x)]
     }
 
