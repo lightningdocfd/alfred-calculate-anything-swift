@@ -32,7 +32,10 @@ public struct CryptoTool: Tool {
         let (cr, fr) = await (cryptoResult, fiatResult)
         let crypto: RateTable
         do { crypto = try cr.get() } catch { return ConversionRows.errorRow(error, context: context) }
-        guard coins.allSatisfy({ (crypto.rates[$0] ?? 0) > 0 }) else { return nil }
+        func available(_ unit: CurrencyUnit) -> Bool { !unit.isCrypto || (crypto.rates[unit.code] ?? 0) > 0 }
+        // a coin target without a price is dropped so the other targets still show
+        let shown = targets.filter(available)
+        guard available(parsed.from), !shown.isEmpty else { return nil }
 
         var fiat: RateTable?
         if let fr {
@@ -42,6 +45,6 @@ public struct CryptoTool: Tool {
             guard fiatUnits.allSatisfy({ known.contains($0.code) }) else { return nil }
             fiat = table
         }
-        return ConversionRows.rows(amount: parsed.amount ?? 1, from: parsed.from, targets: targets, fiat: fiat, crypto: crypto, context: context)
+        return ConversionRows.rows(amount: parsed.amount ?? 1, from: parsed.from, targets: shown, fiat: fiat, crypto: crypto, context: context)
     }
 }

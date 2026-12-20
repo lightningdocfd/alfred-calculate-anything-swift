@@ -34,7 +34,8 @@ public struct RateTable: Codable, Equatable, Sendable {
         let f = from.uppercased(), t = to.uppercased()
         func rate(_ c: String) -> Double? { c == base.uppercased() ? 1 : rates[c] ?? rates[c.lowercased()] }
         guard let rf = rate(f), let rt = rate(t), rf > 0, rt > 0 else { return nil }
-        let out = amount / rf * rt
+        let direct = amount / rf * rt
+        let out = direct.isFinite ? direct : amount * (rt / rf)
         return out.isFinite ? out : nil
     }
 }

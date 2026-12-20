@@ -72,7 +72,7 @@ extension RatesService {
     private func mergeCrypto(_ disk: RateTable?, got: [String: Double], source: String, attempted: [String], at t: Date) -> RateTable {
         var rates = disk?.rates ?? [:], stamps: [String: Date] = [:]
         for k in rates.keys { stamps[k] = disk.map { $0.stamp(k) } ?? t }
-        for (sym, price) in got { rates[sym] = 1 / price; stamps[sym] = t }
+        for (sym, price) in got where (1 / price).isFinite { rates[sym] = 1 / price; stamps[sym] = t }
         for sym in attempted where got[sym] == nil {
             if let s = stamps[sym], t.timeIntervalSince(s) >= Self.cryptoKeep { rates[sym] = nil; stamps[sym] = nil }
         }

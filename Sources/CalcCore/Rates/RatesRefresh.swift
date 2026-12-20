@@ -20,12 +20,14 @@ public enum RatesRefresh {
         defer { (rates as? RatesService)?.releaseRefresh(claim) }
         async let fiat = describe("Fiat", { try await rates.fiatRates() }, unit: "rates")
         async let crypto = describe("Crypto", { try await rates.cryptoRates(symbols: []) }, unit: "coins")
-        return await [fiat, crypto].joined(separator: ". ")
+        var parts = await [fiat, crypto]
+        if let service = rates as? RatesService, !service.cacheWritable() { parts.append("Cache: not saved") }
+        return parts.joined(separator: ". ")
     }
 
-    /// True when either source reported no usable rates (offline with a stale cache still counts as refreshed).
+    /// True when either source reported no usable rates or the cache could not be written (offline with a stale cache still counts as refreshed).
     public static func failed(_ summary: String) -> Bool {
-        summary.contains(": No ") || summary.hasSuffix("unavailable")
+        summary.contains(": No ") || summary.contains(": unavailable") || summary.contains("Cache: not saved")
     }
 
     private static func describe(_ label: String, _ fetch: () async throws -> RateTable, unit: String) async -> String {

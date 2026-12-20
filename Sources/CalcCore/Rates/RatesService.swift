@@ -42,8 +42,9 @@ public final class RatesService: RatesProviding {
             var t = c; t.stale = true; t.staleCodes = nil
             return t
         }
-        guard let fetched = await fetchFiat(old: cached) else { return try staleOrThrow(cached, "fiat") }
-        return commitFiat(fetched)
+        let fetched = await withHardDeadline(deadline + 0.25) { await self.fetchFiat(old: cached) }
+        guard let fetched else { return try staleOrThrow(cached, "fiat") }
+        return commitFiat(fetched, old: cached)
     }
 
     private struct FiatFetch { var rates: [String: Double]; var date: String?; var source: String; var pending: [String: Double] }
@@ -88,10 +89,15 @@ public final class RatesService: RatesProviding {
         return FiatFetch(rates: rates, date: fx?.date ?? broad?.date, source: source, pending: pending)
     }
 
-    private func commitFiat(_ f: FiatFetch) -> RateTable {
+    private func commitFiat(_ f: FiatFetch, old: RateTable?) -> RateTable {
         let t = now()
         let merged: RateTable? = withLock(".rates-fiat.lock") {
-            let table = mergeFiat(f, disk: readCache("rates-fiat.json"), at: t)
+            let disk = readCache("rates-fiat.json")
+            // another request committed a newer quote while this one was fetching: keep it
+            if let d = disk, let dd = d.date, let fd = f.date, dd > fd, d.refreshedAt ?? d.fetchedAt != old.map({ $0.refreshedAt ?? $0.fetchedAt }) {
+                return d
+            }
+            let table = mergeFiat(f, disk: disk, at: t)
             writeCache(table, "rates-fiat.json")
             return table
         }

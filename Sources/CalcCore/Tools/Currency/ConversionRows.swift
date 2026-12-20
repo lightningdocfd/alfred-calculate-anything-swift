@@ -31,8 +31,10 @@ enum ConversionRows {
         let multiple = targets.count > 1
         var overflow = false
         var items: [AlfredItem] = []
+        var seen = Set<String>()
         for to in targets {
             if multiple && to.code == from.code { continue }
+            guard seen.insert(to.code).inserted else { continue }
             guard let one = convert(1, from: from, to: to, fiat: fiat, crypto: crypto), one.isFinite else { continue }
             guard let out = convert(amount, from: from, to: to, fiat: fiat, crypto: crypto), out.isFinite else { overflow = true; continue }
             var display = ToolSupport.displaySettings([out], s)

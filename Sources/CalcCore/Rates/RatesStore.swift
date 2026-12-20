@@ -37,6 +37,24 @@ extension RatesService {
         }
     }
 
+    /// Runs `op` but returns nil once `seconds` pass, even when `op` ignores cancellation; a late result is discarded.
+    func withHardDeadline<T: Sendable>(_ seconds: Double, _ op: @escaping @Sendable () async -> T?) async -> T? {
+        await withCheckedContinuation { (cont: CheckedContinuation<T?, Never>) in
+            let done = Box(false)
+            let finish: @Sendable (T?) -> Void = { value in
+                var first = false
+                done.update { if !$0 { $0 = true; first = true } }
+                if first { cont.resume(returning: value) }
+            }
+            let work = Task { finish(await op()) }
+            Task {
+                try? await Task.sleep(nanoseconds: Self.nanos(seconds))
+                work.cancel()
+                finish(nil)
+            }
+        }
+    }
+
     // MARK: Cache files
 
     private func decoder() -> JSONDecoder { let d = JSONDecoder(); d.dateDecodingStrategy = .iso8601; return d }
@@ -47,6 +65,14 @@ extension RatesService {
         t.rates = t.rates.filter { $0.value > 0 && $0.value.isFinite }
         t.stamps = t.stamps?.filter { t.rates[$0.key] != nil }
         return t.rates.isEmpty ? nil : t
+    }
+
+    /// True when the data directory exists (or can be created) as a writable directory.
+    func cacheWritable() -> Bool {
+        try? FileManager.default.createDirectory(at: dataDir, withIntermediateDirectories: true)
+        var isDir: ObjCBool = false
+        return FileManager.default.fileExists(atPath: dataDir.path, isDirectory: &isDir) && isDir.boolValue
+            && FileManager.default.isWritableFile(atPath: dataDir.path)
     }
 
     func writeCache(_ table: RateTable, _ name: String) {
