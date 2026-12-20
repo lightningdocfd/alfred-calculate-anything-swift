@@ -5,7 +5,7 @@ public struct MathTool: Tool {
     public let name = "math"
     public init() {}
 
-    enum EvalError: Error { case syntax, divisionByZero, domain }
+    enum EvalError: Error { case syntax, divisionByZero, domain, tooLarge, tooSmall }
 
     public func evaluate(_ query: String, context: Context) async -> [AlfredItem]? { result(for: query, context: context) }
 
@@ -23,13 +23,24 @@ public struct MathTool: Tool {
             return parser.sawOperation ? [ToolSupport.divisionByZero(context.strings)] : nil
         } catch EvalError.domain {
             return parser.sawOperation ? [.error(ToolSupport.tr(context.strings, "error_math_domain", "Invalid input"))] : nil
+        } catch EvalError.tooLarge {
+            return parser.sawOperation ? [Self.outOfRange(context.strings, large: true)] : nil
+        } catch EvalError.tooSmall {
+            return parser.sawOperation ? [Self.outOfRange(context.strings, large: false)] : nil
         } catch { return nil }
         guard parser.sawOperation else { return nil }
-        guard value.isFinite else { return [.error(ToolSupport.tr(context.strings, "error_math_domain", "Invalid input"))] }
+        guard value.isFinite else { return [Self.outOfRange(context.strings, large: true)] }
         let exact = Self.exactHexSum(query)
         let shown = ToolSupport.show(exact.map { NSDecimalNumber(decimal: $0).doubleValue } ?? value, context.settings)
         let raw = exact.map { NSDecimalNumber(decimal: $0).stringValue } ?? ToolSupport.rawValue(value, context.settings)
         return [.value(title: shown, copy: shown, raw: raw, strings: context.strings)]
+    }
+
+    /// "Invalid input" with a subtitle saying the result is too large or too small to represent.
+    static func outOfRange(_ strings: Strings, large: Bool) -> AlfredItem {
+        .error(ToolSupport.tr(strings, "error_math_domain", "Invalid input"),
+               subtitle: large ? ToolSupport.tr(strings, "error_too_large", "Result is too large")
+                               : ToolSupport.tr(strings, "error_too_small", "Result is too small"))
     }
 
     /// The exact integer when the whole query is hex literals joined by + or - ("0x20000000000000 + 0x1"), else nil.
@@ -185,13 +196,18 @@ struct MathParser {
     @inline(never)
     private mutating func applyOperator(_ c: Character, to v: Double) throws -> Double {
         pos += 1; sawOperation = true
-        var r = try unary()
+        let divides = c == "/" || c == "÷"
+        var r: Double
+        // dividing by a number too large to represent gives one too small, and the reverse
+        do { r = try unary() } catch MathTool.EvalError.tooLarge where divides {
+            throw MathTool.EvalError.tooSmall
+        } catch MathTool.EvalError.tooSmall where divides { throw MathTool.EvalError.tooLarge }
         if "*/×÷%".contains(c), peek() == "%", percentFollows() { pos += 1; r /= 100 }
         switch c {
-        case "*", "×": return v * r
+        case "*", "×": return try Self.finite(v * r, v, r)
         case "/", "÷":
             if r == 0 { throw MathTool.EvalError.divisionByZero }
-            return v / r
+            return try Self.finite(v / r, v, r)
         default:
             if r == 0 { throw MathTool.EvalError.divisionByZero }
             return Self.remainder(v, r)
@@ -292,11 +308,17 @@ struct MathParser {
         return base
     }
 
-    /// base ^ e; NaN or an overflow to infinity is a domain error and 0 to a negative power divides by zero.
+    /// base ^ e; NaN is a domain error, an overflow to infinity is too large and 0 to a negative power divides by zero.
     private static func checkedPower(_ base: Double, _ e: Double) throws -> Double {
         if base == 0, e < 0 { throw MathTool.EvalError.divisionByZero }
         let r = pow(base, e)
-        if r.isNaN || (r.isInfinite && base.isFinite && e.isFinite) { throw MathTool.EvalError.domain }
+        if r.isNaN { throw MathTool.EvalError.domain }
+        return try finite(r, base, e)
+    }
+
+    /// `r`, or too large when finite operands overflowed to infinity.
+    private static func finite(_ r: Double, _ a: Double, _ b: Double) throws -> Double {
+        if r.isInfinite, a.isFinite, b.isFinite { throw MathTool.EvalError.tooLarge }
         return r
     }
 
@@ -347,9 +369,10 @@ struct MathParser {
         return sign * n
     }
 
-    /// n! for whole n in 0...170; anything else is a domain error.
+    /// n! for whole n in 0...170; a larger whole n is too large and anything else is a domain error.
     private static func factorial(_ n: Double) throws -> Double {
-        guard n >= 0, n <= 170, n == n.rounded() else { throw MathTool.EvalError.domain }
+        guard n >= 0, n == n.rounded() else { throw MathTool.EvalError.domain }
+        guard n <= 170 else { throw MathTool.EvalError.tooLarge }
         return n < 2 ? 1 : (2...Int(n)).reduce(1.0) { $0 * Double($1) }
     }
 
@@ -386,7 +409,7 @@ struct MathParser {
         guard text.contains(where: { $0.isNumber }), var v = NumberFormat.parse(text, settings: settings) else { throw MathTool.EvalError.syntax }
         if let exp = scientificExponent() {
             // a mantissa that parses but overflows with its exponent is out of range, not a typo
-            guard let scaled = NumberFormat.parse(text + "e\(exp)", settings: settings) else { sawOperation = true; throw MathTool.EvalError.domain }
+            guard let scaled = NumberFormat.parse(text + "e\(exp)", settings: settings) else { sawOperation = true; throw MathTool.EvalError.tooLarge }
             v = scaled; sawOperation = true
         }
         if pos < chars.count, let mult = Self.suffixes[chars[pos]],

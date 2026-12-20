@@ -61,3 +61,41 @@ final class Round8MathTests: XCTestCase {
         XCTAssertEqual(math("-1e23 % 7"), "-5")
     }
 }
+
+final class Round8OverflowTests: XCTestCase {
+    private func item(_ query: String, _ settings: Settings = Settings()) -> AlfredItem? {
+        round2Run(query, settings).first
+    }
+
+    func testOverflowSaysTooLarge() {
+        for query in ["1e308*10", "10^400", "-1e308*10", "2**2000", "1e1000 + 1", "exp(1000)", "171!", "(-10)^401"] {
+            XCTAssertEqual(item(query)?.title, "Invalid input", query)
+            XCTAssertEqual(item(query)?.subtitle, "Result is too large", query)
+            XCTAssertEqual(item(query)?.valid, false, query)
+        }
+    }
+
+    func testDividingByAnOverflowSaysTooSmall() {
+        for query in ["1/10^400", "1 + 1/(10^400)", "1 + 17/(45^256)", "1/1e1000", "5 / (2 * 10^400)"] {
+            XCTAssertEqual(item(query)?.title, "Invalid input", query)
+            XCTAssertEqual(item(query)?.subtitle, "Result is too small", query)
+        }
+        XCTAssertEqual(item("1/(1/10^400)")?.subtitle, "Result is too large")
+    }
+
+    func testOtherDomainErrorsKeepPlainSubtitle() {
+        XCTAssertEqual(item("sqrt(-1)")?.subtitle, "")
+        XCTAssertEqual(item("2.5!")?.subtitle, "")
+    }
+
+    func testSubtitlesAreLocalised() {
+        func subtitle(_ query: String, _ language: String) -> String? {
+            let ctx = Context(strings: Strings.load(language), dataDir: URL(fileURLWithPath: "/tmp"))
+            return MathTool().result(for: query, context: ctx)?.first?.subtitle
+        }
+        XCTAssertEqual(subtitle("10^400", "es_ES"), "El resultado es demasiado grande")
+        XCTAssertEqual(subtitle("1/10^400", "es_ES"), "El resultado es demasiado pequeño")
+        XCTAssertEqual(subtitle("10^400", "sv_SE"), "Resultatet är för stort")
+        XCTAssertEqual(subtitle("1/10^400", "sv_SE"), "Resultatet är för litet")
+    }
+}

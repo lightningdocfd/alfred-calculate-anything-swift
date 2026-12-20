@@ -2,6 +2,7 @@
 
 ### Unreleased
 
+- Changed: an overflow in arithmetic is still "Invalid input" but its subtitle says "Result is too large" (`10^400`, `1e308*10`, `171!`, `1e1000 + 1`) or "Result is too small" when dividing by such a number (`1/10^400`, `1 + 17/(45^256)`), in English, Spanish and Swedish
 - Fixed: modulo of whole numbers above 2^53 uses the typed decimal digits (`1e23 % 3` is 1, `1e23 % 7` is 5); the math depth-cap test no longer crashes when run on its own
 - Changed: `vat 121 incl 21%` and `121 incl vat` (also `inc`, `incl.`) show all three rows led by "minus VAT", since the amount already includes VAT, as `108 incl 8% tax` does; `excl`, `exc`, `excl.` and `ex` show all three rows led by "plus VAT"; a spaced sign, `with` or `without` still shows one row
 - Fixed: a sign glued to a VAT rate is kept (`vat 100 -10%` is a rate of -10%, as `vat 100 at -10%` is); `vat -100` is invalid input
