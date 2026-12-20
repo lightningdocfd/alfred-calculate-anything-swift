@@ -20,8 +20,23 @@ public struct MathTool: Tool {
         guard parser.sawOperation else { return nil }
         guard value.isFinite else { return [.error(ToolSupport.tr(context.strings, "error_math_domain", "Invalid input"))] }
         let shown = ToolSupport.show(value, context.settings)
-        let raw = parser.exactResult.map { NSDecimalNumber(decimal: $0).stringValue } ?? ToolSupport.rawValue(value, context.settings)
+        let raw = Self.exactHexSum(query).map { NSDecimalNumber(decimal: $0).stringValue } ?? ToolSupport.rawValue(value, context.settings)
         return [.value(title: shown, copy: shown, raw: raw, strings: context.strings)]
+    }
+
+    /// The exact integer when the whole query is hex literals joined by + or - ("0x20000000000000 + 0x1"), else nil.
+    static func exactHexSum(_ query: String) -> Decimal? {
+        let pattern = #"^\s*0[xX][0-9a-fA-F]{1,16}(?:\s*[-+]\s*0[xX][0-9a-fA-F]{1,16})+\s*$"#
+        guard query.range(of: pattern, options: .regularExpression) != nil else { return nil }
+        var total = Decimal(), sign = Decimal(1)
+        let scanner = String(query.filter { !$0.isWhitespace })
+        for token in scanner.split(omittingEmptySubsequences: false, whereSeparator: { $0 == "+" || $0 == "-" }) {
+            guard let value = UInt64(token.dropFirst(2), radix: 16) else { return nil }
+            total += sign * Decimal(value)
+            let end = token.endIndex
+            sign = end < scanner.endIndex && scanner[end] == "-" ? -1 : 1
+        }
+        return total
     }
 }
 
@@ -31,8 +46,6 @@ struct MathParser {
     private var pos = 0
     private let settings: Settings
     private(set) var sawOperation = false
-    /// The exact integer value of the outermost expression when it is a sum of hex literals.
-    private(set) var exactResult: Decimal?
     private var depth = 0
     private var inExponent = false
     private var loneHex: (start: Int, end: Int, value: Int64)?
@@ -66,7 +79,6 @@ struct MathParser {
         while let c = peek(), c == "+" || c == "-" {
             v = try addTerm(c, to: v, exact: &exact)
         }
-        exactResult = exact
         return v
     }
 
