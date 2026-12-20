@@ -3,8 +3,14 @@ set -euo pipefail
 # Runs calc on every golden query; compares title, valid and arg per item with the upstream recording.
 # Exits 1 on any DIFF whose query and output are not listed together in Tests/golden/approved_diffs.txt, or on an approved entry that no longer matches.
 cd "${0:A:h}/../.."
-swift build >&2
-BIN="$(swift build --show-bin-path)/calc"
+# CALC_BIN picks an already built binary (CI passes the release build); otherwise the debug build is used
+if [[ -n "${CALC_BIN:-}" ]]; then
+  BIN="${CALC_BIN}"
+  [[ -x "${BIN}" ]] || { print -u2 "CALC_BIN is not an executable: ${BIN}"; exit 2; }
+else
+  swift build >&2
+  BIN="$(swift build --show-bin-path)/calc"
+fi
 export alfred_workflow_data="${PWD}/.data/swift"
 APPROVED="Tests/golden/approved_diffs.txt"
 sig='.items|map("\(.title)\t\(if .valid == null then true else .valid end)\t\(.arg // "")")|join(" | ")'

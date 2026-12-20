@@ -2,6 +2,7 @@
 
 ### Unreleased
 
+- Added: CI runs `Tests/golden/compare.sh` against the release binary and `Packaging/build.sh`; `compare.sh` takes an already built binary in `CALC_BIN`
 - Fixed: a spaced division of mixed numbers is a fraction query (`2 1/2 / 1 1/4` is 2); fractions accept scientific notation (`frac 1e-5` is 1/100000) and one too large for exact 64-bit fractions (`frac 1e-20`, `frac 1e20`) is invalid input instead of nothing
 - Fixed: amounts from 1e13 up keep their cents (`123456789012345.67 + 0` shows 123,456,789,012,345.67 instead of 123,456,789,012,346; `99999999999999.99 + 0` shows the nearest double, 99,999,999,999,999.98, instead of 100,000,000,000,000)
 - Fixed: a provider or cached rate too small to invert (such as 1e-320) is dropped instead of making conversions return nothing; a huge, infinite or NaN rates deadline passed to `RatesService` no longer traps

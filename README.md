@@ -95,7 +95,10 @@ swift build
 swift test                   # 300+ tests; set RUN_LIVE=1 to include the live-network test
 ./.build/debug/calc "20% of 150"
 Tests/golden/compare.sh      # exits non-zero on differences not in Tests/golden/approved_diffs.txt (query, tab, approved Swift output); compares the Swift output with recorded upstream outputs over a query corpus
+CALC_BIN="$(swift build -c release --show-bin-path)/calc" zsh Tests/golden/compare.sh   # the same against an already built binary
 ```
+
+CI (`.github/workflows/ci.yml`, macOS) builds debug and release, runs the golden comparison against the release binary, packages the workflow with `Packaging/build.sh` (ad-hoc signed, no notarization) and runs `swift test`; any failure fails the job.
 
 The code is a `CalcCore` library (tools, rates, formatting), a thin `calc` executable and an XCTest target. A tool returns `nil` for queries that are not its own, and the engine takes the first answer in this order: tip, VAT, percentage, discount and tax, compound interest, fractions, px/em/rem, data storage, time, units, crypto, currency, colour, math. See [PLAN.md](PLAN.md) for the design notes, the progress log and the known gaps.
 
