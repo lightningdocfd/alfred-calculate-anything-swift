@@ -283,13 +283,17 @@ struct MathParser {
             let wasInExponent = inExponent
             inExponent = true
             defer { inExponent = wasInExponent }
-            let e = try unary()
-            let r = pow(base, e)
-            if r.isNaN { throw MathTool.EvalError.domain }
-            if base == 0, e < 0 { throw MathTool.EvalError.divisionByZero }
-            return r
+            return try Self.checkedPower(base, try unary())
         }
         return base
+    }
+
+    /// base ^ e; NaN or an overflow to infinity is a domain error and 0 to a negative power divides by zero.
+    private static func checkedPower(_ base: Double, _ e: Double) throws -> Double {
+        if base == 0, e < 0 { throw MathTool.EvalError.divisionByZero }
+        let r = pow(base, e)
+        if r.isNaN || (r.isInfinite && base.isFinite && e.isFinite) { throw MathTool.EvalError.domain }
+        return r
     }
 
     private mutating func atom() throws -> Double {
