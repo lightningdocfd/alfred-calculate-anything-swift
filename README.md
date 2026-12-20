@@ -92,7 +92,7 @@ English, Spanish and Swedish packs for the result text are built into the binary
 swift build
 swift test                   # 300+ tests; set RUN_LIVE=1 to include the live-network test
 ./.build/debug/calc "20% of 150"
-Tests/golden/compare.sh      # exits non-zero on differences not in Tests/golden/approved_diffs.txt; compares the Swift output with recorded upstream outputs over a query corpus
+Tests/golden/compare.sh      # exits non-zero on differences not in Tests/golden/approved_diffs.txt (query, tab, approved Swift output); compares the Swift output with recorded upstream outputs over a query corpus
 ```
 
 The code is a `CalcCore` library (tools, rates, formatting), a thin `calc` executable and an XCTest target. A tool returns `nil` for queries that are not its own, and the engine takes the first answer in this order: tip, VAT, percentage, discount and tax, compound interest, fractions, px/em/rem, data storage, time, units, crypto, currency, colour, math. See [PLAN.md](PLAN.md) for the design notes, the progress log and the known gaps.
