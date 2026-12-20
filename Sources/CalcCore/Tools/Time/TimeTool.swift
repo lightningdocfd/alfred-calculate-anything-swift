@@ -191,6 +191,13 @@ public struct TimeTool: Tool {
                 // a half-hour offset change inside the local hour bounds it (Lord Howe)
                 if let shift = zone.nextDaylightSavingTimeTransition(after: s), shift < e { if shift <= from { s = shift } else { e = shift } }
                 return (s, e)
+            case "minute":
+                let t = from.timeIntervalSince1970
+                let s = Date(timeIntervalSince1970: t - Double(c.s) - (t - t.rounded(.down)))
+                return (s, s.addingTimeInterval(60))
+            case "second":
+                let s = Date(timeIntervalSince1970: from.timeIntervalSince1970.rounded(.down))
+                return (s, s.addingTimeInterval(1))
             default: return nil
             }
         }
@@ -413,17 +420,27 @@ public struct TimeTool: Tool {
             let left = ns.substring(to: m.range.location), right = ns.substring(from: m.range.location + m.range.length)
             // "today - -1 days": a right side of relative terms is an offset, not a second date
             if x.parser.parseTerms(right, signed: true) != nil || x.parser.parseTerms(right, signed: false) != nil { continue }
-            guard let pa = x.parser.parse(left, explicit: isExplicit), let pb = x.parser.parse(right, explicit: isExplicit) else { continue }
-            let a = pa.date
+            guard var pa = parseSide(left, explicit: isExplicit, x), var pb = parseSide(right, explicit: isExplicit, x) else { continue }
+            // "today and tomorrow": bare day words on both sides are whole days
+            if Self.bareDayWord(left), Self.bareDayWord(right) {
+                pa.date = TimeCal.startOfDay(pa.date, x.zone); pb.date = TimeCal.startOfDay(pb.date, x.zone)
+            }
+            var a = pa.date
             var b = pb.date
-            // two year-less days are first put in the same year, so a holiday rolled to next year and its plain date agree
+            let isLeapDay: (Date) -> Bool = { let c = TimeCal.civil($0, x.zone); return c.m == 2 && c.d == 29 }
+            // moves `a` (or `b`) by whole years; a Feb 29 stays put and the other side moves the opposite way
+            func shift(movingA: Bool, by years: Int) {
+                let moveA = movingA != isLeapDay(movingA ? a : b)
+                let n = moveA == movingA ? years : -years
+                if moveA { a = TimeCal.add(.year, n, to: a, in: x.zone) ?? a } else { b = TimeCal.add(.year, n, to: b, in: x.zone) ?? b }
+            }
+            // two year-less days go into the earlier of their years, so a holiday rolled to next year comes back to this one
             if pa.yearImplicit, pb.yearImplicit {
-                let shift = TimeCal.civil(a, x.zone).y - TimeCal.civil(b, x.zone).y
-                if shift != 0, let same = TimeCal.add(.year, shift, to: b, in: x.zone) { b = same }
+                let gap = TimeCal.civil(a, x.zone).y - TimeCal.civil(b, x.zone).y
+                if gap > 0 { shift(movingA: true, by: -gap) } else if gap < 0 { shift(movingA: false, by: gap) }
             }
             // two year-less days more than half a year backwards mean the later one's next occurrence ("christmas to new year")
-            if pa.yearImplicit, pb.yearImplicit, a.timeIntervalSince(b) > 183 * 86_400,
-               let next = TimeCal.add(.year, 1, to: b, in: x.zone) { b = next }
+            if pa.yearImplicit, pb.yearImplicit, a.timeIntervalSince(b) > 183 * 86_400 { shift(movingA: false, by: 1) }
             let (s, e) = a <= b ? (a, b) : (b, a)
             let days = TimeCal.totalDays(s, e, x.zone)
             let hours = Int(e.timeIntervalSince(s) / 3600)
@@ -434,6 +451,19 @@ public struct TimeTool: Tool {
             return hoursFirst ? [hoursRow] + rows : rows + [hoursRow]
         }
         return nil
+    }
+
+    /// One side of a difference; a year-less "feb 29" in a common year is the nearest leap day, still year-less.
+    private func parseSide(_ text: String, explicit: Bool, _ x: Env) -> ParsedDate? {
+        if let p = x.parser.parse(text, explicit: explicit) { return p }
+        guard var leap = leapDay(text, until: true, x) else { return nil }
+        leap.yearImplicit = true
+        return leap
+    }
+
+    /// True for a bare "today", "tomorrow" or "yesterday" with no clock time.
+    private static func bareDayWord(_ text: String) -> Bool {
+        ["today", "tomorrow", "yesterday"].contains(text.trimmingCharacters(in: .whitespaces).lowercased())
     }
 
     // MARK: time zones
