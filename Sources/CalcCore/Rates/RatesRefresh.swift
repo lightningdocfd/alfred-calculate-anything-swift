@@ -18,9 +18,9 @@ public enum RatesRefresh {
             claim = fd
         }
         defer { (rates as? RatesService)?.releaseRefresh(claim) }
+        (rates as? RatesService)?.cacheWriteFailed.set(false)
         async let fiat = describe("Fiat", { try await rates.fiatRates() }, unit: "rates")
         async let crypto = describe("Crypto", { try await rates.cryptoRates(symbols: []) }, unit: "coins")
-        (rates as? RatesService)?.cacheWriteFailed.set(false)
         var parts = await [fiat, crypto]
         if let service = rates as? RatesService, service.cacheWriteFailed.get() { parts.append("Cache: not saved") }
         return parts.joined(separator: ". ")
