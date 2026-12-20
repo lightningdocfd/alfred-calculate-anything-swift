@@ -212,9 +212,8 @@ public struct TimeTool: Tool {
         } else if let g = monthYear, let m = DateParser.monthNames[g[0]] {
             let y = Int(g[1]) ?? TimeCal.civil(x.now, zone).y
             interval = x.parser.makeDate(y, m, 1).flatMap { bounds($0, "month") }
-        } else if let g = ToolSupport.match("(this|next|last|previous)\\s+(" + periods + ")", in: what), g[1] != "second", g[1] != "minute" {
+        } else if let g = ToolSupport.match("(this|next|last|previous)\\s+(" + periods + ")", in: what), let unit = DateParser.unitMap[g[1]] {
             let step = g[0] == "this" ? 0 : g[0] == "next" ? 1 : -1
-            let unit: TimeUnit = g[1] == "year" ? .year : g[1] == "month" ? .month : g[1] == "week" ? .week : g[1] == "hour" ? .hour : .day
             interval = x.parser.apply([TimeTerm(amount: Double(step), unit: unit)], to: x.now).flatMap { bounds($0, g[1]) }
         } else if ToolSupport.match("(" + periods + ")", in: what) != nil {
             interval = bounds(x.now, what)
