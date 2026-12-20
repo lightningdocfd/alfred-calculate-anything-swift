@@ -31,8 +31,8 @@ public struct InterestTool: Tool {
         guard balance.isFinite, balance < 1e18 else { return [ToolSupport.invalidInput(str)] }
         let interest = balance - contributed
 
-        func item(_ title: String, _ sub: String, _ v: Double) -> AlfredItem {
-            var i = AlfredItem.value(title: title, copy: ToolSupport.fmt(v, s), raw: ToolSupport.raw(v), strings: str); i.subtitle = sub; return i
+        func item(_ title: String, _ sub: String, _ v: Double, copy: String? = nil) -> AlfredItem {
+            var i = AlfredItem.value(title: title, copy: copy ?? ToolSupport.fmt(v, s), raw: ToolSupport.raw(v), strings: str); i.subtitle = sub; return i
         }
         let yearsText = ToolSupport.plainLocal(p.years, decimals: 2, s)
         let how = p.perYear.isInfinite ? "compounded continuously" : "compounded \(Self.name(p.perYear))"
@@ -42,7 +42,8 @@ public struct InterestTool: Tool {
                      item("Interest earned \(ToolSupport.fmt(interest, s))", "Balance minus \(ToolSupport.fmt(contributed, s)) paid in", interest)]
         if p.deposit > 0 { items.append(item("Total paid in \(ToolSupport.fmt(contributed, s))", "Starting amount plus deposits", contributed)) }
         let apyPct = apy * 100
-        items.append(item("Effective annual rate \(ToolSupport.plainLocal(apyPct, decimals: 4, s))%", "What the nominal rate grows to in one year", apyPct))
+        let apyText = ToolSupport.plainLocal(apyPct, decimals: 4, s)
+        items.append(item("Effective annual rate \(apyText)%", "What the nominal rate grows to in one year", apyPct, copy: apyText))
         return items
     }
 

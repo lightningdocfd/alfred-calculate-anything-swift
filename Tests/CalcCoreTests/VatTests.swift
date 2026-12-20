@@ -20,8 +20,8 @@ final class VatTests: XCTestCase {
     func testRoundingFixed() {
         let items = run("121 vat")
         XCTAssertEqual(items?.map(\.title), ["VAT of 121 = 19.36", "121 plus VAT = 140.36", "121 minus VAT = 104.31"])
-        XCTAssertEqual(run("vat 200 -vat")?.map(\.title), ["VAT of 200 = 32", "200 plus VAT = 232", "200 minus VAT = 172.41"])
-        XCTAssertEqual(run("vat 121 with vat")?.count, 3)
+        XCTAssertEqual(run("vat 200 -vat")?.map(\.title), ["200 minus VAT = 172.41"])
+        XCTAssertEqual(run("vat 121 with vat")?.count, 1)
     }
 
     func testSingleRowDirections() {

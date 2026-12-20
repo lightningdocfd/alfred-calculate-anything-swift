@@ -88,13 +88,13 @@ public struct DiscountTool: Tool {
             guard mu >= 0, mu <= 1e6 else { return bad }
             if let c0 = cost { p = c0 * (1 + mu / 100) } else if let p0 = price { c = p0 / (1 + mu / 100) }
         } else if let mg = margin {
-            guard mg >= 0, mg < 100 else { return bad }
+            // a 100% margin needs the price given: it means the cost is zero
+            guard mg >= 0, mg < 100 || (mg == 100 && cost == nil) else { return bad }
             if let c0 = cost { p = c0 / (1 - mg / 100) } else if let p0 = price { c = p0 * (1 - mg / 100) }
         }
         guard let cc = c, let pp = p, cc.isFinite, pp.isFinite, cc >= 0, pp >= 0, cc <= 1e12, pp <= 1e12 else { return bad }
         let profit = pp - cc
         let outMargin = pp == 0 ? 0 : profit / pp * 100
-        guard cc > 0 || markup == nil else { return bad }
         let outMarkup = cc == 0 ? 0 : profit / cc * 100
         var items: [AlfredItem] = []
         if cost == nil { items.append(item("Cost \(ToolSupport.fmt(cc, s))", "Selling price \(ToolSupport.fmt(pp, s))", ToolSupport.fmt(cc, s), cc)) }

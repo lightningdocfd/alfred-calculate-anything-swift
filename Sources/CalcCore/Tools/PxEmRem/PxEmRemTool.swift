@@ -17,13 +17,14 @@ public struct PxEmRemTool: Tool {
         guard verdict == .ok, let amount = NumberFormat.parse(g[0], settings: context.settings) else {
             return verdict == .overflow || ScaleFormat.overflowing(g[0]) ? [ScaleFormat.invalid(context.strings)] : nil
         }
-        // a base of zero, below zero or not finite falls back to 16px
+        // a typed base must be positive; a zero, negative or non-finite setting falls back to 16px
         var base = context.settings.basePixels
+        if !(base > 0) || !base.isFinite { base = 16 }
         if !g[3].isEmpty {
             guard let b = NumberFormat.parse(g[3], settings: context.settings) else { return nil }
+            guard b > 0, b.isFinite else { return [ScaleFormat.invalid(context.strings)] }
             base = b
         }
-        if !(base > 0) || !base.isFinite { base = 16 }
         let from = g[1]
         let targets = g[2].isEmpty ? Self.order.filter { $0 != from } : [g[2]]
         let px = Self.toPixels(amount, from, base)

@@ -99,7 +99,7 @@ final class VerifyFixUnitsTests: XCTestCase {
         XCTAssertEqual(px("2rem to px", s)?.map(\.title), ["32px"])
         s.basePixels = -4
         XCTAssertEqual(px("2rem to px", s)?.map(\.title), ["32px"])
-        XCTAssertEqual(px("2rem to px base 0px")?.map(\.title), ["32px"])
+        XCTAssertEqual(px("2rem to px base 0px")?.map(\.title), ["Invalid input"])
         var c = Settings(); c.decimalSeparator = ","; c.thousandsSeparator = "."
         XCTAssertEqual(px("1px to rem", c)?.map(\.title), ["0,0625rem"])
         XCTAssertEqual(px("1px to rem", c)?.first?.mods?.cmd?.arg, "0.0625")

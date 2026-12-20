@@ -64,7 +64,7 @@ public struct TipTool: Tool {
         var rest = q.replacingOccurrences(of: #"\btip\b"#, with: " ", options: .regularExpression)
         rest = ToolSupport.stripCurrency(rest)
         rest = rest.split(separator: " ").joined(separator: " ")
-        let n = "(" + ToolSupport.number + ")"
+        let n = "(" + ToolSupport.number + ")", sn = "(" + ToolSupport.signedNumber + ")"
         var people: Int?
         if rest.trimmingCharacters(in: .whitespaces).hasPrefix("-") { return Parsed(bill: -1, percent: nil, people: nil) }
         if let g = ToolSupport.match(#"(.*?)\s*(?:split|between|among|for|/)\s*(\d+)(?:\s*(?:ways|people|persons|guests|diners))?"#, in: rest) {
@@ -74,9 +74,10 @@ public struct TipTool: Tool {
         func num(_ t: String) -> Double? { NumberFormat.parse(t, settings: settings) }
         let sep = #"(?:\s+(?:(?:at|@|with)\s*)?|\s*@\s*)"#
         let plus = #"\s*(?:\+|plus)\s*"#
-        if let g = ToolSupport.match(n + "\\s*%\\s*(?:of|on)\\s*" + n, in: rest) { return Parsed(bill: num(g[1]), percent: num(g[0]), people: people) }
-        if let g = ToolSupport.match(n + plus + n + "\\s*%", in: rest) { return Parsed(bill: num(g[0]), percent: num(g[1]), people: people) }
-        if let g = ToolSupport.match(n + sep + n + "\\s*%?", in: rest) { return Parsed(bill: num(g[0]), percent: num(g[1]), people: people) }
+        // a negative percentage is parsed so the range check can reject it
+        if let g = ToolSupport.match(sn + "\\s*%\\s*(?:of|on)\\s*" + n, in: rest) { return Parsed(bill: num(g[1]), percent: num(g[0]), people: people) }
+        if let g = ToolSupport.match(n + plus + sn + "\\s*%", in: rest) { return Parsed(bill: num(g[0]), percent: num(g[1]), people: people) }
+        if let g = ToolSupport.match(n + sep + sn + "\\s*%?", in: rest) { return Parsed(bill: num(g[0]), percent: num(g[1]), people: people) }
         if let g = ToolSupport.match(n, in: rest) { return Parsed(bill: num(g[0]), percent: nil, people: people) }
         return nil
     }

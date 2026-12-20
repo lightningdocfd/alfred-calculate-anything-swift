@@ -17,17 +17,21 @@ public struct VatTool: Tool {
         let rate = "(?:\\s+(?:at|@|rate|rate of)?\\s*(\(ToolSupport.signedNumber))\\s*%?)?"
 
         if q == "vat" { return [Self.hint(context)] }
-        if q.hasPrefix("vat ") {
+        let plusPattern = "\(n)\\s*(\\+|plus|with|incl\\.?|inc)\\s*vat\(rate)"
+        let minusPattern = "\(n)\\s*(-|minus|without|excl\\.?|exc|ex)\\s*vat\(rate)"
+        // "vat 100 + vat 5%" reads as "100 + vat 5%"
+        let body = q.hasPrefix("vat ") ? String(q.dropFirst(4)) : q
+        if let g = ToolSupport.match(plusPattern, in: body) {
+            amountText = g[0]; mode = .plus; rateText = g[2].isEmpty ? nil : g[2]
+        } else if let g = ToolSupport.match(minusPattern, in: body) {
+            amountText = g[0]; mode = .minus; rateText = g[2].isEmpty ? nil : g[2]
+        } else if q.hasPrefix("vat ") {
             let rest = String(q.dropFirst(4))
             let pattern = "\(n)(?:\\s*(?:\\+|-|plus|minus|with|without|incl\\.?|excl\\.?|inc|exc|ex)?\\s*(?:of\\s+)?(?:vat)?)?"
             if let g = ToolSupport.match(pattern, in: rest) { amountText = g[0] }
             else if let g = ToolSupport.match("\(n)(?:\\s*(?:\\+|-|plus|minus|with|without|incl\\.?|excl\\.?|inc|exc|ex)\\s*|\\s+)(?:(?:at|@|rate|rate of)\\s*)?(\(ToolSupport.signedNumber))\\s*%?", in: rest), !g[1].isEmpty {
                 amountText = g[0]; rateText = g[1]
             } else { return nil }
-        } else if let g = ToolSupport.match("\(n)\\s*(\\+|plus|with|incl\\.?|inc)\\s*vat\(rate)", in: q) {
-            amountText = g[0]; mode = .plus; rateText = g[2].isEmpty ? nil : g[2]
-        } else if let g = ToolSupport.match("\(n)\\s*(-|minus|without|excl\\.?|exc|ex)\\s*vat\(rate)", in: q) {
-            amountText = g[0]; mode = .minus; rateText = g[2].isEmpty ? nil : g[2]
         } else if let g = ToolSupport.match("\(n)\\s*vat\(rate)", in: q) {
             amountText = g[0]; rateText = g[1].isEmpty ? nil : g[1]
         }

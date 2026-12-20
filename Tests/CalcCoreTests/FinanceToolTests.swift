@@ -117,7 +117,7 @@ final class DiscountToolTests: XCTestCase {
 
     func testGuards() {
         XCTAssertEqual(d("cost 60 margin 100%"), ["Invalid input"])
-        XCTAssertEqual(d("cost 0 markup 50%"), ["Invalid input"])
+        XCTAssertEqual(d("cost 0 markup 50%"), ["Price 0", "Profit 0"])
         XCTAssertNil(d("cost 60"))
         XCTAssertNil(d("2 + 2"))
     }
