@@ -2,6 +2,8 @@
 
 ### Unreleased
 
+- Fixed: a bare `tomorrow` or `yesterday` against a date with no clock time is a whole day (`days between tomorrow and christmas` is 4 days on 20 December, `hours between 2026-12-20 and tomorrow` is 24 hours); a year-less `feb 29` is the next leap day in every time query (`time feb 29`, `what day is feb 29`, week number, `+ 1 day`); `what day is 2026-02-29` shows "Enter a valid date"
+- Fixed: `vat 100 + vat 5%` and `vat 100 - vat` honour the sign and rate (one row, as `100 + vat 5%` does); `cost 0 markup 50%` and `price 100 margin 100%` give results instead of invalid input; the effective-rate row copies the 4 decimals it shows; `1em to px base 0` and `tip 85 at -10%` show invalid input; `tan(pi/2)` is invalid input instead of 1.6e16; `5 Mb/s to MB/s`, `kb/s`, `Gb/s`, `Tb/s` convert (small `b` bits, capital `B` bytes); `50% % 3` and `15% of 80 + 1` evaluate
 - Changed: the package now builds in Swift 6 language mode with strict concurrency; building from source needs the Swift 6.0 toolchain (Xcode 16 or later). The workflow itself still runs on macOS 12 and later
 - Changed: internal cleanups (shared currency-stripping helper, removed unused code and force-unwraps)
 - Fixed: crashes on non-ASCII digits and fullwidth hex; business-day hang in skipped-day zones; ISO offset validation; fractional-second timestamps
