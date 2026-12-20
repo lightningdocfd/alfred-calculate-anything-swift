@@ -267,7 +267,7 @@ public struct TimeTool: Tool {
             // a target with a clock time counts whole elapsed days, as the "until" Total days row does
             let (early, late) = x.now <= target.date ? (x.now, target.date) : (target.date, x.now)
             if target.hasTime { n = TimeCal.totalDays(early, late, x.zone) }
-            if n == 0 && !dateOnlyToday { n = hours; unit = "hour" }
+            if n == 0 && !dateOnlyToday { (n, unit) = hours > 0 ? (hours, "hour") : (Int(abs(diff) / 60), "minute") }
         case "hour": n = hours
         case "minute": n = Int(abs(diff) / 60)
         default: n = Int(abs(diff))
@@ -403,7 +403,8 @@ public struct TimeTool: Tool {
     private func differenceQuery(_ q: String, explicit: Bool, _ x: Env) -> [AlfredItem]? {
         var body = q
         var isExplicit = explicit
-        for prefix in ["days between ", "time between ", "between "] where body.hasPrefix(prefix) {
+        let hoursFirst = body.hasPrefix("hours between ")
+        for prefix in ["days between ", "hours between ", "time between ", "between "] where body.hasPrefix(prefix) {
             body = String(body.dropFirst(prefix.count)); isExplicit = true; break
         }
         guard let re = try? NSRegularExpression(pattern: #"\s+(?:-|to|until|and)\s+"#, options: []) else { return nil }
@@ -415,6 +416,11 @@ public struct TimeTool: Tool {
             guard let pa = x.parser.parse(left, explicit: isExplicit), let pb = x.parser.parse(right, explicit: isExplicit) else { continue }
             let a = pa.date
             var b = pb.date
+            // two year-less days are first put in the same year, so a holiday rolled to next year and its plain date agree
+            if pa.yearImplicit, pb.yearImplicit {
+                let shift = TimeCal.civil(a, x.zone).y - TimeCal.civil(b, x.zone).y
+                if shift != 0, let same = TimeCal.add(.year, shift, to: b, in: x.zone) { b = same }
+            }
             // two year-less days more than half a year backwards mean the later one's next occurrence ("christmas to new year")
             if pa.yearImplicit, pb.yearImplicit, a.timeIntervalSince(b) > 183 * 86_400,
                let next = TimeCal.add(.year, 1, to: b, in: x.zone) { b = next }
@@ -422,9 +428,10 @@ public struct TimeTool: Tool {
             let days = TimeCal.totalDays(s, e, x.zone)
             let hours = Int(e.timeIntervalSince(s) / 3600)
             let sub = String(format: ToolSupport.tr(x.strings, "difference_subtitle", "Time difference between %@ and %@"), plainDate(a, x), plainDate(b, x))
-            return [row(span(a, b, x), sub, raw: String(Int(e.timeIntervalSince(s))), x),
-                    row(plural(days, "day", x), ToolSupport.tr(x.strings, "total_days", "Total days"), copy: String(days), raw: String(days), x),
-                    row(plural(hours, "hour", x), ToolSupport.tr(x.strings, "total_hours", "Total hours"), copy: String(hours), raw: String(hours), x)]
+            let hoursRow = row(plural(hours, "hour", x), ToolSupport.tr(x.strings, "total_hours", "Total hours"), copy: String(hours), raw: String(hours), x)
+            let rows = [row(span(a, b, x), sub, raw: String(Int(e.timeIntervalSince(s))), x),
+                        row(plural(days, "day", x), ToolSupport.tr(x.strings, "total_days", "Total days"), copy: String(days), raw: String(days), x)]
+            return hoursFirst ? [hoursRow] + rows : rows + [hoursRow]
         }
         return nil
     }

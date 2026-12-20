@@ -99,7 +99,7 @@ struct DateParser {
     private static let termRegexes: [Character: NSRegularExpression] = {
         var out: [Character: NSRegularExpression] = [:]
         for sep: Character in [".", ","] {
-            let pattern = #"(?<![a-z0-9.])(?:(\+|-|plus|minus)\s*)?(?:(-?"# + amountPattern(sep) + #")\s*|(an?|one)\s+)("# + unitAlt + #")\b"#
+            let pattern = #"(?<![a-z0-9.])(?:(\+|-|plus|minus)\s*)?(?:((?:-\s*)?"# + amountPattern(sep) + #")\s*|(an?|one)\s+)("# + unitAlt + #")\b"#
             out[sep] = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive])
         }
         return out
@@ -126,7 +126,7 @@ struct DateParser {
             if !signed, !sign.isEmpty { return nil }
             if signed, sign.isEmpty { guard let last = lastSign else { return nil }; sign = last }
             lastSign = sign
-            let amount = grp(2).isEmpty ? 1.0 : Double(grp(2).replacingOccurrences(of: ",", with: ".")) ?? 0
+            let amount = grp(2).isEmpty ? 1.0 : Double(grp(2).filter { !$0.isWhitespace }.replacingOccurrences(of: ",", with: ".")) ?? 0
             guard let unit = Self.unitMap[grp(4)] else { return nil }
             terms.append(TimeTerm(amount: sign == "-" || sign == "minus" ? -amount : amount, unit: unit))
         }
@@ -199,7 +199,7 @@ struct DateParser {
         var s = raw.trimmingCharacters(in: .whitespaces).lowercased()
         if s.hasPrefix("on ") { s = String(s.dropFirst(3)) }
         // "today - -1 days": the amount after an operator may carry its own minus sign
-        let term = #"(?:-?"# + Self.amountPattern(decimalSeparator) + #"\s*|(?:an?|one)\s+)(?:"# + Self.unitAlt + #")\b"#
+        let term = #"(?:(?:-\s*)?"# + Self.amountPattern(decimalSeparator) + #"\s*|(?:an?|one)\s+)(?:"# + Self.unitAlt + #")\b"#
         let termPattern = #"\s*(?:\+|-|plus|minus)\s*"# + term + #"(?:[\s,]*(?:and)?[\s,]*(?:(?:\+|-|plus|minus)\s*)?"# + term + ")*"
         if let g = ToolSupport.match("(.*?)(" + termPattern + ")", in: s) {
             let base = g[0].trimmingCharacters(in: .whitespaces)
