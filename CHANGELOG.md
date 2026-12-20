@@ -2,6 +2,7 @@
 
 ### Unreleased
 
+- Fixed: amounts from 1e13 up keep their cents (`123456789012345.67 + 0` shows 123,456,789,012,345.67 instead of 123,456,789,012,346; `99999999999999.99 + 0` shows the nearest double, 99,999,999,999,999.98, instead of 100,000,000,000,000)
 - Fixed: a provider or cached rate too small to invert (such as 1e-320) is dropped instead of making conversions return nothing; a huge, infinite or NaN rates deadline passed to `RatesService` no longer traps
 - Fixed: a date that does not exist shows "Enter a valid date" in arithmetic and zone conversions too (`2026-02-30 + 1 day`, `feb 30 + 1 day`, `2026-02-30 02:30 to utc`, `3pm on 2026-02-30 est to tokyo`, `what day is 2026-02-29 3pm`); a day outside 1 to 31 next to a month word (`40 oct`, `32 dec`, `may 0`) is no longer claimed as a date; `hours until tomorrow` and `since yesterday` count from or to midnight, as a typed date does
 - Added: `time 2026-03-01 in tokyo` converts midnight of that date in your zone to the target zones
