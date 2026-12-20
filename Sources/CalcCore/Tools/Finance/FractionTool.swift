@@ -40,7 +40,7 @@ public struct FractionTool: Tool {
         }
     }
 
-    private enum Tok: Equatable { case int(Int), dec(Int, Int), frac(Int, Int), op(Character), open, close }
+    private enum Tok: Equatable { case int(Int), dec(Int, Int), frac(Int, Int), op(Character), open, close, overflow }
     private enum Fail: Error { case bad, zero, overflow }
 
     public func evaluate(_ query: String, context: Context) async -> [AlfredItem]? {
@@ -51,8 +51,9 @@ public struct FractionTool: Tool {
             q = String(q.dropLast(suffix.count)); explicit = true
         }
         if q.range(of: #"^\(?\d+/\d+ of "#, options: .regularExpression) != nil { q = q.replacingOccurrences(of: " of ", with: " * "); explicit = true }
-        // spaced division keeps the math tool's left-to-right reading unless both sides are fraction literals
-        if !explicit, q.contains(" / ") || q.contains("÷"), q.range(of: #"(?<![\d/])\d+/\d+ ?[/÷] ?\d+/\d+(?![\d/])"#, options: .regularExpression) == nil { return nil }
+        // spaced division keeps the math tool's left-to-right reading unless both sides are fraction literals or mixed numbers
+        if !explicit, q.contains(" / ") || q.contains("÷"),
+           q.range(of: #"(?<![\d/])(?:\d+ )?\d+/\d+ ?[/÷] ?(?:\d+ )?\d+/\d+(?![\d/])"#, options: .regularExpression) == nil { return nil }
         let wantsDecimalInput = explicit
         if context.settings.decimalSeparator == "," {
             guard !q.contains(".") else { return nil }   // "." is a thousands separator here; leave it to the math tool
@@ -117,6 +118,23 @@ public struct FractionTool: Tool {
         let c = Array(q)
         var i = 0, out: [Tok] = []
         func digits() -> String { var t = ""; while i < c.count, c[i].isASCII, c[i].isNumber { t.append(c[i]); i += 1 }; return t }
+        // a trailing "e-5" scales n/d by a power of ten; a result past Int is an overflow token
+        func exponent(_ n: Int, _ d: Int) -> Tok? {
+            guard i + 1 < c.count, c[i] == "e" else { return nil }
+            var j = i + 1, negative = false
+            if j < c.count, c[j] == "-" || c[j] == "+" { negative = c[j] == "-"; j += 1 }
+            let start = j
+            while j < c.count, c[j].isASCII, c[j].isNumber { j += 1 }
+            guard j > start, j - start <= 4, let e = Int(String(c[start..<j])) else { return nil }
+            i = j
+            var (num, den) = (n, d)
+            for _ in 0..<e {
+                let (v, o) = negative ? den.multipliedReportingOverflow(by: 10) : num.multipliedReportingOverflow(by: 10)
+                if o { return .overflow }
+                if negative { den = v } else { num = v }
+            }
+            return .dec(num, den)
+        }
         while i < c.count {
             let ch = c[i]
             if ch == " " { i += 1; continue }
@@ -126,9 +144,10 @@ public struct FractionTool: Tool {
                     i += 1
                     let frac = digits()
                     guard !(whole.isEmpty && frac.isEmpty), (whole + frac).drop(while: { $0 == "0" }).count <= 15, frac.count <= 18, let n = Int(whole + frac), let d = Int("1" + String(repeating: "0", count: frac.count)) else { return nil }
-                    out.append(.dec(n, d)); continue
+                    out.append(exponent(n, d) ?? .dec(n, d)); continue
                 }
                 guard let n = Int(whole), whole.count <= 15 else { return nil }
+                if let scaled = exponent(n, 1) { out.append(scaled); continue }
                 if i + 1 < c.count, c[i] == "/", c[i + 1].isASCII, c[i + 1].isNumber {
                     i += 1
                     guard let d = Int(digits()) else { return nil }
@@ -211,6 +230,7 @@ public struct FractionTool: Tool {
                 guard let f = Frac(n, 1) else { throw Fail.overflow }
                 return f
             case .dec(let n, let d): guard let f = Frac(n, d) else { throw Fail.overflow }; return f
+            case .overflow: throw Fail.overflow
             case .frac(let a, let b): guard b != 0 else { throw Fail.zero }; guard let f = Frac(a, b) else { throw Fail.overflow }; return f
             case .open:
                 depth += 1; defer { depth -= 1 }

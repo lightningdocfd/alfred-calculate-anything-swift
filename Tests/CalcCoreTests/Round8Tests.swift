@@ -284,3 +284,32 @@ final class Round8FormatTests: XCTestCase {
         XCTAssertEqual(math("999999999999999 + 1"), "1e+15")
     }
 }
+
+final class Round8FractionTests: XCTestCase {
+    private func frac(_ query: String) -> String? { miscBlockingEvaluate(FractionTool(), query, Settings())?.first?.title }
+
+    func testSpacedDivisionOfMixedNumbers() {
+        XCTAssertEqual(frac("2 1/2 / 1 1/4"), "2")
+        XCTAssertEqual(frac("2 1/2 / 1/4"), "10")
+        XCTAssertEqual(frac("1/2 / 1 1/4"), "2/5")
+        XCTAssertEqual(frac("1/2 / 1/4"), "2")
+        XCTAssertNil(frac("10 / 4"))
+        XCTAssertNil(frac("2 / 1 1/4 / 3"))
+    }
+}
+
+final class Round8FractionExponentTests: XCTestCase {
+    private func frac(_ query: String) -> [AlfredItem]? { miscBlockingEvaluate(FractionTool(), query, Settings()) }
+
+    func testScientificNotationInFractions() {
+        XCTAssertEqual(frac("frac 1e-5")?.first?.title, "1/100000")
+        XCTAssertEqual(frac("frac 2.5e3")?.first?.title, "2500")
+        XCTAssertEqual(frac("frac 1.5e-1")?.first?.title, "3/20")
+        XCTAssertEqual(frac("1e-3 to fraction")?.first?.title, "1/1000")
+        for query in ["frac 1e-20", "frac 1e20", "frac 1e9999"] {
+            XCTAssertEqual(frac(query)?.first?.title, "Invalid input", query)
+            XCTAssertEqual(frac(query)?.first?.valid, false, query)
+        }
+        XCTAssertNil(frac("1e-20 + 1/2"))
+    }
+}
