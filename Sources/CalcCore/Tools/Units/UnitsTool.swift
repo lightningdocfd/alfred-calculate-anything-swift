@@ -12,7 +12,7 @@ public struct UnitsTool: Tool {
         // "5 MM to IN": units typed all in capitals are read case-insensitively when their case reading fails
         let unitText = query.split(separator: " ").filter { !Self.stopWords.contains($0.lowercased()) }.joined()
         guard strict?.contains(where: \.valid) != true, unitText.contains(where: \.isLetter), !unitText.contains(where: \.isLowercase) else { return strict }
-        let caseless = await evaluateCased(query.lowercased(), context: context)
+        let caseless = await evaluateCased(Self.keepByteRates(query.lowercased()), context: context)
         return caseless?.contains(where: \.valid) == true ? caseless : strict
     }
 
@@ -80,8 +80,28 @@ public struct UnitsTool: Tool {
     /// One error row naming the first unit whose capitalisation makes its prefix ambiguous ("Ms", "pA", "Nm").
     private static func ambiguousRow(_ rest: String, context: Context) -> [AlfredItem]? {
         let tokens = rest.split(whereSeparator: { $0 == " " || $0 == "," || $0 == "=" }).map(String.init)
-        guard let bad = tokens.first(where: { !stopWords.contains($0.lowercased()) && UnitsTable.isAmbiguous($0) }) else { return nil }
+        let pairs = zip(tokens, tokens.dropFirst()).map { $0 + " " + $1 }
+        guard let bad = tokens.first(where: { !stopWords.contains($0.lowercased()) && UnitsTable.isAmbiguous($0) })
+                ?? pairs.first(where: { isSpacedAmbiguous($0) }) else { return nil }
         return [.error(String(format: ToolSupport.tr(context.strings, "error_unit_ambiguous", "Ambiguous unit %@: check its capitalisation"), bad))]
+    }
+
+    /// True for two unit words that written together are an ambiguous symbol ("N m" as "Nm"); "m m" reads as "mm" and is not.
+    private static func isSpacedAmbiguous(_ pair: String) -> Bool {
+        let words = pair.split(separator: " ").map(String.init)
+        guard words.count == 2, !words.contains(where: { stopWords.contains($0.lowercased()) }) else { return false }
+        return UnitsTable.isAmbiguous(words.joined())
+    }
+
+    /// "mb/s" lowercased from "MB/S" goes back to the byte-rate spelling "MB/s".
+    private static func keepByteRates(_ lowered: String) -> String {
+        guard let re = try? NSRegularExpression(pattern: #"(?<![a-z])([kmgt]?)b/s(?![a-z])"#) else { return lowered }
+        let ns = NSMutableString(string: lowered)
+        for m in re.matches(in: lowered, range: NSRange(location: 0, length: ns.length)).reversed() {
+            let prefix = ns.substring(with: m.range(at: 1))
+            ns.replaceCharacters(in: m.range, with: (prefix == "k" ? "k" : prefix.uppercased()) + "B/s")
+        }
+        return ns as String
     }
 
     /// Default targets for a unit; a prefixed SI unit ("Mm", "mJ") uses its base unit's.
@@ -177,6 +197,8 @@ public struct UnitsTool: Tool {
             .split(whereSeparator: { $0 == " " || $0 == "\t" }).map(String.init)
         guard tokens.count >= 2 else { return nil }
         func attempt(_ i: Int, skipStop: Bool) -> ([UnitDef], [[UnitDef]])? {
+            // "N m" is one ambiguous symbol, not newton to metre
+            if !skipStop, isSpacedAmbiguous(tokens[i - 1] + " " + tokens[i]) { return nil }
             let from = UnitsTable.candidates(tokens[0..<i].joined(separator: " "))
             guard !from.isEmpty else { return nil }
             let right = tokens[(skipStop ? i + 1 : i)...].joined(separator: " ")

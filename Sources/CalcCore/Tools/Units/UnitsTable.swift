@@ -276,6 +276,7 @@ enum UnitsTable {
     private static let byteRateSymbols: [String: String] = [
         "B/s": "byte/s", "Bps": "byte/s", "kBps": "kbyte/s", "KBps": "kbyte/s", "MBps": "mbyte/s", "GBps": "gbyte/s", "TBps": "tbyte/s",
         "kB/s": "kbyte/s", "KB/s": "kbyte/s", "MB/s": "mbyte/s", "GB/s": "gbyte/s", "TB/s": "tbyte/s",
+        "B/S": "byte/s", "KB/S": "kbyte/s", "MB/S": "mbyte/s", "GB/S": "gbyte/s", "TB/S": "tbyte/s",
     ]
 
     /// Lowercase SI base symbols that take a one-letter prefix, with the dimension a prefixed unit of each has.

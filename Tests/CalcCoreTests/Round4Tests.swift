@@ -43,6 +43,7 @@ final class Round4UnitsTests: XCTestCase {
         XCTAssertNotEqual(first("10 N m to in"), "0.00000039 in")
         XCTAssertNotEqual(first("10 N m to ft lb")?.hasPrefix("Error"), true)
         XCTAssertNil(round2Run("10 N m to in").first(where: \.valid))
+        XCTAssertEqual(first("10 N m to ft lb"), "Ambiguous unit N m: check its capitalisation")
     }
 
     func testByteRateSlashSpellings() {
