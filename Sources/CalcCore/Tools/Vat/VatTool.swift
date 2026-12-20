@@ -29,8 +29,11 @@ public struct VatTool: Tool {
             let rest = String(q.dropFirst(4))
             let pattern = "\(n)(?:\\s*(?:\\+|-|plus|minus|with|without|incl\\.?|excl\\.?|inc|exc|ex)?\\s*(?:of\\s+)?(?:vat)?)?"
             if let g = ToolSupport.match(pattern, in: rest) { amountText = g[0] }
-            else if let g = ToolSupport.match("\(n)(?:\\s*(?:\\+|-|plus|minus|with|without|incl\\.?|excl\\.?|inc|exc|ex)\\s*|\\s+)(?:(?:at|@|rate|rate of)\\s*)?(\(ToolSupport.signedNumber))\\s*%?", in: rest), !g[1].isEmpty {
-                amountText = g[0]; rateText = g[1]
+            else if let g = ToolSupport.match("\(n)(?:\\s*(\\+|-|plus|minus|with|without|incl\\.?|excl\\.?|inc|exc|ex)(\\s*)|\\s+)(?:(?:at|@|rate|rate of)\\s*)?(\(ToolSupport.signedNumber))\\s*%?", in: rest), !g[3].isEmpty {
+                amountText = g[0]; rateText = g[3]
+                // "vat 100 - 21%" picks one direction, as "vat 100 - vat 21%" does; a sign glued to the rate ("-21%") does not
+                let glued = (g[1] == "+" || g[1] == "-") && g[2].isEmpty
+                if !g[1].isEmpty, !glued { mode = ["+", "plus", "with", "incl", "incl.", "inc"].contains(g[1]) ? .plus : .minus }
             } else { return nil }
         } else if let g = ToolSupport.match("\(n)\\s*vat\(rate)", in: q) {
             amountText = g[0]; rateText = g[1].isEmpty ? nil : g[1]
