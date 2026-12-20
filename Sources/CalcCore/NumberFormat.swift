@@ -21,8 +21,9 @@ public enum NumberFormat {
     public static func plain(_ value: Double, decimals: Int) -> String {
         let d = min(max(decimals, 0), 12)
         var s: String
-        // 15 significant digits drop binary float noise such as -6995.039999999999; from 1e13 up they would eat the cents
-        let clean = value.isFinite && abs(value) < 1e13 ? (Double(String(format: "%.14e", value)) ?? value) : value
+        // 15 significant digits drop binary float noise such as -6995.039999999999; from 1e13 up only when that keeps the cents
+        let snapped = value.isFinite ? (Double(String(format: "%.14e", value)) ?? value) : value
+        let clean = abs(value) < 1e13 || abs(snapped - value) < 0.005 ? snapped : value
         if clean.isFinite, abs(clean) < 1e15, var src = Decimal(string: String(clean)) {
             var rounded = Decimal()
             NSDecimalRound(&rounded, &src, d, .plain)

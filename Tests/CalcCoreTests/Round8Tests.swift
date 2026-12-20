@@ -313,3 +313,10 @@ final class Round8FractionExponentTests: XCTestCase {
         XCTAssertNil(frac("1e-20 + 1/2"))
     }
 }
+
+final class Round8FormatNoiseTests: XCTestCase {
+    func testLargeAmountNoiseBelowACentIsSnapped() {
+        XCTAssertEqual(NumberFormat.plain(11_000_000_000_000.002, decimals: 12), "11000000000000")
+        XCTAssertEqual(NumberFormat.plain(123_456_789_012_345.67, decimals: 2), "123456789012345.67")
+    }
+}
