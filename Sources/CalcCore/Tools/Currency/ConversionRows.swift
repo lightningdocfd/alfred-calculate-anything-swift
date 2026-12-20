@@ -46,7 +46,9 @@ enum ConversionRows {
             var item = AlfredItem.value(
                 title: "\(shown) \(to.code)", copy: shown, raw: sci ? ToolSupport.scientific(out, digits: 15) : NumberFormat.plain(out, decimals: display.decimals),
                 withUnit: "\(shown) \(to.code)", strings: context.strings)
-            item.subtitle = "1 \(from.code) = \(NumberFormat.display(one, settings: rateSettings)) \(to.code)"
+            let rate = ToolSupport.usesScientific(one, rateSettings)
+                ? ToolSupport.scientific(one, s, digits: 6) : NumberFormat.display(one, settings: rateSettings)
+            item.subtitle = "1 \(from.code) = \(rate) \(to.code)"
             if let stale = staleDate(from, to, fiat: fiat, crypto: crypto) { item.subtitle += " (\(text(context, "cached_rates_from", "cached rates from")) \(stale))" }
             items.append(item)
         }

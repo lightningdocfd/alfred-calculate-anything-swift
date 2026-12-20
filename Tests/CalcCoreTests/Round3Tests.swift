@@ -29,3 +29,21 @@ final class Round3UnitsTests: XCTestCase {
         XCTAssertEqual(first("1 mbar to Pa"), "100 Pa")
     }
 }
+
+private final class TinyRates: RatesProviding, @unchecked Sendable {
+    let stamp = Date()
+    func fiatRates() async throws -> RateTable {
+        RateTable(base: "USD", rates: ["VND": 25_000], fetchedAt: stamp, source: "fake")
+    }
+    func cryptoRates(symbols: [String]) async throws -> RateTable {
+        RateTable(base: "USD", rates: ["BTC": 0.00001], fetchedAt: stamp, source: "fake")
+    }
+}
+
+final class Round3RatesTests: XCTestCase {
+    func testTinyRateSubtitleIsNotZero() {
+        let row = round2Run("1 VND to BTC", rates: TinyRates()).first
+        XCTAssertEqual(row?.title, "4e-10 BTC")
+        XCTAssertEqual(row?.subtitle, "1 VND = 4e-10 BTC")
+    }
+}
