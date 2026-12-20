@@ -19,7 +19,7 @@ final class VatRateTests: XCTestCase {
         XCTAssertEqual(titles("100 + vat 5%"), ["100 plus VAT = 105"])
         XCTAssertEqual(titles("100 plus vat at 20"), ["100 plus VAT = 120"])
         XCTAssertEqual(titles("120 - vat 20%"), ["120 minus VAT = 100"])
-        XCTAssertEqual(titles("120 excl vat at 20%"), ["120 minus VAT = 100"])
+        XCTAssertEqual(titles("120 excl vat at 20%"), ["120 plus VAT = 144", "VAT of 120 = 24", "120 minus VAT = 100"])
     }
 
     func testRateOverridesSettingAndFractionsWork() {

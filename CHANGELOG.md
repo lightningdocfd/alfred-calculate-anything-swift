@@ -2,6 +2,8 @@
 
 ### Unreleased
 
+- Changed: `vat 121 incl 21%` and `121 incl vat` (also `inc`, `incl.`) show all three rows led by "minus VAT", since the amount already includes VAT, as `108 incl 8% tax` does; `excl`, `exc`, `excl.` and `ex` show all three rows led by "plus VAT"; a spaced sign, `with` or `without` still shows one row
+- Fixed: a sign glued to a VAT rate is kept (`vat 100 -10%` is a rate of -10%, as `vat 100 at -10%` is); `vat -100` is invalid input
 - Fixed: `hours until today`, `minutes until today` and `hours until christmas` on Christmas keep "ago" for the hours already gone (a date-only today is still `0 days`); `days since 2027-01-01` and other since-a-future-date counts read "in 13 days"; `start of next minute`, `end of last minute` and `start of this second` bound the minute or second instead of the whole day
 - Fixed: a date that does not exist (`2026-02-30`, `feb 30`, `what day is feb 29 2026`, `days until 2026-02-30`, `days between 2026-02-29 and 2026-03-01`, `business days until 2026-04-31`) shows "Enter a valid date" instead of a math result or nothing
 - Fixed: `vat 100 - 21%`, `vat 100 + 21%` and `vat 100 excl 21%` show only the minus or plus row (a sign glued to the rate, `vat 100 -21%`, still shows all three); `1 + 17/(45^256)` is invalid input instead of 1; `2rem to px base -1px` and `tip 50 at 15% for 99999999999999999999 people` show invalid input instead of nothing; `200% off 50` and `-10% off 50` are invalid input, as stacked discounts are; zero-width spaces, byte order marks and direction marks are ignored and an en dash (`2 – 1`) is a minus sign

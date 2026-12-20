@@ -142,7 +142,7 @@ final class ReviewFixTests: XCTestCase {
     // 2.5 vat prefix accepts exclude words with a rate
     func testVatPrefixDirection() async {
         let excl = await titles("vat 100 excl 21%")
-        XCTAssertEqual(excl.count, 1, "\(excl)")
+        XCTAssertEqual(excl.count, 3, "\(excl)")
         XCTAssertTrue(excl.last?.contains("82.64") == true, "\(excl)")
         let minus = await titles("vat 100 - 21%")
         XCTAssertTrue(minus.last?.contains("82.64") == true, "\(minus)")
@@ -233,7 +233,7 @@ final class ReviewFixTests: XCTestCase {
     func testVatGluedSignRate() async {
         let result = await titles("vat 100 -21%")
         XCTAssertEqual(result.count, 3, "\(result)")
-        XCTAssertTrue(result.last?.contains("82.64") == true, "\(result)")
+        XCTAssertTrue(result.first?.contains("-21") == true, "\(result)")
     }
 
     func testUnitErrorIsLocalised() async {

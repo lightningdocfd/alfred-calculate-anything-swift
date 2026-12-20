@@ -5,7 +5,18 @@ public struct VatTool: Tool {
     public let name = "vat"
     public init() {}
 
-    private enum Mode { case all, plus, minus }
+    private enum Mode { case all, plus, minus, inclusive, exclusive }
+
+    /// One row for a sign or with/without; all rows for incl/excl, led by the row that fits the price.
+    private static func mode(for word: String) -> Mode {
+        switch word.lowercased() {
+        case "+", "plus", "with": return .plus
+        case "-", "minus", "without": return .minus
+        case "incl", "incl.", "inc": return .inclusive
+        case "excl", "excl.", "exc", "ex": return .exclusive
+        default: return .all
+        }
+    }
 
     public func evaluate(_ query: String, context: Context) async -> [AlfredItem]? {
         let q = ToolSupport.normalize(query)
@@ -21,19 +32,23 @@ public struct VatTool: Tool {
         let minusPattern = "\(n)\\s*(-|minus|without|excl\\.?|exc|ex)\\s*vat\(rate)"
         // "vat 100 + vat 5%" reads as "100 + vat 5%"
         let body = q.hasPrefix("vat ") ? String(q.dropFirst(4)) : q
-        if let g = ToolSupport.match(plusPattern, in: body) {
-            amountText = g[0]; mode = .plus; rateText = g[2].isEmpty ? nil : g[2]
-        } else if let g = ToolSupport.match(minusPattern, in: body) {
-            amountText = g[0]; mode = .minus; rateText = g[2].isEmpty ? nil : g[2]
+        if q.hasPrefix("vat "), ToolSupport.match("-\\s*\(ToolSupport.number)(?:\\s.*)?", in: body) != nil {
+            return [ToolSupport.invalidInput(context.strings)]
+        }
+        if let g = ToolSupport.match(plusPattern, in: body) ?? ToolSupport.match(minusPattern, in: body) {
+            amountText = g[0]; mode = Self.mode(for: g[1]); rateText = g[2].isEmpty ? nil : g[2]
         } else if q.hasPrefix("vat ") {
-            let rest = String(q.dropFirst(4))
-            let pattern = "\(n)(?:\\s*(?:\\+|-|plus|minus|with|without|incl\\.?|excl\\.?|inc|exc|ex)?\\s*(?:of\\s+)?(?:vat)?)?"
-            if let g = ToolSupport.match(pattern, in: rest) { amountText = g[0] }
-            else if let g = ToolSupport.match("\(n)(?:\\s*(\\+|-|plus|minus|with|without|incl\\.?|excl\\.?|inc|exc|ex)(\\s*)|\\s+)(?:(?:at|@|rate|rate of)\\s*)?(\(ToolSupport.signedNumber))\\s*%?", in: rest), !g[3].isEmpty {
+            let rest = body
+            let words = "\\+|-|plus|minus|with|without|incl\\.?|excl\\.?|inc|exc|ex"
+            let pattern = "\(n)(?:\\s*(\(words))?\\s*(?:of\\s+)?(?:vat)?)?"
+            if let g = ToolSupport.match(pattern, in: rest) {
+                amountText = g[0]
+                if [.inclusive, .exclusive].contains(Self.mode(for: g[1])) { mode = Self.mode(for: g[1]) }
+            } else if let g = ToolSupport.match("\(n)(?:\\s*(\(words))(\\s*)|\\s+)(?:(?:at|@|rate|rate of)\\s*)?(\(ToolSupport.signedNumber))\\s*%?", in: rest), !g[3].isEmpty {
                 amountText = g[0]; rateText = g[3]
-                // "vat 100 - 21%" picks one direction, as "vat 100 - vat 21%" does; a sign glued to the rate ("-21%") does not
+                // "vat 100 - 21%" picks one direction, as "vat 100 - vat 21%" does; a sign glued to the rate ("-21%") is the rate's sign
                 let glued = (g[1] == "+" || g[1] == "-") && g[2].isEmpty
-                if !g[1].isEmpty, !glued { mode = ["+", "plus", "with", "incl", "incl.", "inc"].contains(g[1]) ? .plus : .minus }
+                if glued { rateText = g[1] == "-" ? "-" + g[3] : g[3] } else if !g[1].isEmpty { mode = Self.mode(for: g[1]) }
             } else { return nil }
         } else if let g = ToolSupport.match("\(n)\\s*vat\(rate)", in: q) {
             amountText = g[0]; rateText = g[1].isEmpty ? nil : g[1]
@@ -71,6 +86,8 @@ public struct VatTool: Tool {
         case .all: return [vatRow, plusRow, minusRow]
         case .plus: return [plusRow]
         case .minus: return [minusRow]
+        case .inclusive: return [minusRow, vatRow, plusRow]
+        case .exclusive: return [plusRow, vatRow, minusRow]
         }
     }
 
