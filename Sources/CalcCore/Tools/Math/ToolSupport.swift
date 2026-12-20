@@ -38,10 +38,11 @@ enum ToolSupport {
         return UnitsTable.candidates(g[0]).contains { $0.dim == .count }
     }
 
-    /// Number text for rewriting a query: 10 decimals, or the shortest round-trip digits when that would lose the value ("1e-15").
+    /// Number text for rewriting a query: 15 significant digits, as plain decimals unless that would lose the value ("1e-15").
     static func roundTripText(_ v: Double, _ s: Settings) -> String {
-        let plain = NumberFormat.plain(v, decimals: 10)
-        let text = Double(plain) == v ? plain : "\(v)"
+        let clean = ScaleFormat.clean(v)
+        let plain = NumberFormat.plain(clean, decimals: 10)
+        let text = Double(plain) == clean ? plain : "\(clean)"
         return s.decimalSeparator == "." ? text : text.replacingOccurrences(of: ".", with: String(s.decimalSeparator))
     }
 
