@@ -109,7 +109,9 @@ struct MathParser {
             let signAttached = i + 1 < chars.count && !chars[i + 1].isWhitespace
             return !(spacedBefore && signAttached)
         }
-        return !(n.isNumber || n == "." || n == "," || n == "(" || n == "π" || n.isLetter)
+        // "20% (5)" with the % glued to its number multiplies; "20 % (5)" is modulo
+        if n == "(" { return pos > 0 && !chars[pos - 1].isWhitespace }
+        return !(n.isNumber || n == "." || n == "," || n == "π" || n.isLetter)
     }
 
     /// True when the leading "N%" at `pos` is followed by a binary operator: "20% + 100" means 0.2 + 100.
@@ -117,14 +119,14 @@ struct MathParser {
         guard percentFollows() else { return false }
         var i = pos + 1
         while i < chars.count, chars[i].isWhitespace { i += 1 }
-        return i < chars.count && "+-*/×÷)".contains(chars[i])
+        return i < chars.count && "+-*/×÷()".contains(chars[i])
     }
 
     /// True when nothing multiplicative follows the "%" just consumed: "100 + 20%" is 20% of 100, "100 + 20% * 50" is 0.2 * 50.
     private func percentEndsTerm() -> Bool {
         var i = pos
         while i < chars.count, chars[i].isWhitespace { i += 1 }
-        return i >= chars.count || !"*/×÷%".contains(chars[i])
+        return i >= chars.count || !"*/×÷%(".contains(chars[i])
     }
 
     /// sin(pi), cos(pi/2), tan(pi): float noise at a non-zero root is zero, for arguments below 1e9 where that noise is tiny.
@@ -176,7 +178,7 @@ struct MathParser {
     private mutating func applyOperator(_ c: Character, to v: Double) throws -> Double {
         pos += 1; sawOperation = true
         var r = try unary()
-        if "*/×÷".contains(c), peek() == "%", percentFollows() { pos += 1; r /= 100 }
+        if "*/×÷%".contains(c), peek() == "%", percentFollows() { pos += 1; r /= 100 }
         switch c {
         case "*", "×": return v * r
         case "/", "÷":
