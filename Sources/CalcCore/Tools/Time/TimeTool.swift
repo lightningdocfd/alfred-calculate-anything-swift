@@ -326,7 +326,10 @@ public struct TimeTool: Tool {
         else if let g = ToolSupport.match(#"(?:what\s+)?(?:(?:week)?day(?:\s+of\s+(?:the\s+)?week)?)"# + tail, in: q) { text = g[0] }
         else { return nil }
         if text == "it" { text = "today" }
-        guard let date = x.parser.parse(text, explicit: true)?.date, TimeCal.inRange(date) else { return nil }
+        guard let date = x.parser.parse(text, explicit: true)?.date, TimeCal.inRange(date) else {
+            // an ISO date that does not exist ("2026-02-29") is an invalid date, not someone else's query
+            return ToolSupport.match(#"[0-9]{4}-[0-9]{2}-[0-9]{2}"#, in: text) != nil ? [invalid(x)] : nil
+        }
         let c = TimeCal.civil(date, x.zone)
         let doy = TimeCal.daysFromCivil(c.y, c.m, c.d) - TimeCal.daysFromCivil(c.y, 1, 1) + 1
         let yearLength = TimeCal.isLeap(c.y) ? 366 : 365
@@ -421,10 +424,10 @@ public struct TimeTool: Tool {
             // "today - -1 days": a right side of relative terms is an offset, not a second date
             if x.parser.parseTerms(right, signed: true) != nil || x.parser.parseTerms(right, signed: false) != nil { continue }
             guard var pa = parseSide(left, explicit: isExplicit, x), var pb = parseSide(right, explicit: isExplicit, x) else { continue }
-            // "today and tomorrow": bare day words on both sides are whole days
-            if Self.bareDayWord(left), Self.bareDayWord(right) {
-                pa.date = TimeCal.startOfDay(pa.date, x.zone); pb.date = TimeCal.startOfDay(pb.date, x.zone)
-            }
+            // a bare day word is a whole day unless the other side has a clock time
+            let (bareA, bareB) = (Self.bareDayWord(left), Self.bareDayWord(right))
+            if bareA, bareB || !pb.hasTime { pa.date = TimeCal.startOfDay(pa.date, x.zone) }
+            if bareB, bareA || !pa.hasTime { pb.date = TimeCal.startOfDay(pb.date, x.zone) }
             var a = pa.date
             var b = pb.date
             let isLeapDay: (Date) -> Bool = { let c = TimeCal.civil($0, x.zone); return c.m == 2 && c.d == 29 }

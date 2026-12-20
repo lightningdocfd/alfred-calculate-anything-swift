@@ -349,8 +349,10 @@ struct DateParser {
         if let g = ToolSupport.match("([0-9]{1,2})\(ord)\\s+(?:of\\s+)?(\(Self.monthAlt))\\.?(?:,?\\s*([0-9]{4}))?", in: s)
             ?? ToolSupport.match("(\(Self.monthAlt))\\.?\\s+([0-9]{1,2})\(ord)(?:,?\\s*([0-9]{4}))?", in: s).map({ [$0[1], $0[0], $0[2]] }) {
             guard let m = Self.monthNames[g[1]], let d = Int(g[0]) else { return nil }
-            let y = Int(g[2]) ?? y0
-            return makeDate(y, m, d).map { ($0, g[2].isEmpty) }
+            guard g[2].isEmpty else { return makeDate(Int(g[2]) ?? y0, m, d).map { ($0, false) } }
+            // a year-less Feb 29 in a common year is the next leap day
+            let leapYear = m == 2 && d == 29 && !TimeCal.isLeap(y0) ? (y0...(y0 + 8)).first(where: TimeCal.isLeap) ?? y0 : y0
+            return makeDate(leapYear, m, d).map { ($0, true) }
         }
         return nil
     }
