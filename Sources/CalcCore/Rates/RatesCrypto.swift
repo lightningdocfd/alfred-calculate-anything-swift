@@ -65,6 +65,7 @@ extension RatesService {
         }
         if let merged { return merged }
         // The cache lock stayed busy: serve the fetch merged with an unlocked read of the cache, without writing.
+        cacheWriteFailed.set(true)
         return mergeCrypto(readCache("rates-crypto.json"), got: got, source: source, attempted: attempted, at: t)
     }
 

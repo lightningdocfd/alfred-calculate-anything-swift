@@ -67,27 +67,13 @@ extension RatesService {
         return t.rates.isEmpty ? nil : t
     }
 
-    /// True when the data directory is writable and each cache file is absent or a writable regular file.
-    func cacheWritable() -> Bool {
-        let files = FileManager.default
-        try? files.createDirectory(at: dataDir, withIntermediateDirectories: true)
-        var isDir: ObjCBool = false
-        guard files.fileExists(atPath: dataDir.path, isDirectory: &isDir), isDir.boolValue,
-              files.isWritableFile(atPath: dataDir.path) else { return false }
-        return ["rates-fiat.json", "rates-crypto.json"].allSatisfy { name in
-            let path = dataDir.appendingPathComponent(name).path
-            var fileIsDir: ObjCBool = false
-            guard files.fileExists(atPath: path, isDirectory: &fileIsDir) else { return true }
-            return !fileIsDir.boolValue && files.isWritableFile(atPath: path)
-        }
-    }
-
+    /// Writes a cache file and records a failed write so a forced refresh can report it.
     func writeCache(_ table: RateTable, _ name: String) {
         var t = table; t.stale = false; t.staleCodes = nil
         let enc = JSONEncoder(); enc.dateEncodingStrategy = .iso8601; enc.outputFormatting = [.sortedKeys]
-        guard let data = try? enc.encode(t) else { return }
+        guard let data = try? enc.encode(t) else { cacheWriteFailed.set(true); return }
         try? FileManager.default.createDirectory(at: dataDir, withIntermediateDirectories: true)
-        try? data.write(to: dataDir.appendingPathComponent(name), options: .atomic)
+        do { try data.write(to: dataDir.appendingPathComponent(name), options: .atomic) } catch { cacheWriteFailed.set(true) }
     }
 
     // MARK: Locking

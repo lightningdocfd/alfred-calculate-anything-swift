@@ -83,7 +83,8 @@ final class Round2RatesTests: XCTestCase {
     }
 
     func testRefreshWithUnwritableCacheFileReportsFailure() async throws {
-        try FileManager.default.createDirectory(at: dir.appendingPathComponent("rates-fiat.json"), withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(
+            at: dir.appendingPathComponent("rates-fiat.json"), withIntermediateDirectories: true)
         let net = ScriptedNet()
         net.respond = { url, _ in
             if url.contains("frankfurter") { return fxNew }
@@ -93,6 +94,23 @@ final class Round2RatesTests: XCTestCase {
         let summary = await RatesRefresh.run(service(net))
         XCTAssertTrue(summary.contains("Cache: not saved"), summary)
         XCTAssertTrue(RatesRefresh.failed(summary), summary)
+    }
+
+    func testRefreshOverReadOnlyCacheFileSucceeds() async throws {
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let file = dir.appendingPathComponent("rates-fiat.json")
+        try Data("{}".utf8).write(to: file)
+        try FileManager.default.setAttributes([.posixPermissions: 0o444], ofItemAtPath: file.path)
+        let net = ScriptedNet()
+        net.respond = { url, _ in
+            if url.contains("frankfurter") { return fxNew }
+            if url.contains("coingecko") { return Data(#"{"bitcoin":{"usd":50000}}"#.utf8) }
+            return nil
+        }
+        let summary = await RatesRefresh.run(service(net))
+        XCTAssertFalse(summary.contains("Cache: not saved"), summary)
+        XCTAssertFalse(RatesRefresh.failed(summary), summary)
+        XCTAssertNotNil(try? Data(contentsOf: file).count)
     }
 
     func testHugeAmountConvertsThroughRateRatio() {

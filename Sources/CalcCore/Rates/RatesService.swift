@@ -10,6 +10,8 @@ public final class RatesService: RatesProviding {
     let refreshLauncher: (@Sendable () -> Void)?
     let deadline: Double
     let lockWait: Double
+    /// Set when a cache file write fails.
+    let cacheWriteFailed = Box(false)
 
     static let backoff: TimeInterval = 60
     static let sanityWindow: TimeInterval = 7 * 86400
@@ -103,6 +105,7 @@ public final class RatesService: RatesProviding {
         }
         if let merged { return merged }
         // The cache lock stayed busy: serve the fetch merged with an unlocked read of the cache, without writing.
+        cacheWriteFailed.set(true)
         return mergeFiat(f, disk: readCache("rates-fiat.json"), at: t)
     }
 
