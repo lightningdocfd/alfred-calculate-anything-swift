@@ -1,7 +1,7 @@
 #!/usr/bin/env zsh
 set -euo pipefail
 # Runs calc on every golden query; compares title, valid and arg per item with the upstream recording.
-# Exits 1 on any DIFF whose query is not listed in Tests/golden/approved_diffs.txt, or on an approved entry that no longer differs.
+# Exits 1 on any DIFF whose query and output are not listed together in Tests/golden/approved_diffs.txt, or on an approved entry that no longer matches.
 cd "${0:A:h}/../.."
 swift build >&2
 BIN="$(swift build --show-bin-path)/calc"
@@ -16,12 +16,12 @@ while IFS= read -r line; do
   q="${query}"; [[ "${action}" == "vat" && "${query}" != *vat* ]] && q="vat ${query}"
   sw="$("${BIN}" "${q}" | jq -r "${sig}")"
   if [[ "${up}" == "${sw}" ]]; then st=SAME
-  elif grep -qxF -- "${query}" "${APPROVED}"; then st=APPROVED; seen+=("${query}")
+  elif grep -qxF -- "${query}"$'\t'"${sw}" "${APPROVED}"; then st=APPROVED; seen+=("${query}"$'\t'"${sw}")
   else st=DIFF; bad=1; fi
   printf '%s\t%s\t%s\t%s\n' "${st}" "${query}" "${up}" "${sw}"
 done < Tests/golden/expected_upstream.jsonl
 while IFS= read -r a; do
   [[ -z "${a}" || "${a}" == \#* ]] && continue
-  (( ${seen[(Ie)${a}]} )) || { print -u2 "STALE approval (no longer differs): ${a}"; bad=1; }
+  (( ${seen[(Ie)${a}]} )) || { print -u2 "STALE approval (no longer differs, or output changed): ${a}"; bad=1; }
 done < "${APPROVED}"
 exit ${bad}

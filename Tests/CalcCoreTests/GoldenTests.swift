@@ -1,7 +1,7 @@
 import XCTest
 @testable import CalcCore
 
-/// Runs the recorded upstream corpus through the engine; any difference not in approved_diffs.txt fails.
+/// Runs the recorded upstream corpus through the engine; a difference fails unless approved_diffs.txt lists that query with that exact output.
 final class GoldenTests: XCTestCase {
     private static let goldenDir = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("golden")
 
@@ -35,13 +35,14 @@ final class GoldenTests: XCTestCase {
             let sw = result.items.map { signature(title: $0.title, valid: $0.valid, arg: $0.arg) }.joined(separator: " | ")
             checked += 1
             if up != sw {
-                differing.insert(query)
-                if !approved.contains(query) { unexpected.append("\(query)\n  upstream: \(up)\n  swift:    \(sw)") }
+                let entry = query + "\t" + sw
+                differing.insert(entry)
+                if !approved.contains(entry) { unexpected.append("\(query)\n  upstream: \(up)\n  swift:    \(sw)") }
             }
         }
         XCTAssertGreaterThan(checked, 50)
         XCTAssertTrue(unexpected.isEmpty, "unapproved differences:\n" + unexpected.joined(separator: "\n"))
         let stale = approved.subtracting(differing).sorted()
-        XCTAssertTrue(stale.isEmpty, "approved entries that no longer differ: \(stale)")
+        XCTAssertTrue(stale.isEmpty, "approved entries that no longer differ or whose output changed: \(stale)")
     }
 }

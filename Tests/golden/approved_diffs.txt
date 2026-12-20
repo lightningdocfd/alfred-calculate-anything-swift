@@ -1,44 +1,44 @@
 # Queries whose output intentionally differs from the recorded upstream output (title, valid or arg).
-# One query per line, exact match. Recorded from the current build; each was reviewed as a fix or addition.
-# compare.sh and GoldenTests fail on any other difference and on entries here that no longer differ.
-% change from 50 to 75
-0 c to f
-1 cup to ml
-1 gal to l
-1 hectare to acres
-1 l to gal
-1 ml to oz
-1 sqft to sqm
-1 stone to kg
-1 tbsp to ml
-1 tsp to ml
-1 uk gallon to l
-1 year to sec
-1.234,56 + 10%
-10 + 5
-10 / 4
-10 acres to sqm
-10 lb to kg
-10 to 30 % change
-10 years to months
-100
-100 f to c
-100 kph to mph
-100 vat
-12 in to ft
-121 with vat
-1hr s
-2 * 3
-2 ^ 3
-2 days to hours
-20 is 10% of what
-200 -vat
-30 c to k
-500 ml to fl oz
-60 mph to kph
-70 kg to lb
-84 inches to ft
-90 min to hours
-96 in to ft
-sqrt(16)
-what is 20% of 150
+# One line per query: the query, a tab, then the approved Swift output signature (title<TAB>valid<TAB>arg per item, joined by " | ").
+# compare.sh and GoldenTests fail when the output differs from both upstream and the approved signature, and on entries that no longer differ.
+% change from 50 to 75	+50% (increase from 50 to 75)	true	+50%
+0 c to f	32 f	true	32
+1 cup to ml	236.5882365 ml	true	236.5882365
+1 gal to l	3.78541178 l	true	3.78541178
+1 hectare to acres	2.47105381 ac	true	2.47105381
+1 l to gal	0.26417205 gal	true	0.26417205
+1 ml to oz	0.03381402 fl oz	true	0.03381402
+1 sqft to sqm	0.09290304 sqm	true	0.09290304
+1 stone to kg	6.35029318 kg	true	6.35029318
+1 tbsp to ml	14.78676478 ml	true	14.78676478
+1 tsp to ml	4.92892159 ml	true	4.92892159
+1 uk gallon to l	4.54609 l	true	4.54609
+1 year to sec	31,536,000 seconds	true	31,536,000
+1.234,56 + 10%	1,358.02	true	1,358.02
+10 + 5	15	true	15
+10 / 4	2.5	true	2.5
+10 acres to sqm	40,468.564224 sqm	true	40,468.564224
+10 lb to kg	4.5359237 kg	true	4.5359237
+10 to 30 % change	+200% (increase from 10 to 30)	true	+200%
+10 years to months	120 months	true	120
+100	VAT of 100 = 16	true	16 | 100 plus VAT = 116	true	116 | 100 minus VAT = 86.21	true	86.21
+100 f to c	37.78 c	true	37.78
+100 kph to mph	62.13711922 mph	true	62.13711922
+100 vat	VAT of 100 = 16	true	16 | 100 plus VAT = 116	true	116 | 100 minus VAT = 86.21	true	86.21
+12 in to ft	1 ft	true	1
+121 with vat	121 plus VAT = 140.36	true	140.36
+1hr s	3,600 seconds	true	3,600
+2 * 3	6	true	6
+2 ^ 3	8	true	8
+2 days to hours	48 hours	true	48
+20 is 10% of what	200	true	200
+200 -vat	200 minus VAT = 172.41	true	172.41
+30 c to k	303.15 k	true	303.15
+500 ml to fl oz	16.90701135 fl oz	true	16.90701135
+60 mph to kph	96.56064 kph	true	96.56064
+70 kg to lb	154.32358353 lb	true	154.32358353
+84 inches to ft	7 ft	true	7
+90 min to hours	1.5 hours	true	1.5
+96 in to ft	8 ft	true	8
+sqrt(16)	4	true	4
+what is 20% of 150	30	true	30
