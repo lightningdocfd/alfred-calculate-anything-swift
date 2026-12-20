@@ -125,7 +125,7 @@ public struct FractionTool: Tool {
                 if i < c.count, c[i] == "." {
                     i += 1
                     let frac = digits()
-                    guard !(whole.isEmpty && frac.isEmpty), whole.count + frac.count <= 15, let n = Int(whole + frac), let d = Int("1" + String(repeating: "0", count: frac.count)) else { return nil }
+                    guard !(whole.isEmpty && frac.isEmpty), (whole + frac).drop(while: { $0 == "0" }).count <= 15, frac.count <= 18, let n = Int(whole + frac), let d = Int("1" + String(repeating: "0", count: frac.count)) else { return nil }
                     out.append(.dec(n, d)); continue
                 }
                 guard let n = Int(whole), whole.count <= 15 else { return nil }

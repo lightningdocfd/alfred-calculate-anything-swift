@@ -27,12 +27,13 @@ public struct PercentageTool: Tool {
         if let g = ToolSupport.match("\(sn) ?(\\+|plus|-|minus) ?\(sn) ?%", in: q),
            let a = num(g[0]), let p = num(g[2]) {
             let add = g[1] == "+" || g[1] == "plus"
-            return plain(add ? a + a * p / 100 : a - a * p / 100)
+            let part = Self.percentOf(p, a)
+            return plain(add ? a + part : a - part)
         }
 
         // P% off N
         if let g = ToolSupport.match("\(sn) ?% off \(sn)", in: q), let p = num(g[0]), let a = num(g[1]) {
-            return plain(a - a * p / 100)
+            return plain(a - Self.percentOf(p, a))
         }
 
         // A is P% of what
@@ -57,6 +58,12 @@ public struct PercentageTool: Tool {
             return isWhatPercent(a, b, context)
         }
         return nil
+    }
+
+    /// P percent of A, dividing first when the product would overflow ("1e308 + 10%").
+    private static func percentOf(_ p: Double, _ a: Double) -> Double {
+        let v = a * p / 100
+        return v.isFinite ? v : a * (p / 100)
     }
 
     private func percentChange(from a: Double, to b: Double, _ c: Context) -> AlfredItem {

@@ -20,7 +20,7 @@ public struct MathTool: Tool {
         guard parser.sawOperation else { return nil }
         guard value.isFinite else { return [.error(ToolSupport.tr(context.strings, "error_math_domain", "Invalid input"))] }
         let shown = ToolSupport.show(value, context.settings)
-        let raw = ToolSupport.rawValue(value, context.settings)
+        let raw = parser.exactResult.map { NSDecimalNumber(decimal: $0).stringValue } ?? ToolSupport.rawValue(value, context.settings)
         return [.value(title: shown, copy: shown, raw: raw, strings: context.strings)]
     }
 }
@@ -31,6 +31,8 @@ struct MathParser {
     private var pos = 0
     private let settings: Settings
     private(set) var sawOperation = false
+    /// The exact integer value of the outermost expression when it is a sum of hex literals.
+    private(set) var exactResult: Decimal?
     private var depth = 0
     private var inExponent = false
     private var loneHex: (start: Int, end: Int, value: Int64)?
@@ -64,6 +66,7 @@ struct MathParser {
         while let c = peek(), c == "+" || c == "-" {
             v = try addTerm(c, to: v, exact: &exact)
         }
+        exactResult = exact
         return v
     }
 
@@ -104,10 +107,18 @@ struct MathParser {
         return i < chars.count && "+-*/×÷)".contains(chars[i])
     }
 
-    /// sin(pi), cos(pi/2), tan(pi): float noise at a non-zero root of a trig function is zero.
+    /// True when nothing multiplicative follows the "%" just consumed: "100 + 20%" is 20% of 100, "100 + 20% * 50" is 0.2 * 50.
+    private func percentEndsTerm() -> Bool {
+        var i = pos
+        while i < chars.count, chars[i].isWhitespace { i += 1 }
+        return i >= chars.count || !"*/×÷%".contains(chars[i])
+    }
+
+    /// sin(pi), cos(pi/2), tan(pi): float noise at a non-zero root is zero, for arguments below 1e9 where that noise is tiny.
     @inline(never)
     private static func snapTrigNoise(_ key: String, _ arg: Double, _ result: Double) -> Double {
-        (key == "sin" || key == "cos" || key == "tan") && abs(arg) >= 0.5 && abs(result) < 1e-15 * abs(arg) ? 0 : result
+        let trig = key == "sin" || key == "cos" || key == "tan"
+        return trig && abs(arg) >= 0.5 && abs(arg) < 1e9 && abs(result) < 1e-15 * abs(arg) ? 0 : result
     }
 
     /// `base` / 100 after consuming a "%" that is followed by "^" or "**"; `base` unchanged otherwise.
@@ -127,7 +138,7 @@ struct MathParser {
         guard peek() == "%" else { return value }
         if let base, percentFollows() {
             pos += 1; sawOperation = true
-            return value / 100 * base
+            return percentEndsTerm() ? value / 100 * base : value / 100
         }
         if base == nil, percentThenOperator() {
             pos += 1; sawOperation = true

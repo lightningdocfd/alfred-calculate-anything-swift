@@ -96,12 +96,14 @@ enum ToolSupport {
     }
 
     /// Mantissa with trailing zeros trimmed plus a signed exponent, e.g. 1.204e+24.
+    /// Falls back to the shortest round-trip digits when rounding a finite value would overflow to infinity.
     static func scientific(_ v: Double, digits: Int = 9) -> String {
         let s = String(format: "%.\(digits)e", v)
         guard let e = s.firstIndex(of: "e") else { return s }
         var mantissa = String(s[..<e])
         if mantissa.contains(".") { while mantissa.hasSuffix("0") { mantissa.removeLast() }; if mantissa.hasSuffix(".") { mantissa.removeLast() } }
-        return mantissa + s[e...]
+        let out = mantissa + s[e...]
+        return v.isFinite && Double(out)?.isFinite == false ? "\(v)" : out
     }
 
     /// Scientific form with the user's decimal separator in the mantissa.
@@ -114,7 +116,9 @@ enum ToolSupport {
     static func show(_ v: Double, _ s: Settings) -> String { usesScientific(v, s) ? scientific(v, s) : fmt(v, s) }
 
     /// Raw copy string that never prints hundreds of digits.
-    static func rawValue(_ v: Double, _ s: Settings) -> String { usesScientific(v, s) ? scientific(v, digits: 15) : raw(v) }
+    static func rawValue(_ v: Double, _ s: Settings) -> String {
+        usesScientific(v, s) ? scientific(v, digits: 15) : NumberFormat.plain(v, decimals: max(10, s.decimals))
+    }
 
     /// Plain number text with the user's decimal separator.
     static func plainLocal(_ v: Double, decimals: Int, _ s: Settings) -> String {
