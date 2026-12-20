@@ -46,8 +46,9 @@ rm -rf "${STAGE}"
 # Optional notarization (Developer ID builds only); needs a notarytool keychain profile.
 if [[ -n "${NOTARY_PROFILE:-}" ]]; then
   [[ "${SIGN_ID}" != "-" ]] || { print -u2 "NOTARY_PROFILE requires a Developer ID SIGN_IDENTITY"; exit 1; }
+  # the workflow is already a zip; notarytool only needs a .zip name, so submit a byte-for-byte copy
   NOTARY_ZIP="${DIST}/notary-submit.zip"
-  ditto -c -k --keepParent "${OUT}" "${NOTARY_ZIP}"
+  cp "${OUT}" "${NOTARY_ZIP}"
   xcrun notarytool submit "${NOTARY_ZIP}" --keychain-profile "${NOTARY_PROFILE}" --wait
   rm -f "${NOTARY_ZIP}"
   # stapler cannot attach a ticket to a bare binary or zip, so Gatekeeper checks the ticket online.
