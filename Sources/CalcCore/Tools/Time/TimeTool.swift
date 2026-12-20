@@ -53,7 +53,8 @@ public struct TimeTool: Tool {
         let q = explicit ? String(q0.dropFirst(4)).trimmingCharacters(in: .whitespaces) : q0
         if q.isEmpty || q == "now" { return dateRows(x.now, isNow: true, x) }
         if let r = timestampQuery(q, explicit: explicit, x) { return r }
-        if Self.impossibleDate(q, slashes: explicit) { return [invalid(x)] }
+        if Self.impossibleDatePart(q, slashes: explicit) { return [invalid(x)] }
+        if let base = x.parser.arithmeticBase(q), !base.isEmpty, Self.impossibleDatePart(base, slashes: explicit) { return [invalid(x)] }
         if let r = boundaryQuery(q, x) { return r }
         if let r = calendarQuery(q, x) { return r }
         if let r = businessDaysQuery(q, x) { return r }
@@ -144,8 +145,20 @@ public struct TimeTool: Tool {
         let ord = #"(?:st|nd|rd|th)?"#, year = #"(?:,?\s*([0-9]{4}))?"#
         let named = ToolSupport.match("([0-9]{1,2})\(ord)\\s+(?:of\\s+)?(\(DateParser.monthAlt))\\.?" + year, in: s)
             ?? ToolSupport.match("(\(DateParser.monthAlt))\\.?\\s+([0-9]{1,2})\(ord)" + year, in: s).map { [$0[1], $0[0], $0[2]] }
-        guard let g = named, let m = DateParser.monthNames[g[1]], let d = Int(g[0]) else { return false }
+        // a day outside 1-31 ("40 oct", "may 0") is not a date at all, so it is left to other tools
+        guard let g = named, let m = DateParser.monthNames[g[1]], let d = Int(g[0]), (1...31).contains(d) else { return false }
         return bad(Int(g[2]), m, d)
+    }
+
+    /// `impossibleDate` for a date with a clock before or after it: "3pm on 2026-02-30", "2026-02-29 3pm", "feb 30 at noon".
+    private static func impossibleDatePart(_ text: String, slashes: Bool) -> Bool {
+        var s = text.trimmingCharacters(in: .whitespaces).lowercased()
+        if s.hasPrefix("on ") { s = String(s.dropFirst(3)) }
+        if impossibleDate(s, slashes: slashes) { return true }
+        let clock = DateParser.clockPattern
+        if let g = ToolSupport.match("(?:at\\s+)?\(clock)\\s+(?:on\\s+)?(.+)", in: s), impossibleDate(g[0], slashes: slashes) { return true }
+        if let g = ToolSupport.match("(.+?),?\\s+(?:at\\s+)?\(clock)", in: s), impossibleDate(g[0], slashes: slashes) { return true }
+        return false
     }
 
     private func plainDate(_ d: Date, _ x: Env) -> String { DatePattern.format("Y-m-d H:i:s", d, x.zone) }
@@ -245,11 +258,11 @@ public struct TimeTool: Tool {
 
     private func untilQuery(_ q: String, _ x: Env) -> [AlfredItem]? {
         guard let g = ToolSupport.match(#"(?:(weeks?|days?|hours?|minutes?|seconds?|months?|years?)\s+)?(until|till|since)\s+(.+)"#, in: q) else { return nil }
-        if Self.impossibleDate(g[2], slashes: true) { return [invalid(x)] }
+        if Self.impossibleDatePart(g[2], slashes: true) { return [invalid(x)] }
         let bareYear = ToolSupport.match(#"([0-9]{4})"#, in: g[2]).flatMap { Int($0[0]) }
         let until = g[1] != "since"
         guard var target = bareYear.flatMap({ y in x.parser.makeDate(y, 1, 1).map { ParsedDate(date: $0, hasTime: false) } })
-                ?? x.parser.parse(g[2], explicit: true) ?? leapDay(g[2], until: until, x) else { return nil }
+                ?? wholeDay(g[2], x) ?? x.parser.parse(g[2], explicit: true) ?? leapDay(g[2], until: until, x) else { return nil }
         let dayOf: (Date) -> Int = { let c = TimeCal.civil($0, x.zone); return TimeCal.daysFromCivil(c.y, c.m, c.d) }
         let targetCivil = TimeCal.civil(target.date, x.zone)
         if target.yearImplicit, targetCivil.m == 2, targetCivil.d == 29, let leap = leapDay(g[2], until: until, x) {
@@ -352,7 +365,7 @@ public struct TimeTool: Tool {
         if text == "it" { text = "today" }
         guard let date = x.parser.parse(text, explicit: true)?.date, TimeCal.inRange(date) else {
             // a date that does not exist ("2026-02-29", "feb 30") is an invalid date, not someone else's query
-            return Self.impossibleDate(text, slashes: true) ? [invalid(x)] : nil
+            return Self.impossibleDatePart(text, slashes: true) ? [invalid(x)] : nil
         }
         let c = TimeCal.civil(date, x.zone)
         let doy = TimeCal.daysFromCivil(c.y, c.m, c.d) - TimeCal.daysFromCivil(c.y, 1, 1) + 1
@@ -495,6 +508,14 @@ public struct TimeTool: Tool {
         return leap
     }
 
+    /// Midnight starting a bare "tomorrow" or "yesterday", so as an until/since target it is a whole day like a typed date.
+    private func wholeDay(_ text: String, _ x: Env) -> ParsedDate? {
+        let word = text.trimmingCharacters(in: .whitespaces).lowercased()
+        guard word == "tomorrow" || word == "yesterday",
+              let day = TimeCal.add(.day, word == "tomorrow" ? 1 : -1, to: x.parser.startOfDay(x.now), in: x.zone) else { return nil }
+        return ParsedDate(date: day, hasTime: false)
+    }
+
     /// True for a bare "today", "tomorrow" or "yesterday" with no clock time.
     private static func bareDayWord(_ text: String) -> Bool {
         ["today", "tomorrow", "yesterday"].contains(text.trimmingCharacters(in: .whitespaces).lowercased())
@@ -553,18 +574,23 @@ public struct TimeTool: Tool {
             }
             let srcParser = DateParser(zone: srcZone.zone, now: x.now, decimalSeparator: x.parser.decimalSeparator)
             var day = srcParser.startOfDay(x.now)
-            if !trailingDay.isEmpty {
-                guard let p = srcParser.parseBase(trailingDay, explicit: true) else { return nil }
-                day = srcParser.startOfDay(p.date)
-            } else if !g[0].isEmpty {
-                guard let p = srcParser.parseBase(g[0], explicit: true) else { return nil }
+            let dayText = trailingDay.isEmpty ? g[0] : trailingDay
+            if !dayText.isEmpty {
+                guard let p = srcParser.parseBase(dayText, explicit: true) else {
+                    return Self.impossibleDatePart(dayText, slashes: true) ? [invalid(x)] : nil
+                }
                 day = srcParser.startOfDay(p.date)
             }
             guard let d = srcParser.setClock(day, clock) else { return nil }
             instant = d
             srcNote = wallClockNote(d, requested: clock, day: day, zone: srcZone, x)
+        } else if let p = x.parser.parseAbsolute(left, explicit: true), !p.hasTime,
+                  Self.targetNames(right).allSatisfy({ x.parser.parse($0, explicit: true) == nil }) {
+            // "2026-03-01 in tokyo": that date's midnight here, shown in each target zone; "jan 1 to christmas" stays a difference
+            instant = p.date
         } else {
-            return nil
+            let zonesOnly = Self.targetNames(right).allSatisfy { ZoneResolver.resolve($0) != nil }
+            return zonesOnly && Self.impossibleDatePart(left, slashes: true) ? [invalid(x)] : nil
         }
         return convert(instant: instant, src: srcZone, isNow: isNow, targets: right, explicit: q0.hasPrefix("time "), srcNote: srcNote, x)
     }
@@ -592,9 +618,14 @@ public struct TimeTool: Tool {
             .components(separatedBy: "\u{1}").map { $0.trimmingCharacters(in: .whitespaces) }
     }
 
-    private func convert(instant: Date, src: ResolvedZone, isNow: Bool, targets: String, explicit: Bool, srcNote: String? = nil, _ x: Env) -> [AlfredItem]? {
-        let names = Self.hopSplit(targets).joined(separator: ",").components(separatedBy: CharacterSet(charactersIn: ",&")).flatMap { $0.components(separatedBy: " and ") }
+    /// Target zone names in "tokyo, paris and utc" or "tokyo -> utc".
+    private static func targetNames(_ targets: String) -> [String] {
+        hopSplit(targets).joined(separator: ",").components(separatedBy: CharacterSet(charactersIn: ",&")).flatMap { $0.components(separatedBy: " and ") }
             .map { $0.trimmingCharacters(in: .whitespaces) }
+    }
+
+    private func convert(instant: Date, src: ResolvedZone, isNow: Bool, targets: String, explicit: Bool, srcNote: String? = nil, _ x: Env) -> [AlfredItem]? {
+        let names = Self.targetNames(targets)
         guard !names.isEmpty, !names.contains(where: \.isEmpty) else { return nil }
         let resolved = names.compactMap { ZoneResolver.resolve($0) }
         guard resolved.count == names.count else {

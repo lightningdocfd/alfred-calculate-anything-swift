@@ -240,7 +240,7 @@ final class TimeTests: XCTestCase {
         XCTAssertEqual(titles("days until 31 december"), ["38 days"])
         XCTAssertEqual(titles("days until 2026-11-20"), ["3 days ago"])
         XCTAssertEqual(titles("days since 2026-11-01"), ["22 days"])
-        XCTAssertEqual(titles("hours until tomorrow"), ["24 hours"])
+        XCTAssertEqual(titles("hours until tomorrow"), ["13 hours"])
         XCTAssertEqual(titles("days until tomorrow"), ["1 day"])
         XCTAssertEqual(titles("days until now + 10 hours"), ["10 hours"])
         XCTAssertEqual(titles("hours until 2026-11-23 18:00"), ["7 hours"])

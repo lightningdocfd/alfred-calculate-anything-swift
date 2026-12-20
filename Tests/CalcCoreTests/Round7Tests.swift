@@ -43,7 +43,7 @@ final class Round7Tests: XCTestCase {
 
     func testSinceFutureDateIsMarked() {
         XCTAssertEqual(t1("days since 2027-01-01"), "in 13 days")
-        XCTAssertEqual(t1("hours since tomorrow"), "in 24 hours")
+        XCTAssertEqual(t1("hours since tomorrow"), "in 13 hours")
         XCTAssertEqual(t1("since 2027-01-01"), "in 12 days, 13 hours, 38 minutes")
         XCTAssertEqual(t1("days since 2026-12-01"), "18 days")
         XCTAssertEqual(t1("days since today"), "0 days")

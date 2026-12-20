@@ -195,13 +195,24 @@ struct DateParser {
 
     // MARK: expressions
 
-    func parse(_ raw: String, explicit: Bool) -> ParsedDate? {
-        var s = raw.trimmingCharacters(in: .whitespaces).lowercased()
-        if s.hasPrefix("on ") { s = String(s.dropFirst(3)) }
+    /// Signed amounts such as "+ 1 day - 2 hours" that may end a date expression.
+    private var termPattern: String {
         // "today - -1 days": the amount after an operator may carry its own minus sign
         let term = #"(?:(?:-\s*)?"# + Self.amountPattern(decimalSeparator) + #"\s*|(?:an?|one)\s+)(?:"# + Self.unitAlt + #")\b"#
         // each later term is atomic: its gap and sign split one way only, so junk after many terms fails in linear time
-        let termPattern = #"\s*(?:\+|-|plus|minus)\s*"# + term + #"(?>[\s,]*(?:and[\s,]*)?(?:(?:\+|-|plus|minus)\s*)?"# + term + ")*"
+        return #"\s*(?:\+|-|plus|minus)\s*"# + term + #"(?>[\s,]*(?:and[\s,]*)?(?:(?:\+|-|plus|minus)\s*)?"# + term + ")*"
+    }
+
+    /// The date text before trailing signed terms ("2026-02-30" in "2026-02-30 + 1 day"); nil without such terms.
+    func arithmeticBase(_ raw: String) -> String? {
+        var s = raw.trimmingCharacters(in: .whitespaces).lowercased()
+        if s.hasPrefix("on ") { s = String(s.dropFirst(3)) }
+        return ToolSupport.match("(.*?)(" + termPattern + ")", in: s).map { $0[0].trimmingCharacters(in: .whitespaces) }
+    }
+
+    func parse(_ raw: String, explicit: Bool) -> ParsedDate? {
+        var s = raw.trimmingCharacters(in: .whitespaces).lowercased()
+        if s.hasPrefix("on ") { s = String(s.dropFirst(3)) }
         if let g = ToolSupport.match("(.*?)(" + termPattern + ")", in: s) {
             let base = g[0].trimmingCharacters(in: .whitespaces)
             guard let terms = parseTerms(g[1], signed: true) else { return nil }

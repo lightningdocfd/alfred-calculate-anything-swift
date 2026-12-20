@@ -193,3 +193,55 @@ final class Round8SettingsTests: XCTestCase {
         XCTAssertEqual(first("1 food calorie to J", small), "4,184 J")
     }
 }
+
+final class Round8TimeTests: XCTestCase {
+    private func time(_ query: String) -> [AlfredItem]? {
+        var opts = TimeOptions(zone: TimeZone(identifier: "America/New_York")!)
+        opts.formats = ["Y-m-d H:i:s P"]
+        let now = ISO8601DateFormatter().date(from: "2026-12-19T10:22:00-05:00")!
+        let ctx = Context(now: now, dataDir: URL(fileURLWithPath: "/tmp"))
+        final class Box: @unchecked Sendable { var value: [AlfredItem]? }
+        let box = Box(), done = DispatchSemaphore(value: 0)
+        let tool = TimeTool(options: opts)
+        Task.detached { box.value = await tool.evaluate(query, context: ctx); done.signal() }
+        done.wait()
+        return box.value
+    }
+
+    private func isInvalidDate(_ items: [AlfredItem]?) -> Bool {
+        items?.count == 1 && items?.first?.title == "..." && items?.first?.valid == false
+    }
+
+    func testImpossibleDateInArithmeticAndZones() {
+        let queries = ["2026-02-30 + 1 day", "2026-02-29 + 1 day", "feb 30 + 1 day", "time 2026-02-30 + 1 day",
+                       "2026-02-30 02:30 to utc", "3pm on 2026-02-30 est to tokyo", "what day is 2026-02-29 3pm",
+                       "2026-04-31 - 2 weeks", "3pm on feb 30 to utc"]
+        for query in queries { XCTAssertTrue(isInvalidDate(time(query)), "\(query): \(String(describing: time(query)))") }
+        for query in ["2026-02-28 + 1 day", "feb 28 + 1 day", "2026-03-01 02:30 to utc", "3pm on 2026-03-01 est to tokyo"] {
+            XCTAssertEqual(time(query)?.first?.valid, true, query)
+        }
+    }
+
+    func testOutOfRangeDayWithMonthWordIsNotClaimed() {
+        for query in ["40 oct", "32 dec", "0 dec", "99 may", "may 0", "oct 40"] {
+            XCTAssertNil(time(query), query)
+        }
+        XCTAssertTrue(isInvalidDate(time("31 nov")))
+        XCTAssertTrue(isInvalidDate(time("feb 30")))
+    }
+
+    func testBareTomorrowAndYesterdayAsTargetsAreWholeDays() {
+        XCTAssertEqual(time("hours until tomorrow")?.first?.title, time("hours until 2026-12-20")?.first?.title)
+        XCTAssertEqual(time("hours until tomorrow")?.first?.title, "13 hours")
+        XCTAssertEqual(time("until tomorrow")?.first?.title, time("until 2026-12-20")?.first?.title)
+        XCTAssertEqual(time("hours since yesterday")?.first?.title, time("hours since 2026-12-18")?.first?.title)
+        XCTAssertEqual(time("since yesterday")?.first?.title, time("since 2026-12-18")?.first?.title)
+        XCTAssertEqual(time("hours until tomorrow 3pm")?.first?.title, "28 hours")
+    }
+
+    func testDateInZoneConvertsMidnight() {
+        XCTAssertEqual(time("time 2026-03-01 in tokyo")?.first?.title, "14:00 JST (Sun 1 Mar)")
+        XCTAssertEqual(time("2026-03-01 to utc")?.first?.title, "05:00 UTC (Sun 1 Mar)")
+        XCTAssertTrue(isInvalidDate(time("time 2026-02-30 in tokyo")))
+    }
+}
