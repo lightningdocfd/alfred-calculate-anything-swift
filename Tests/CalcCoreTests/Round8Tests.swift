@@ -294,7 +294,7 @@ final class Round8FractionTests: XCTestCase {
         XCTAssertEqual(frac("1/2 / 1 1/4"), "2/5")
         XCTAssertEqual(frac("1/2 / 1/4"), "2")
         XCTAssertNil(frac("10 / 4"))
-        XCTAssertNil(frac("2 / 1 1/4 / 3"))
+        XCTAssertEqual(frac("2 / 1 1/4 / 3"), "8/15")
     }
 }
 

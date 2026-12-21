@@ -51,9 +51,10 @@ public struct FractionTool: Tool {
             q = String(q.dropLast(suffix.count)); explicit = true
         }
         if q.range(of: #"^\(?\d+/\d+ of "#, options: .regularExpression) != nil { q = q.replacingOccurrences(of: " of ", with: " * "); explicit = true }
-        // spaced division keeps the math tool's left-to-right reading unless both sides are fraction literals or mixed numbers
+        // spaced division keeps the math tool's left-to-right reading unless both sides are fractions or one is a mixed number
         if !explicit, q.contains(" / ") || q.contains("÷"),
-           q.range(of: #"(?<![\d/])(?:\d+ )?\d+/\d+ ?[/÷] ?(?:\d+ )?\d+/\d+(?![\d/])"#, options: .regularExpression) == nil { return nil }
+           q.range(of: #"(?<![\d/])\(?(?:\d+ )?\d+/\d+\)? ?[/÷] ?\(?(?:\d+ )?\d+/\d+\)?(?![\d/])"#, options: .regularExpression) == nil,
+           q.range(of: #"(?<![\d/])\(?\d+ \d+/\d+\)? ?[/÷]|[/÷] ?\(?\d+ \d+/\d+(?![\d/])"#, options: .regularExpression) == nil { return nil }
         let wantsDecimalInput = explicit
         if context.settings.decimalSeparator == "," {
             guard !q.contains(".") else { return nil }   // "." is a thousands separator here; leave it to the math tool
@@ -125,7 +126,9 @@ public struct FractionTool: Tool {
             if j < c.count, c[j] == "-" || c[j] == "+" { negative = c[j] == "-"; j += 1 }
             let start = j
             while j < c.count, c[j].isASCII, c[j].isNumber { j += 1 }
-            guard j > start, j - start <= 4, let e = Int(String(c[start..<j])) else { return nil }
+            guard j > start else { return nil }
+            if j - start > 4 { i = j; return .overflow }
+            guard let e = Int(String(c[start..<j])) else { return nil }
             i = j
             var (num, den) = (n, d)
             for _ in 0..<e {
