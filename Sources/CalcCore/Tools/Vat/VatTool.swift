@@ -33,7 +33,7 @@ public struct VatTool: Tool {
         // "vat 100 + vat 5%" reads as "100 + vat 5%"
         var body = q.hasPrefix("vat ") ? String(q.dropFirst(4)) : q
         // a negative amount is invalid; "-0" is zero
-        if q.hasPrefix("vat "), let g = ToolSupport.match("-\\s*(\(ToolSupport.number))((?:\\s.*)?)", in: body) {
+        if q.hasPrefix("vat "), let g = ToolSupport.match("-\\s*(\(ToolSupport.number))((?:[\\s+-].*)?)", in: body) {
             guard NumberFormat.parse(g[0], settings: context.settings) == 0 else { return [ToolSupport.invalidInput(context.strings)] }
             body = g[0] + g[1]
         }
@@ -67,11 +67,17 @@ public struct VatTool: Tool {
         let vat = scaled.isFinite ? scaled : amount * (p / 100)
         let plus = amount + vat
         let minus = amount / (1 + p / 100)
-        // an amount that includes VAT contains amount minus its net price
-        let shownVat = mode == .inclusive ? amount - minus : vat
-        guard [vat, plus, minus, shownVat].allSatisfy({ $0.isFinite }) else { return [ToolSupport.invalidInput(str)] }
+        // an amount that includes VAT contains rate / (100 + rate) of it
+        let shownVat = mode == .inclusive ? amount * (p / (100 + p)) : vat
+        // only the rows the query shows must be finite
+        let shown: [Double] = switch mode {
+        case .plus: [plus]
+        case .minus: [minus]
+        default: [shownVat, plus, minus]
+        }
+        guard shown.allSatisfy({ $0.isFinite }) else { return [ToolSupport.invalidInput(str)] }
         // one precision for every figure so the amounts agree with each other
-        let s = ToolSupport.displaySettings([amount, shownVat, plus, minus], context.settings)
+        let s = ToolSupport.displaySettings([amount] + shown, context.settings)
         var pct = NumberFormat.plain(p, decimals: 4) + "%"
         if context.settings.decimalSeparator != "." { pct = pct.replacingOccurrences(of: ".", with: String(context.settings.decimalSeparator)) }
         let a = ToolSupport.show(amount, s)
