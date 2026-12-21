@@ -106,7 +106,7 @@ public struct DiscountTool: Tool {
     }
 
     private static func clean(_ query: String) -> String {
-        let q = ToolSupport.normalize(query).replacingOccurrences(of: #"[$€£¥]|\b(?:usd|eur|gbp|jpy|cad|aud|chf|cny|inr|sek|nok|dkk|mxn|brl)\b"#, with: " ", options: .regularExpression)
+        let q = ToolSupport.stripCurrency(ToolSupport.normalize(query))
         var out = q.split(separator: " ").joined(separator: " ")
         // keyword forms: "tax 8% on 80", "tax 80 at 8%"
         let n = "(" + ToolSupport.number + ")"
