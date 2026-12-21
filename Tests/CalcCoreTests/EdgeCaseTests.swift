@@ -118,4 +118,73 @@ final class EdgeCaseTests: XCTestCase {
         }
         check([("1e300 * (1e-400)^1", "1e-100"), ("1e300 * ((1e-400))", "1e-100"), ("1e300 * --1e-400", "1e-100")])
     }
+
+    // MARK: review findings
+
+    private func plainDomainError(_ query: String, line: UInt = #line) {
+        let item = round2Run(query).first
+        XCTAssertEqual(item?.title, "Invalid input", query, line: line)
+        XCTAssertFalse(item?.subtitle.contains("Result is") ?? true, query, line: line)
+    }
+
+    func testMantissaThatRoundsToZeroDoesNotTrap() {
+        let tiny = "0." + String(repeating: "0", count: 323)
+        XCTAssertEqual(round2Run(tiny + "1e633+0").first?.subtitle, "Result is too large")
+        check([(tiny + "1e424 * 1", "1e+100"), (tiny + "0e633 + 1", "1"), (tiny + "25e633 / 1e300", "2,500,000,000")])
+    }
+
+    func testFractionOperandsGroupInDecimalSums() {
+        check([
+            ("1/2 x 1/3 + 0.5", "0.67"), ("1/2 / 1/4 + 0.5", "2.5"), ("1/2 ÷ 1/4 + 1e1", "12"), ("1/2 + 1/2 + 0.5 * 2", "2"),
+            ("1/2 + 1/0 + 0.5", "Cannot divide by zero"),
+        ])
+        XCTAssertEqual(round2Run("1e5 + 1/2 + 1/3").count, 1)
+    }
+
+    func testRoundingFunctionsUseExactDigits() {
+        check([
+            ("floor(0.9999999999999999 + 0.00000000000000005)", "0"), ("ceil(1 + 0.00000000000000005)", "2"),
+            ("round(0.4999999999999999 + 0.00000000000000009)", "0"), ("floor(-1 - 0.00000000000000005)", "-2"),
+            ("ceil(-0.9999999999999999 - 0.00000000000000005)", "0"), ("round(-2.5)", "-3"), ("round(2.5)", "3"),
+            ("floor(-2.5)", "-3"), ("ceil(-2.5)", "-2"), ("floor(7)", "7"), ("floor(9007199254740993) % 2", "1"),
+        ])
+    }
+
+    func testExactnessReachesDecimalCapacity() {
+        check([
+            ("1e37+1-1e37", "1"), ("5 * 19999999999999999999999999999999999999 % 10", "5"), ("(-1)^9007199254740993", "-1"),
+            ("(-1)^9007199254740992", "1"), ("(-1)^-9007199254740993", "-1"), ("(-2)^3", "-8"),
+            ("99999999999999999999999999999999999999 % 7", "1"),
+        ])
+        XCTAssertEqual(title("(1,0000000000000000000000000000000000001 - 1) * 1e37", ["decimal_separator": ","]), "1")
+    }
+
+    func testRawCopyKeepsTypedDigits() {
+        func raw(_ query: String) -> String? { round2Run(query).first?.mods?.cmd?.arg }
+        XCTAssertEqual(raw("9007199254740993 + 0"), "9007199254740993")
+        XCTAssertEqual(raw("-9007199254740993 * 3"), "-27021597764222979")
+        XCTAssertEqual(raw("999999999999999 + 1"), "1e+15")
+        XCTAssertEqual(raw("7 / 3"), "2.3333333333")
+    }
+
+    func testTinyPercentKeepsItsValueInProducts() {
+        check([("1e-323% * 1e400", "1e+75"), ("1e-323% / 1e-300", "1e-25"), ("1e-323% + 1", "1"), ("1 + 1e-323%", "1"), ("1 * 1e-323% + 1", "1"), ("1e-323% * 1 + 1", "1"), ("2 - 1e-323% / 3", "2")])
+    }
+
+    func testHugePowersCancel() {
+        check([("10^1000000 / 10^999999", "10"), ("(-10)^1000001 / 10^1000000", "-10"), ("2^1000000 / 2^999999", "2")])
+        for query in ["10^1e300 / 10", "9^9^9^9 * 9^9^9", "(1e9999)^(1e14) * (1e9999)^(1e14)"] {
+            XCTAssertEqual(round2Run(query).first?.subtitle, "Result is too large", query)
+        }
+    }
+
+    func testOutOfRangeDomainErrorsArePlain() {
+        for query in ["(-1e400)!", "sqrt(-1e308 - 1e308)", "ln(-1e400)", "(1e-400)!", "sqrt(1e308 - 1e400)", "asin(1e400)", "sqrt(-(1e308+1e308))"] {
+            plainDomainError(query)
+        }
+        check([("0^-1e400", "Cannot divide by zero"), ("0^(-1e308-1e308)", "Cannot divide by zero"), ("0^1e400", "0"), ("1^1e400", "1")])
+        XCTAssertEqual(round2Run("sqrt(1e308 + 1e308)").first?.subtitle, "Result is too large")
+        XCTAssertEqual(round2Run("2^-1e400").first?.subtitle, "Result is too small")
+        XCTAssertEqual(round2Run("exp(-1e400)").first?.subtitle, "Result is too small")
+    }
 }

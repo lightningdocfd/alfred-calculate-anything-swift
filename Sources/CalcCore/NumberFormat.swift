@@ -70,12 +70,15 @@ public enum NumberFormat {
 
     /// The typed digits of an unsigned number without exponent as a Decimal, or nil when they do not fit one exactly.
     static func exactDecimal(_ text: String, settings: Settings) -> Decimal? {
-        guard let digits = normalizedDigits(text, settings: settings), digits.count <= 38 else { return nil }
-        return Decimal(string: digits, locale: Locale(identifier: "en_US_POSIX"))
+        guard let digits = normalizedDigits(text, settings: settings) else { return nil }
+        let places = digits.firstIndex(of: ".").map { digits.distance(from: $0, to: digits.endIndex) - 1 } ?? 0
+        let significant = digits.filter { $0 != "." }.drop { $0 == "0" }
+        guard significant.count <= 38, let whole = Decimal(string: significant.isEmpty ? "0" : String(significant), locale: Locale(identifier: "en_US_POSIX")) else { return nil }
+        return ExactDecimal.scaled(whole, power: -places)
     }
 
     /// Digits with "." as the only separator, or nil when the grouping is malformed.
-    private static func normalizedDigits(_ t: String, settings: Settings) -> String? {
+    static func normalizedDigits(_ t: String, settings: Settings) -> String? {
         guard !t.isEmpty, t.allSatisfy({ $0.isASCII && ($0.isNumber || $0 == "." || $0 == ",") }) else { return nil }
         func isGrouped(_ parts: [Substring]) -> Bool {
             guard let first = parts.first, first.first != "0", parts.allSatisfy({ !$0.isEmpty && $0.allSatisfy(\.isNumber) }), let last = parts.last, parts.count > 1 else { return false }

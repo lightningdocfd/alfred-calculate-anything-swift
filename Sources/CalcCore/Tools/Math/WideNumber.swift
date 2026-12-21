@@ -14,6 +14,15 @@ struct WideNumber {
         self.exponent = exponent + shift
     }
 
+    /// Typed digits ("." as the decimal point, at least one of them not 0) · 10^`exponent`.
+    init(digits: String, exponent: Int) {
+        let point = digits.firstIndex(of: ".") ?? digits.endIndex
+        let whole = digits.distance(from: digits.startIndex, to: point)
+        let all = digits.filter { $0 != "." }, significant = all.drop { $0 == "0" }
+        mantissa = Double("\(significant.prefix(1)).\(significant.dropFirst())0") ?? 1
+        self.exponent = exponent + whole - 1 - (all.count - significant.count)
+    }
+
     /// The nearest Double: 0 or infinity when out of range.
     var double: Double { Double("\(mantissa)e\(exponent)") ?? (exponent > 0 ? (mantissa < 0 ? -.infinity : .infinity) : 0) }
 
@@ -29,11 +38,11 @@ struct WideNumber {
         WideNumber(lhs.mantissa / rhs.mantissa, exponent: lhs.exponent - rhs.exponent)
     }
 
-    /// This number to the power `power`, or nil past 10^±1,000,000; a negative number needs a whole power.
+    /// This positive number to the power `power`, or nil when the exponent or the accumulated rounding grows too large.
     func raised(to power: Double) -> WideNumber? {
-        guard abs(power * log10Magnitude) < 1e6 else { return nil }
+        guard abs(power * log10Magnitude) < 1e15 else { return nil }
         let whole = floor(power)
-        guard abs(whole) < 1e15 else { return nil }
+        guard abs(whole) <= 1e6 || (mantissa == 1 && abs(whole) < 1e15) else { return nil }
         var result = WideNumber(1), factor = self, rest = Int(abs(whole))
         while rest > 0 {
             if rest & 1 == 1 { result = result * factor }

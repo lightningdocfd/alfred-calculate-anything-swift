@@ -12,11 +12,17 @@ struct MathValue {
         let wide: WideNumber?
         /// Set when only the direction in which the value left the Double range is known.
         let failure: RangeError?
+        /// The sign of a failed value: -1, 1, or 0 when unknown.
+        let failureSign: Int
+        /// True for an underflowed percent of an in-range number, which a sum counts as 0.
+        let vanishes: Bool
 
-        init(exact: Decimal? = nil, wide: WideNumber? = nil, failure: RangeError? = nil) {
+        init(exact: Decimal? = nil, wide: WideNumber? = nil, failure: RangeError? = nil, failureSign: Int = 0, vanishes: Bool = false) {
             self.exact = exact
             self.wide = wide
             self.failure = failure
+            self.failureSign = failureSign
+            self.vanishes = vanishes
         }
     }
 
@@ -32,7 +38,7 @@ struct MathValue {
     init(_ value: Double) {
         double = value
         if value.isInfinite {
-            detail = Detail(failure: .tooLarge)
+            detail = Detail(failure: .tooLarge, failureSign: value < 0 ? -1 : 1)
         } else if value == value.rounded(), abs(value) < 9_007_199_254_740_992 {
             detail = Detail(exact: Decimal(Int(value)))
         } else { detail = nil }
@@ -48,14 +54,14 @@ struct MathValue {
         detail = exact.map { Detail(exact: $0) }
     }
 
-    init(wide value: WideNumber) {
+    init(wide value: WideNumber, vanishes: Bool = false) {
         double = value.double
-        detail = double.isNormal ? MathValue(double).detail : Detail(wide: value)
+        detail = double.isNormal ? MathValue(double).detail : Detail(wide: value, vanishes: vanishes)
     }
 
-    init(failure: RangeError) {
-        double = failure == .tooLarge ? .infinity : 0
-        detail = Detail(failure: failure)
+    init(failure: RangeError, sign: Int) {
+        double = failure == .tooSmall ? 0 : sign < 0 ? -.infinity : .infinity
+        detail = Detail(failure: failure, failureSign: sign)
     }
 
     private init(double: Double, detail: Detail?) {
@@ -72,82 +78,138 @@ struct MathValue {
 
     private var isZero: Bool { double == 0 && rangeError == nil }
 
+    private var vanishes: Bool { detail?.vanishes ?? false }
+
+    /// The value as a sum sees it.
+    private var addend: MathValue { vanishes && rangeError == .tooSmall ? MathValue(0) : self }
+
+    /// -1, 0 or 1; 0 also when the sign is not known.
+    private var sign: Int {
+        if failure != nil { return detail?.failureSign ?? 0 }
+        let number = wide?.mantissa ?? double
+        return number < 0 ? -1 : number > 0 ? 1 : 0
+    }
+
     /// The scaled form of a non-zero value with no failure.
     private var scaled: WideNumber { wide ?? WideNumber(double) }
 
     var negated: MathValue {
-        MathValue(double: -double, detail: detail.map { Detail(exact: $0.exact.map { -$0 }, wide: $0.wide?.negated, failure: $0.failure) })
+        MathValue(double: -double, detail: detail.map { Detail(exact: $0.exact.map { -$0 }, wide: $0.wide?.negated, failure: $0.failure, failureSign: -$0.failureSign, vanishes: $0.vanishes) })
     }
 
     /// A hundredth of the value; an in-range value whose hundredth underflows is 0 unless `extended`.
     func percent(extended: Bool = false) -> MathValue {
         if failure != nil || isZero { return self }
         if rangeError == nil, !extended || (double / 100).isNormal { return MathValue(double / 100) }
-        return MathValue(wide: scaled / WideNumber(100))
+        return MathValue(wide: scaled / WideNumber(100), vanishes: rangeError == nil)
     }
 
     /// The sum; an out-of-range operand or result leaves only its direction.
-    static func + (lhs: MathValue, rhs: MathValue) -> MathValue {
-        if let error = lhs.rangeError ?? rhs.rangeError { return MathValue(failure: error) }
+    static func + (left: MathValue, right: MathValue) -> MathValue {
+        let (lhs, rhs) = (left.addend, right.addend)
+        if let error = lhs.rangeError ?? rhs.rangeError { return MathValue(failure: error, sign: sumSign(lhs, rhs)) }
         if let left = lhs.exact, let right = rhs.exact, let sum = ExactDecimal.sum(left, right) { return MathValue(exact: sum) }
         return MathValue(lhs.double + rhs.double)
     }
 
+    /// The sign of a sum with an out-of-range operand: that of the operand known to be larger.
+    private static func sumSign(_ lhs: MathValue, _ rhs: MathValue) -> Int {
+        if lhs.sign == rhs.sign || rhs.isZero { return lhs.sign }
+        if lhs.isZero { return rhs.sign }
+        if lhs.failure == nil, rhs.failure == nil {
+            let (left, right) = (lhs.scaled.log10Magnitude, rhs.scaled.log10Magnitude)
+            return left == right ? 0 : left > right ? lhs.sign : rhs.sign
+        }
+        let left = lhs.rangeError, right = rhs.rangeError
+        if left == right { return 0 }
+        return left == .tooLarge || right == .tooSmall ? lhs.sign : rhs.sign
+    }
+
     static func * (lhs: MathValue, rhs: MathValue) -> MathValue {
         if lhs.isZero || rhs.isZero { return MathValue(0) }
-        if let error = lhs.failure ?? rhs.failure { return MathValue(failure: error) }
+        if let error = lhs.failure ?? rhs.failure { return MathValue(failure: error, sign: lhs.sign * rhs.sign) }
         if let left = lhs.exact, let right = rhs.exact, let product = ExactDecimal.product(left, right) { return MathValue(exact: product) }
         let direct = lhs.double * rhs.double
         if lhs.wide == nil, rhs.wide == nil, direct.isNormal { return MathValue(direct) }
-        return MathValue(wide: lhs.scaled * rhs.scaled)
+        return MathValue(wide: lhs.scaled * rhs.scaled, vanishes: lhs.vanishes || rhs.vanishes)
     }
 
     static func / (lhs: MathValue, rhs: MathValue) throws -> MathValue {
         if rhs.isZero { throw MathTool.EvalError.divisionByZero }
         if lhs.isZero { return MathValue(0) }
-        if let error = lhs.failure { return MathValue(failure: error) }
+        if let error = lhs.failure { return MathValue(failure: error, sign: lhs.sign * rhs.sign) }
         // dividing by a number too large to represent gives one too small, and the reverse
-        if let error = rhs.failure { return MathValue(failure: error == .tooLarge ? .tooSmall : .tooLarge) }
+        if let error = rhs.failure { return MathValue(failure: error == .tooLarge ? .tooSmall : .tooLarge, sign: lhs.sign * rhs.sign) }
         if let left = lhs.exact, let right = rhs.exact, let quotient = ExactDecimal.quotient(left, right) { return MathValue(exact: quotient) }
         let direct = lhs.double / rhs.double
         if lhs.wide == nil, rhs.wide == nil, direct.isNormal { return MathValue(direct) }
-        return MathValue(wide: lhs.scaled / rhs.scaled)
+        return MathValue(wide: lhs.scaled / rhs.scaled, vanishes: lhs.vanishes)
     }
 
     static func % (lhs: MathValue, rhs: MathValue) throws -> MathValue {
         if rhs.isZero { throw MathTool.EvalError.divisionByZero }
         if lhs.isZero { return lhs }
-        if let error = lhs.rangeError ?? rhs.rangeError { return MathValue(failure: error) }
+        if let error = lhs.rangeError ?? rhs.rangeError { return MathValue(failure: error, sign: lhs.sign) }
         if let left = lhs.exact, let right = rhs.exact, let rest = ExactDecimal.remainder(left, right) { return MathValue(exact: rest) }
         return MathValue(MathRemainder.remainder(lhs.double, rhs.double))
     }
 
     /// This value to the power `power`; NaN is a domain error and 0 to a negative power divides by zero.
     func raised(to power: MathValue) throws -> MathValue {
-        if let error = failure ?? power.rangeError { return MathValue(failure: error) }
-        if isZero, power.double < 0 { throw MathTool.EvalError.divisionByZero }
+        if isZero, power.sign < 0 { throw MathTool.EvalError.divisionByZero }
+        if let error = failure { return MathValue(failure: error, sign: 0) }
+        if let error = power.rangeError { return raised(toOutOfRange: power, error) }
         if let base = exact, let count = power.exact, let result = ExactDecimal.power(base, count) { return MathValue(exact: result) }
+        if sign < 0, power.isWhole {
+            let result = try negated.raised(to: power)
+            return power.isOdd ? result.negated : result
+        }
         if rangeError == nil {
             let direct = pow(double, power.double)
             if direct.isNaN { throw MathTool.EvalError.domain }
             if direct.isNormal || isZero { return MathValue(direct) }
         }
         let base = scaled
-        if base.mantissa < 0, power.double != power.double.rounded() { throw MathTool.EvalError.domain }
+        if base.mantissa < 0 { throw MathTool.EvalError.domain }
         if let result = base.raised(to: power.double) { return MathValue(wide: result) }
-        return MathValue(failure: power.double * base.log10Magnitude > 0 ? .tooLarge : .tooSmall)
+        return MathValue(failure: power.double * base.log10Magnitude > 0 ? .tooLarge : .tooSmall, sign: 1)
+    }
+
+    private var isWhole: Bool { exact.map(ExactDecimal.isWhole) ?? (double == double.rounded()) }
+    private var isOdd: Bool { exact.map(ExactDecimal.isOdd) ?? (fmod(double, 2) != 0) }
+
+    /// This value to an out-of-range power; a huge power of known sign says which way the result goes.
+    private func raised(toOutOfRange power: MathValue, _ error: RangeError) -> MathValue {
+        guard error == .tooLarge, power.sign != 0 else { return MathValue(failure: error, sign: 0) }
+        if isZero || double == 1 { return self }
+        let grows = (scaled.log10Magnitude > 0) == (power.sign > 0)
+        return MathValue(failure: grows ? .tooLarge : .tooSmall, sign: 0)
+    }
+
+    /// The value after floor, ceil or round on its exact digits, if known.
+    func rounded(by function: String) -> MathValue? {
+        exact.flatMap { ExactDecimal.rounded($0, by: function) }.map { MathValue(exact: $0) }
+    }
+
+    /// The factorial of an out-of-range value: a domain error unless it is positive and huge.
+    func outOfRangeFactorial() throws -> MathValue {
+        guard rangeError == .tooLarge, sign >= 0 else { throw MathTool.EvalError.domain }
+        return MathValue(failure: .tooLarge, sign: 1)
     }
 
     /// `key` applied to an out-of-range value: abs, sqrt, log and ln have a result, anything else keeps the range error.
     func outOfRangeResult(of key: String) throws -> MathValue {
-        guard let wide else { return self }
-        if wide.mantissa < 0, ["sqrt", "log", "ln"].contains(key) { throw MathTool.EvalError.domain }
+        let large = rangeError == .tooLarge
+        if sign < 0, ["sqrt", "log", "ln"].contains(key) { throw MathTool.EvalError.domain }
+        if large, ["asin", "acos"].contains(key) { throw MathTool.EvalError.domain }
+        if key == "exp", large, sign < 0 { return MathValue(failure: .tooSmall, sign: 1) }
+        guard let wide else { return key == "abs" && sign < 0 ? negated : self }
         switch key {
         case "abs": return wide.mantissa < 0 ? negated : self
         case "sqrt": return try raised(to: MathValue(0.5))
         case "log": return MathValue(wide.log10Magnitude)
         case "ln": return MathValue(wide.log10Magnitude * M_LN10)
-        default: return MathValue(failure: double == 0 ? .tooSmall : .tooLarge)
+        default: return MathValue(failure: large ? .tooLarge : .tooSmall, sign: 0)
         }
     }
 }

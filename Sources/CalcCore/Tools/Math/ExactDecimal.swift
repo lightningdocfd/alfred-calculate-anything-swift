@@ -1,11 +1,15 @@
 import Foundation
 
-/// Decimal arithmetic that returns nil whenever 38 significant digits cannot hold the exact result.
+/// Decimal arithmetic that returns nil whenever a Decimal (at least 38 significant digits) cannot hold the exact result.
 enum ExactDecimal {
-    private static let maxDigits = 38
     private static let maxExponent = 60
+    /// Just under 2^128, the largest significand a Decimal holds.
+    private static let maxSignificand = 3.4e38
 
-    private static func digits(_ value: Decimal) -> Int { value.isZero ? 0 : "\(value.significand)".count }
+    /// The significand of `value` counted in units of 10^`low`.
+    private static func units(_ value: Decimal, _ low: Int) -> Double {
+        (Double("\(value.significand)") ?? .infinity) * pow(10, Double(value.exponent - low))
+    }
 
     private static func inRange(_ value: Decimal) -> Decimal? {
         !value.isNaN && abs(value.exponent) <= maxExponent ? value : nil
@@ -21,13 +25,13 @@ enum ExactDecimal {
     static func sum(_ lhs: Decimal, _ rhs: Decimal) -> Decimal? {
         if lhs.isZero { return rhs }
         if rhs.isZero { return lhs }
-        let top = max(digits(lhs) + lhs.exponent, digits(rhs) + rhs.exponent) + 1
-        return top - min(lhs.exponent, rhs.exponent) <= maxDigits ? inRange(lhs + rhs) : nil
+        let low = min(lhs.exponent, rhs.exponent)
+        return units(lhs, low) + units(rhs, low) < maxSignificand ? inRange(lhs + rhs) : nil
     }
 
     static func product(_ lhs: Decimal, _ rhs: Decimal) -> Decimal? {
         if lhs.isZero || rhs.isZero { return 0 }
-        guard digits(lhs) + digits(rhs) <= maxDigits, abs(lhs.exponent + rhs.exponent) <= maxExponent else { return nil }
+        guard units(lhs, lhs.exponent) * units(rhs, rhs.exponent) < maxSignificand, abs(lhs.exponent + rhs.exponent) <= maxExponent else { return nil }
         return inRange(lhs * rhs)
     }
 
@@ -55,7 +59,7 @@ enum ExactDecimal {
         if lhs.magnitude < rhs.magnitude { return lhs }
         // both sides as whole numbers over the smaller power of ten
         let low = min(lhs.exponent, rhs.exponent)
-        guard digits(lhs) + lhs.exponent - low <= maxDigits, digits(rhs) + rhs.exponent - low <= maxDigits else { return nil }
+        guard units(lhs, low) + units(rhs, low) < maxSignificand else { return nil }
         let dividend = Decimal(sign: .plus, exponent: -low, significand: lhs.magnitude)
         let divisor = Decimal(sign: .plus, exponent: -low, significand: rhs.magnitude)
         var quotient = dividend / divisor, whole = Decimal()
@@ -67,7 +71,22 @@ enum ExactDecimal {
         return rest.isZero ? 0 : Decimal(sign: lhs.sign, exponent: low, significand: rest)
     }
 
-    private static func isWhole(_ value: Decimal) -> Bool {
+    static func isOdd(_ value: Decimal) -> Bool { remainder(value.magnitude, 2) == 1 }
+
+    /// `value` after floor, ceil or round (half away from zero); nil for any other function name.
+    static func rounded(_ value: Decimal, by function: String) -> Decimal? {
+        var source = value.magnitude, whole = Decimal()
+        let negative = value < 0
+        switch function {
+        case "floor": NSDecimalRound(&whole, &source, 0, negative ? .up : .down)
+        case "ceil": NSDecimalRound(&whole, &source, 0, negative ? .down : .up)
+        case "round": NSDecimalRound(&whole, &source, 0, .plain)
+        default: return nil
+        }
+        return negative ? -whole : whole
+    }
+
+    static func isWhole(_ value: Decimal) -> Bool {
         var source = value, rounded = Decimal()
         NSDecimalRound(&rounded, &source, 0, .plain)
         return rounded == value

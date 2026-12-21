@@ -63,12 +63,15 @@ public struct FractionTool: Tool {
         guard q.count <= 200, let toks = Self.lex(q), !toks.isEmpty else { return nil }
         let fracLiterals = toks.filter { if case .frac = $0 { return true }; return false }.count
         guard explicit || fracLiterals >= 2 || (fracLiterals >= 1 && Self.hasMixed(toks)) else { return nil }
-        // a sum with a decimal or scientific-notation operand is math; a mixed number stays here, as the math tool cannot read it
-        if !explicit, !Self.hasMixed(toks), Self.isSumWithDecimal(toks) { return nil }
         let s = context.settings, str = context.strings
         do {
             var parser = Parser(toks: toks)
             let result = try parser.parseAll()
+            // a sum with a decimal or scientific-notation operand shows the plain number, with its fractions still grouped
+            if !explicit, !Self.hasMixed(toks), Self.isSumWithDecimal(toks) {
+                let shown = ToolSupport.show(result.value, s)
+                return [.value(title: shown, copy: shown, raw: ToolSupport.rawValue(result.value, s), strings: str)]
+            }
             return Self.rows(result, toks, wantsDecimalInput, s, str)
         } catch Fail.zero { return [ToolSupport.divisionByZero(str)] }
         catch Fail.overflow { return explicit ? [ToolSupport.invalidInput(str)] : nil }

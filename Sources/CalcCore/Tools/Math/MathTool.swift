@@ -32,14 +32,13 @@ public struct MathTool: Tool {
             let shown = ToolSupport.show(NSDecimalNumber(decimal: hex).doubleValue, context.settings)
             return [.value(title: shown, copy: shown, raw: NSDecimalNumber(decimal: hex).stringValue, strings: context.strings)]
         }
-        // from 1e13 up a Double no longer holds every typed cent
-        if let exact = result.exact, abs(value) >= 1e13, !ToolSupport.usesScientific(value, context.settings) {
-            let shown = NumberFormat.display(exact: exact, settings: context.settings)
-            let raw = NumberFormat.plain(exact: exact, decimals: max(10, context.settings.decimals))
-            return [.value(title: shown, copy: shown, raw: raw, strings: context.strings)]
+        var shown = ToolSupport.show(value, context.settings)
+        var raw = ToolSupport.rawValue(value, context.settings)
+        // digits a Double cannot hold come from the exact value; the raw copy turns plain only when scientific form would drop some
+        if let exact = result.exact, abs(value) >= 1e13, abs(value) < 1e38 {
+            if !ToolSupport.usesScientific(value, context.settings) { shown = NumberFormat.display(exact: exact, settings: context.settings) }
+            if Decimal(string: raw) != exact { raw = NumberFormat.plain(exact: exact, decimals: max(10, context.settings.decimals)) }
         }
-        let shown = ToolSupport.show(value, context.settings)
-        let raw = ToolSupport.rawValue(value, context.settings)
         return [.value(title: shown, copy: shown, raw: raw, strings: context.strings)]
     }
 
@@ -176,7 +175,8 @@ struct MathParser {
         pos += 1; sawOperation = true
         if let base, percentEndsTerm() { return Self.percentage(value, of: base) }
         if value.rangeError == nil { lastPercent = (pos, value.double) }
-        return value.percent()
+        // before * or / a tiny N keeps its value; before + or - it is 0
+        return value.percent(extended: !percentEndsTerm())
     }
 
     /// `value` percent of `base`; one that underflows is 0, so it leaves a sum unchanged.
@@ -209,7 +209,7 @@ struct MathParser {
         if peek() == "%", Self.percentFollows(chars, at: pos) { pos += 1; r = r.percent(extended: true) }
         switch c {
         case "*", "×":
-            if let percent = lastPercent, percent.end <= operatorPos, v.double == percent.raw / 100,
+            if let percent = lastPercent, percent.end <= operatorPos,
                chars[percent.end..<operatorPos].allSatisfy(\.isWhitespace) {
                 // N% * M multiplies before dividing by 100 so a tiny N survives
                 let direct = percent.raw * r.double / 100
@@ -297,11 +297,12 @@ struct MathParser {
     private static func apply(_ key: String, _ f: (Double) -> Double, to operand: MathValue) throws -> MathValue {
         if operand.rangeError != nil { return try operand.outOfRangeResult(of: key) }
         let arg = operand.double
+        if let whole = operand.rounded(by: key) { return whole }
         if key == "abs" { return arg < 0 ? operand.negated : operand }
         if ((key == "asin" || key == "acos") && abs(arg) > 1) || (key == "sqrt" && arg < 0) || ((key == "ln" || key == "log") && arg <= 0) { throw MathTool.EvalError.domain }
         let r = f(arg)
         // exp past the Double range is too large, or too small when it underflows to 0
-        if key == "exp", r.isInfinite || r == 0 { return MathValue(failure: r == 0 ? .tooSmall : .tooLarge) }
+        if key == "exp", r.isInfinite || r == 0 { return MathValue(failure: r == 0 ? .tooSmall : .tooLarge, sign: 1) }
         return MathValue(try snapTrigNoise(key, arg, r))
     }
 
@@ -322,9 +323,9 @@ struct MathParser {
     @inline(never)
     private static func factorial(_ operand: MathValue) throws -> MathValue {
         let n = operand.double
-        guard operand.rangeError == nil else { return operand }
+        guard operand.rangeError == nil else { return try operand.outOfRangeFactorial() }
         guard n >= 0, n == n.rounded() else { throw MathTool.EvalError.domain }
-        guard n <= 3000 else { return MathValue(failure: .tooLarge) }
+        guard n <= 3000 else { return MathValue(failure: .tooLarge, sign: 1) }
         if n < 2 { return MathValue(1) }
         if n <= 170 { return MathValue((2...Int(n)).reduce(1.0) { $0 * Double($1) }) }
         return MathValue(wide: (2...Int(n)).reduce(WideNumber(1)) { $0 * WideNumber(Double($1)) })
@@ -369,13 +370,14 @@ struct MathParser {
         while pos < chars.count, chars[pos].isASCII, chars[pos].isNumber || chars[pos] == "." || chars[pos] == "," {
             text.append(chars[pos]); pos += 1
         }
-        guard text.contains(where: { $0.isNumber }), let mantissa = NumberFormat.parse(text, settings: settings) else { throw MathTool.EvalError.syntax }
+        guard text.contains(where: { $0.isNumber }), let mantissa = NumberFormat.parse(text, settings: settings),
+              let digits = NumberFormat.normalizedDigits(text, settings: settings) else { throw MathTool.EvalError.syntax }
         let exact = NumberFormat.exactDecimal(text, settings: settings)
         guard let exponent = scientificExponent() else { return MathValue(typed: mantissa, exact: exact) }
         sawOperation = true
-        if let scaled = NumberFormat.parse(text + "e\(exponent)", settings: settings), scaled != 0 || mantissa == 0 {
+        if let scaled = NumberFormat.parse(text + "e\(exponent)", settings: settings), scaled != 0 || !digits.contains(where: { $0.isNumber && $0 != "0" }) {
             return MathValue(typed: scaled, exact: exact.flatMap { ExactDecimal.scaled($0, power: exponent) })
         }
-        return MathValue(wide: WideNumber(mantissa, exponent: exponent))
+        return MathValue(wide: WideNumber(digits: digits, exponent: exponent))
     }
 }
