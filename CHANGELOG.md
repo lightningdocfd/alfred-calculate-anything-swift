@@ -2,6 +2,8 @@
 
 ### Unreleased
 
+- Fixed: a postfix `%` after an out-of-range literal scales its exponent (`1e300 * 1e-400%` is 1e-102, `1e-300 / 1e-400%` is 1e+102), an implicit `(2)` may follow it (`1e300 * (1e-400)(2)` is 2e-100), and a large mantissa folds into the exponent first (`1e300 * 10000000000e-400` is 1e-90)
+- Fixed: `%` on an integer typed past 2^53 uses its typed digits (`9007199254740993 % 2` is 1); `1e-323% of 1e308 + 0` keeps 9.88e-18 instead of 0
 - Fixed: converting a typed ISO date and time keeps the clock-change note (`2026-03-08T02:30:00 in tokyo` says 02:30 does not exist); `time tomorrow in bogussville` says "Unknown time zone" as a typed date does; date validation uses the parser's ISO grammar, so `2026-02-29T12:00.5Z` is "Enter a valid date"
 - Fixed: tip, interest and pricing queries accept the `a$`, `c$` and `ca$` dollar prefixes in any case (`a$100 plus 8% tax` is Total 108, `tip C$100 at 15%` is Total 115)
 - Fixed: VAT checks only the rows it shows (`vat 1e308 - 100%` is 5e+307 instead of invalid input); inclusive VAT is amount × rate / (100 + rate), so `vat 1e15 incl 1e-15%` contains 0.01 instead of 0; `vat -0+vat 21%` is the same as `vat 0+vat 21%`

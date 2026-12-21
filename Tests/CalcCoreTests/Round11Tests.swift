@@ -45,8 +45,8 @@ final class Round11Tests: XCTestCase {
 
     func testModuloAfterWideLiteralAndPercentSuffix() {
         XCTAssertEqual(round2Run("1e300 * 1e-400 % 7").first?.title, "1e-100")
-        XCTAssertEqual(round2Run("1e300 * 1e-400%").first?.subtitle, "Result is too small")
-        XCTAssertEqual(round2Run("1e300 * 1e-400% + 1").first?.subtitle, "Result is too small")
+        XCTAssertEqual(round2Run("1e300 * 1e-400%").first?.title, "1e-102")
+        XCTAssertEqual(round2Run("1e300 * 1e-400% + 1").first?.title, "1")
     }
 
     func testSpacedMinusInFractionDivision() {

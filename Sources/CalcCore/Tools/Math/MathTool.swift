@@ -74,6 +74,8 @@ struct MathParser {
     private var inExponent = false
     private var loneHex: (start: Int, end: Int, value: Int64)?
     private var wideLiteral: WideLiteral?
+    private var exactInteger: (end: Int, value: UInt64)?
+    private var lastPercent: (end: Int, raw: Double)?
     private static let maxDepth = 64
 
     init(_ chars: [Character], settings: Settings) { self.chars = chars; self.settings = settings }
@@ -179,10 +181,13 @@ struct MathParser {
         guard peek() == "%" else { return value }
         if let base, Self.percentFollows(chars, at: pos) {
             pos += 1; sawOperation = true
-            return percentEndsTerm() ? value / 100 * base : value / 100
+            if percentEndsTerm() { return value / 100 * base }
+            lastPercent = (pos, value)
+            return value / 100
         }
         if base == nil, percentThenOperator() {
             pos += 1; sawOperation = true
+            lastPercent = (pos, value)
             return value / 100
         }
         return value
@@ -207,6 +212,8 @@ struct MathParser {
     /// Consumes the operator `c` and its right operand, returning `v` combined with it; kept out of line so `term` keeps a small stack frame.
     @inline(never)
     private mutating func applyOperator(_ c: Character, to v: Double) throws -> Double {
+        let operatorPos = pos
+        let typedLeft = exactInteger
         pos += 1; sawOperation = true
         let divides = c == "/" || c == "÷"
         var r: Double
@@ -221,14 +228,31 @@ struct MathParser {
         }
         if "*/×÷%".contains(c), peek() == "%", Self.percentFollows(chars, at: pos) { pos += 1; r /= 100 }
         switch c {
-        case "*", "×": return try Self.finite(v * r, v, r)
+        case "*", "×":
+            if let percent = lastPercent, percent.end <= operatorPos, v == percent.raw / 100,
+               chars[percent.end..<operatorPos].allSatisfy(\.isWhitespace) {
+                // N% * M multiplies before dividing by 100 so a tiny N survives
+                let direct = percent.raw * r / 100
+                if direct.isFinite, direct != 0 { return direct }
+            }
+            return try Self.finite(v * r, v, r)
         case "/", "÷":
             if r == 0 { throw MathTool.EvalError.divisionByZero }
             return try Self.finite(v / r, v, r)
         default:
             if r == 0 { throw MathTool.EvalError.divisionByZero }
+            if let typed = typedIntegerRemainder(v, r, typed: typedLeft, operatorPos: operatorPos) { return typed }
             return MathRemainder.remainder(v, r)
         }
+    }
+
+    /// The remainder of an integer literal typed past 2^53, taken on its typed digits rather than the rounded Double.
+    private func typedIntegerRemainder(_ v: Double, _ r: Double, typed: (end: Int, value: UInt64)?, operatorPos: Int) -> Double? {
+        guard let typed, typed.end <= operatorPos, abs(v) == Double(typed.value),
+              chars[typed.end..<operatorPos].allSatisfy(\.isWhitespace),
+              r == r.rounded(), abs(r) >= 1, abs(r) < 1.8e19 else { return nil }
+        let rem = Double(typed.value % UInt64(abs(r)))
+        return v < 0 ? -rem : rem
     }
 
     /// The product or quotient with an out-of-range literal right operand, from its mantissa and exponent.
@@ -381,6 +405,7 @@ struct MathParser {
         while pos < chars.count, chars[pos].isASCII, chars[pos].isNumber || chars[pos] == "." || chars[pos] == "," {
             text.append(chars[pos]); pos += 1
         }
+        let digitsEnd = pos
         guard text.contains(where: { $0.isNumber }), var v = NumberFormat.parse(text, settings: settings) else { throw MathTool.EvalError.syntax }
         if let exp = scientificExponent() {
             // a mantissa that parses but overflows with its exponent is out of range, not a typo
@@ -395,6 +420,9 @@ struct MathParser {
            pos + 1 >= chars.count || !chars[pos + 1].isLetter {
             v *= mult; pos += 1; sawOperation = true
         }
+        if pos == digitsEnd, text.allSatisfy({ $0.isASCII && $0.isNumber }), let typed = UInt64(text), Double(typed) != Double(typed + 1) || typed > 1 << 53 {
+            exactInteger = (pos, typed)
+        } else { exactInteger = nil }
         // a constant or function glued to the number ("2pi", "2sin(0)") binds tighter than * and /, but is not part of an exponent
         if !inExponent, pos < chars.count, !chars[pos].isWhitespace, chars[pos].isLetter || chars[pos] == "π", startsImplicitOperand(chars[pos]) {
             sawOperation = true

@@ -27,10 +27,24 @@ extension MathParser {
             guard end < chars.count, chars[end] == ")" else { return nil }
             end += 1
         }
+        // a postfix % after the literal moves its exponent down two places
+        var percent = false
+        var next = end
+        while next < chars.count, chars[next].isWhitespace { next += 1 }
+        if next < chars.count, chars[next] == "%", Self.percentFollows(chars, at: next) { percent = true; end = next + 1 }
         guard Self.endsOperand(chars, at: end) else { return nil }
         if value == 0 { return (0, end) }
-        let ratio = divides ? value / literal.mantissa : value * literal.mantissa
-        let power = divides ? -literal.exponent : literal.exponent
+        var mantissa = literal.mantissa
+        var power = divides ? -literal.exponent : literal.exponent
+        if percent { power += divides ? 2 : -2 }
+        var ratio = divides ? value / mantissa : value * mantissa
+        if !ratio.isFinite || ratio == 0 {
+            // fold the mantissa's own power of ten into the exponent so the significands never overflow or underflow
+            let k = Int(floor(log10(abs(mantissa))))
+            mantissa /= pow(10, Double(k))
+            power += divides ? -k : k
+            ratio = divides ? value / mantissa : value * mantissa
+        }
         let magnitude = log10(abs(ratio)) + Double(power)
         if magnitude > 310 { throw MathTool.EvalError.tooLarge }
         if magnitude < -330 { throw MathTool.EvalError.tooSmall }
@@ -53,6 +67,6 @@ extension MathParser {
         guard index < chars.count else { return true }
         if chars[index] == "*", index + 1 < chars.count, chars[index + 1] == "*" { return false }
         if chars[index] == "%" { return !percentFollows(chars, at: index) }
-        return "+-*/×÷)".contains(chars[index])
+        return "+-*/×÷)(".contains(chars[index])
     }
 }
