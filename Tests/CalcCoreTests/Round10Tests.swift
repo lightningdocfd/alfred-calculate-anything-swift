@@ -7,7 +7,7 @@ final class Round10NumberTests: XCTestCase {
         XCTAssertEqual(NumberFormat.plain(.leastNonzeroMagnitude, decimals: 2), "0")
         XCTAssertEqual(NumberFormat.plain(-.leastNonzeroMagnitude, decimals: 12), "0")
         XCTAssertEqual(NumberFormat.plain(1e-320, decimals: 2), "0")
-        XCTAssertFalse(round2Run("1e-320 m to m").isEmpty)
+        XCTAssertEqual(round2Run("1e-320 m to m").first?.title, "9.999888672e-321 m")
         var tiny = Settings(); tiny.vatPercentage = 1e-323
         XCTAssertEqual(round2Run("vat 100", tiny).first?.title, "VAT of 100 = 9.881312917e-324")
     }
@@ -80,7 +80,7 @@ final class Round10FractionTests: XCTestCase {
         XCTAssertEqual(first("frac 120e-3")?.title, "3/25")
         XCTAssertEqual(first("frac 0e-30")?.title, "0")
         XCTAssertEqual(first("frac 1e-19")?.title, "Invalid input")
-        XCTAssertEqual(first("frac 1.5e-18")?.title, "Invalid input")
+        XCTAssertEqual(first("frac 1.5e-18")?.title, "3/2000000000000000000")
     }
 }
 

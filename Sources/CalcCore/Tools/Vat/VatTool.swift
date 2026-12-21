@@ -63,12 +63,13 @@ public struct VatTool: Tool {
             guard let v = NumberFormat.parse(r, settings: context.settings), v.isFinite, v > -100, v <= 1_000 else { return [ToolSupport.invalidInput(str)] }
             p = v
         }
-        let scaled = amount * p / 100
-        let vat = scaled.isFinite ? scaled : amount * (p / 100)
+        let product = amount * p
+        let vat = product.isFinite ? product / 100 : amount * (p / 100)
         let plus = amount + vat
         let minus = amount / (1 + p / 100)
         // an amount that includes VAT contains rate / (100 + rate) of it
-        let shownVat = mode == .inclusive ? amount * (p / (100 + p)) : vat
+        let inclusiveVat = product.isFinite ? product / (100 + p) : amount * (p / (100 + p))
+        let shownVat = mode == .inclusive ? inclusiveVat : vat
         // only the rows the query shows must be finite
         let shown: [Double] = switch mode {
         case .plus: [plus]

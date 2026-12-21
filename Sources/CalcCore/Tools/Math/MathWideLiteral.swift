@@ -9,13 +9,26 @@ struct WideLiteral {
 }
 
 extension MathParser {
-    /// `value` times or divided by the out-of-range literal that is the whole right operand, or nil when it is not.
+    /// The scaled result and the end of its right operand, if that operand is an out-of-range literal.
     func wideScaled(
         _ value: Double, by literal: WideLiteral?, divides: Bool, operandStart: Int, chars: [Character]
-    ) throws -> Double? {
-        guard let literal, literal.start == operandStart, value.isFinite else { return nil }
-        guard Self.endsOperand(chars, at: literal.end) else { return nil }
-        if value == 0 { return 0 }
+    ) throws -> (value: Double, end: Int)? {
+        guard let literal, value.isFinite, operandStart <= literal.start else { return nil }
+        let prefix = chars[operandStart]
+        var start = operandStart
+        if "+-(".contains(prefix) {
+            start += 1
+            while start < chars.count, chars[start].isWhitespace { start += 1 }
+        }
+        guard literal.start == start else { return nil }
+        var end = literal.end
+        if prefix == "(" {
+            while end < chars.count, chars[end].isWhitespace { end += 1 }
+            guard end < chars.count, chars[end] == ")" else { return nil }
+            end += 1
+        }
+        guard Self.endsOperand(chars, at: end) else { return nil }
+        if value == 0 { return (0, end) }
         let ratio = divides ? value / literal.mantissa : value * literal.mantissa
         let power = divides ? -literal.exponent : literal.exponent
         let magnitude = log10(abs(ratio)) + Double(power)
@@ -30,15 +43,16 @@ extension MathParser {
         }
         if result.isInfinite { throw MathTool.EvalError.tooLarge }
         if result == 0 { throw MathTool.EvalError.tooSmall }
-        return result
+        return (prefix == "-" ? -result : result, end)
     }
 
-    /// True when nothing that binds tighter than * and / follows position `end`: end of input, + - * / × ÷ or ")".
+    /// True when nothing that binds tighter than * and / follows position `end`.
     private static func endsOperand(_ chars: [Character], at end: Int) -> Bool {
         var index = end
         while index < chars.count, chars[index].isWhitespace { index += 1 }
         guard index < chars.count else { return true }
         if chars[index] == "*", index + 1 < chars.count, chars[index + 1] == "*" { return false }
+        if chars[index] == "%" { return !percentFollows(chars, at: index) }
         return "+-*/×÷)".contains(chars[index])
     }
 }

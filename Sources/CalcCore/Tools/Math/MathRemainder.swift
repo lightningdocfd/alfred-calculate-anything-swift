@@ -37,6 +37,7 @@ enum MathRemainder {
     /// dividend % divisor for positive operands, or nil when the scaled modulus does not fit 64 bits.
     private static func exactRemainder(_ dividend: Double, _ divisor: Double) -> Double? {
         guard let top = exactReading(dividend), let bottom = exactReading(divisor) else { return nil }
+        if top.shift > 0, bottom.shift > 0 { return dividend.truncatingRemainder(dividingBy: divisor) }
         guard bottom.shift == 0, bottom.significand > 0 else { return nil }
         // both sides over the smaller power of ten: (top · 10^k) mod (bottom · 10^j), scaled back by that power
         let low = min(top.power, bottom.power)

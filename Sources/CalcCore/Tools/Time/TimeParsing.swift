@@ -290,13 +290,14 @@ struct DateParser {
     }
 
     /// ISO 8601 date with optional time, fraction and offset; groups are year, month, day, hour, minute, second, fraction, offset.
-    static let isoPattern = #"([0-9]{4})-([0-9]{2})-([0-9]{2})(?:[t ]\s*([0-9]{1,2}):([0-9]{2})(?::([0-9]{2}))?(\.[0-9]+)?\s*(z|[+-][0-9]{2}(?::?[0-9]{2})?)?)?"#
+    static let isoPattern = #"([0-9]{4})-([0-9]{2})-([0-9]{2})(?:[t ]\s*([0-9]{1,2}):([0-9]{2})(?::([0-9]{2}))?([.,][0-9]+)?\s*(z|[+-][0-9]{2}(?::?[0-9]{2})?)?)?"#
 
     func parseAbsolute(_ s: String, explicit: Bool) -> ParsedDate? {
         // ISO 8601 with optional time, fraction and offset
         if let g = ToolSupport.match(Self.isoPattern, in: s) {
             guard let y = Int(g[0]), let mo = Int(g[1]), let d = Int(g[2]) else { return nil }
             let hasTime = !g[3].isEmpty
+            if g[5].isEmpty, g[6].hasPrefix(",") { return nil }
             let h = Int(g[3]) ?? 0, mi = Int(g[4]) ?? 0, sec = Int(g[5]) ?? 0
             var z = zone
             if g[7] == "z" {
@@ -309,7 +310,9 @@ struct DateParser {
                 z = fixed
             }
             guard var date = makeDate(y, mo, d, h, mi, sec, in: z) else { return nil }
-            if !g[6].isEmpty, let frac = Double("0" + g[6]) { date = date.addingTimeInterval(frac) }
+            if !g[6].isEmpty, let frac = Double("0." + g[6].dropFirst()) {
+                date = date.addingTimeInterval(frac * (g[5].isEmpty ? 60 : 1))
+            }
             var parsed = ParsedDate(date: date, hasTime: hasTime)
             if g[7].isEmpty { parsed.wall = (y, mo, d, h, mi) }
             return parsed

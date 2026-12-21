@@ -49,10 +49,10 @@ public struct TimeTool: Tool {
         let explicit = q0 == "time" || q0.hasPrefix("time ")
         guard q0.count <= Self.maxQueryLength else { return explicit ? [invalid(x)] : nil }
 
-        if let r = zoneQuery(q0, x) { return r }
         let q = explicit ? String(q0.dropFirst(4)).trimmingCharacters(in: .whitespaces) : q0
-        if q.isEmpty || q == "now" { return dateRows(x.now, isNow: true, x) }
         if let r = timestampQuery(q, explicit: explicit, x) { return r }
+        if let r = zoneQuery(q0, x) { return r }
+        if q.isEmpty || q == "now" { return dateRows(x.now, isNow: true, x) }
         if Self.impossibleDatePart(q, slashes: explicit) { return [invalid(x)] }
         if let base = x.parser.arithmeticBase(q), !base.isEmpty, Self.impossibleDatePart(base, slashes: explicit) { return [invalid(x)] }
         if let r = boundaryQuery(q, x) { return r }

@@ -12,7 +12,7 @@
 - Fixed: multiplying or dividing by a typed number outside the Double range gives the in-range result (`1e-300 / 1e-400` is 1e+100, `1e300 * 1e-400` is 1e-100) and otherwise labels the result's own range; an out-of-range left operand (`1e-400 * 1e300`) is still too small
 - Fixed: modulo reads each operand on its own, typed digits for a typed number and the exact value for a long computed one (`1e23 % 1000000000000001` is 999,999,900,000,001, `2^64 % 0.7` is 0.6)
 - Fixed: a subnormal result or setting no longer crashes the workflow (`1e-320 m to m`, `vat 100` with `vat_percentage=1e-323`)
-- Changed: math nesting is capped at 62 parentheses or function calls (was about 98) so a debug build no longer runs out of stack at the cap
+- Changed: the math parser caps recursion at 62 usable nesting levels (limit 64), counting parentheses, function calls, `^` chains, and unary signs, to keep debug builds within the stack limit
 - Added: a relative day converts to time zones as a typed date does (`tomorrow in tokyo` is this time tomorrow, `monday in tokyo` is Monday's midnight in your zone, shown in Tokyo)
 - Fixed: an ISO date that does not exist shows "Enter a valid date" with fractional seconds or an offset too (`2026-02-29T12:00:00Z`, `2026-02-29T12:00:00.5+02:00`)
 - Fixed: interest, tip and pricing queries accept the newer currency signs (`₽1000 at 5% for 10 years`, `1000 ₽ plus 8% tax`, `₹`, `₩`, `₺`, `₪`, `₦`, `₴`, `₱`, `₡`) and `rub`

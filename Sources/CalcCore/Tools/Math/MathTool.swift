@@ -122,7 +122,7 @@ struct MathParser {
     }
 
     /// True when the "%" at `pos` is a postfix percent rather than modulo: nothing that starts an operand follows it.
-    private func percentFollows() -> Bool {
+    static func percentFollows(_ chars: [Character], at pos: Int) -> Bool {
         guard pos < chars.count, chars[pos] == "%" else { return false }
         var i = pos + 1
         while i < chars.count, chars[i].isWhitespace { i += 1 }
@@ -141,7 +141,7 @@ struct MathParser {
 
     /// True when the leading "N%" at `pos` is followed by a binary operator: "20% + 100" means 0.2 + 100.
     private func percentThenOperator() -> Bool {
-        guard percentFollows() else { return false }
+        guard Self.percentFollows(chars, at: pos) else { return false }
         var i = pos + 1
         while i < chars.count, chars[i].isWhitespace { i += 1 }
         return i < chars.count && "+-*/×÷()%".contains(chars[i])
@@ -177,7 +177,7 @@ struct MathParser {
     @inline(never)
     private mutating func percentSuffix(_ value: Double, base: Double?) -> Double {
         guard peek() == "%" else { return value }
-        if let base, percentFollows() {
+        if let base, Self.percentFollows(chars, at: pos) {
             pos += 1; sawOperation = true
             return percentEndsTerm() ? value / 100 * base : value / 100
         }
@@ -219,7 +219,7 @@ struct MathParser {
             guard divides else { throw error }
             throw error == .tooLarge ? MathTool.EvalError.tooSmall : MathTool.EvalError.tooLarge
         }
-        if "*/×÷%".contains(c), peek() == "%", percentFollows() { pos += 1; r /= 100 }
+        if "*/×÷%".contains(c), peek() == "%", Self.percentFollows(chars, at: pos) { pos += 1; r /= 100 }
         switch c {
         case "*", "×": return try Self.finite(v * r, v, r)
         case "/", "÷":
@@ -232,8 +232,10 @@ struct MathParser {
     }
 
     /// The product or quotient with an out-of-range literal right operand, from its mantissa and exponent.
-    private func scaledByWideLiteral(_ v: Double, divides: Bool, operandStart: Int) throws -> Double? {
-        try wideScaled(v, by: wideLiteral, divides: divides, operandStart: operandStart, chars: chars)
+    private mutating func scaledByWideLiteral(_ v: Double, divides: Bool, operandStart: Int) throws -> Double? {
+        guard let scaled = try wideScaled(v, by: wideLiteral, divides: divides, operandStart: operandStart, chars: chars) else { return nil }
+        pos = scaled.end
+        return scaled.value
     }
 
     /// True when `c` (already past whitespace) starts a factor that follows another with no operator: "(", a letter or π.
