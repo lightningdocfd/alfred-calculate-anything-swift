@@ -289,9 +289,12 @@ struct DateParser {
         return parseAbsolute(s, explicit: explicit)
     }
 
+    /// ISO 8601 date with optional time, fraction and offset; groups are year, month, day, hour, minute, second, fraction, offset.
+    static let isoPattern = #"([0-9]{4})-([0-9]{2})-([0-9]{2})(?:[t ]\s*([0-9]{1,2}):([0-9]{2})(?::([0-9]{2}))?(\.[0-9]+)?\s*(z|[+-][0-9]{2}(?::?[0-9]{2})?)?)?"#
+
     func parseAbsolute(_ s: String, explicit: Bool) -> ParsedDate? {
         // ISO 8601 with optional time, fraction and offset
-        if let g = ToolSupport.match(#"([0-9]{4})-([0-9]{2})-([0-9]{2})(?:[t ]\s*([0-9]{1,2}):([0-9]{2})(?::([0-9]{2}))?(\.[0-9]+)?\s*(z|[+-][0-9]{2}(?::?[0-9]{2})?)?)?"#, in: s) {
+        if let g = ToolSupport.match(Self.isoPattern, in: s) {
             guard let y = Int(g[0]), let mo = Int(g[1]), let d = Int(g[2]) else { return nil }
             let hasTime = !g[3].isEmpty
             let h = Int(g[3]) ?? 0, mi = Int(g[4]) ?? 0, sec = Int(g[5]) ?? 0

@@ -138,8 +138,7 @@ public struct TimeTool: Tool {
     private static func impossibleDate(_ text: String, slashes: Bool) -> Bool {
         let s = text.trimmingCharacters(in: .whitespaces).lowercased()
         func bad(_ y: Int?, _ m: Int, _ d: Int) -> Bool { !(1...12).contains(m) || d < 1 || d > TimeCal.daysInMonth(y ?? 2000, m) }
-        let iso = #"([0-9]{4})-([0-9]{2})-([0-9]{2})(?:[t ]\s*[0-9]{1,2}:[0-9]{2}(?::[0-9]{2}(?:[.,][0-9]+)?)?\s*(?:z|[+-][0-9]{2}(?::?[0-9]{2})?)?)?"#
-        if let g = ToolSupport.match(iso, in: s), let y = Int(g[0]), let m = Int(g[1]), let d = Int(g[2]) { return bad(y, m, d) }
+        if let g = ToolSupport.match(DateParser.isoPattern, in: s), let y = Int(g[0]), let m = Int(g[1]), let d = Int(g[2]) { return bad(y, m, d) }
         if slashes, let g = ToolSupport.match(#"([0-9]{1,2})([/.-])([0-9]{1,2})\2([0-9]{4})"#, in: s),
            let a = Int(g[0]), let b = Int(g[2]), let y = Int(g[3]) { return bad(y, b, a) && bad(y, a, b) }
         let ord = #"(?:st|nd|rd|th)?"#, year = #"(?:,?\s*([0-9]{4}))?"#
@@ -588,10 +587,12 @@ public struct TimeTool: Tool {
                   Self.targetNames(right).allSatisfy({ x.parser.parse($0, explicit: true) == nil }) {
             // "2026-03-01 in tokyo": that date's midnight here, shown in each target zone; "jan 1 to christmas" stays a difference
             instant = p.date
-        } else if Self.targetNames(right).allSatisfy({ ZoneResolver.resolve($0) != nil && x.parser.parse($0, explicit: true) == nil }),
+        } else if Self.targetNames(right).allSatisfy({ x.parser.parse($0, explicit: true) == nil }),
                   let p = x.parser.parse(left, explicit: true) {
-            // "tomorrow in tokyo", "monday in tokyo": a relative day shown in each target zone; "halloween to christmas" stays a difference
+            // "tomorrow in tokyo", "2026-03-08T02:30 in tokyo": that instant shown in each target zone, with any clock-change note;
+            // "halloween to christmas" stays a difference and an unknown target is reported by `convert`
             instant = p.date
+            srcNote = wallNote(p, x)
         } else {
             let zonesOnly = Self.targetNames(right).allSatisfy { ZoneResolver.resolve($0) != nil }
             return zonesOnly && Self.impossibleDatePart(left, slashes: true) ? [invalid(x)] : nil
