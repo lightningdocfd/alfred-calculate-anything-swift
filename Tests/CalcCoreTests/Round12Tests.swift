@@ -37,3 +37,14 @@ final class Round12Tests: XCTestCase {
         XCTAssertEqual(title("50% of 80"), "40")
     }
 }
+
+final class Round12ReviewTests: XCTestCase {
+    func testRemainderOfUInt64MaxDoesNotTrap() {
+        XCTAssertEqual(round2Run("18446744073709551615 % 10").first?.title, "5")
+        XCTAssertEqual(round2Run("-18446744073709551615 % 10").first?.title, "-5")
+    }
+
+    func testRoundedRightOperandSkipsExactPath() {
+        XCTAssertEqual(round2Run("9007199254740993 % 9007199254740993").first?.title, "0")
+    }
+}

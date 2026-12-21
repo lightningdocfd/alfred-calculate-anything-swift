@@ -250,7 +250,7 @@ struct MathParser {
     private func typedIntegerRemainder(_ v: Double, _ r: Double, typed: (end: Int, value: UInt64)?, operatorPos: Int) -> Double? {
         guard let typed, typed.end <= operatorPos, abs(v) == Double(typed.value),
               chars[typed.end..<operatorPos].allSatisfy(\.isWhitespace),
-              r == r.rounded(), abs(r) >= 1, abs(r) < 1.8e19 else { return nil }
+              r == r.rounded(), abs(r) >= 1, abs(r) < 9007199254740992 else { return nil }
         let rem = Double(typed.value % UInt64(abs(r)))
         return v < 0 ? -rem : rem
     }
@@ -420,7 +420,7 @@ struct MathParser {
            pos + 1 >= chars.count || !chars[pos + 1].isLetter {
             v *= mult; pos += 1; sawOperation = true
         }
-        if pos == digitsEnd, text.allSatisfy({ $0.isASCII && $0.isNumber }), let typed = UInt64(text), Double(typed) != Double(typed + 1) || typed > 1 << 53 {
+        if pos == digitsEnd, text.allSatisfy({ $0.isASCII && $0.isNumber }), let typed = UInt64(text), typed > 1 << 53 {
             exactInteger = (pos, typed)
         } else { exactInteger = nil }
         // a constant or function glued to the number ("2pi", "2sin(0)") binds tighter than * and /, but is not part of an exponent
