@@ -36,9 +36,12 @@ public struct DataStorageTool: Tool {
         return u
     }()
 
-    /// Resolves one side. With bytes (the default) any `b` symbol is bytes; with bits a lower-case `b` is bits and `B` bytes.
+    /// The IEC bit symbols, read as bits in exactly this case whatever the setting.
+    private static let iecBitSymbols: Set<String> = ["Kib", "Mib", "Gib", "Tib", "Pib", "Eib"]
+
+    /// Resolves one side. `Kib` to `Eib` are bits; with bytes (the default) any other `b` symbol is bytes; with bits a lower-case `b` is bits and `B` bytes.
     private static func resolve(_ key: String, trueBits: Bool) -> Unit? {
-        guard trueBits else { return units[key.lowercased()] }
+        guard trueBits || iecBitSymbols.contains(key) else { return units[key.lowercased()] }
         if key.hasSuffix("b"), let bits = units[key.lowercased().dropLast() + "bit"] { return bits }
         return units[key.lowercased()]
     }

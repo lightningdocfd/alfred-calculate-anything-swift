@@ -144,7 +144,7 @@ final class Round8SettingsTests: XCTestCase {
         XCTAssertEqual(data("8 kb to kB"), "8 kB")
         XCTAssertEqual(data("8 Mb to MB"), "8 MB")
         XCTAssertEqual(data("1 Gb to mb"), "1,000 MB")
-        XCTAssertEqual(data("1 Mib to B"), "1,048,576 B")
+        XCTAssertEqual(data("1 Mib to B"), "131,072 B")
         XCTAssertEqual(data("8 mbit to MB"), "1 MB")
         XCTAssertEqual(data("10 gb to mb"), "10,000 MB")
     }

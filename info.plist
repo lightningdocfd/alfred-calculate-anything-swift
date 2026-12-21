@@ -4667,7 +4667,7 @@ Source and docs: see the repository README.</string>
 				</array>
 			</dict>
 			<key>description</key>
-			<string>How a small b in a data size (b, kb, Mb) is read; rates such as Mb/s are always bits</string>
+			<string>How a small b in a data size (b, kb, Mb) is read; Kib, Mib, Gib and rates such as Mb/s are always bits</string>
 			<key>label</key>
 			<string>Small b in sizes</string>
 			<key>type</key>
