@@ -156,4 +156,13 @@ final class Round9TimeTests: XCTestCase {
         XCTAssertEqual(time("2026-02-28T12:00:00Z")?.first?.valid, true)
         XCTAssertEqual(time("2026-02-28T12:00:00.5+02:00")?.first?.valid, true)
     }
+
+    func testRelativeDayInZone() {
+        XCTAssertEqual(time("tomorrow in tokyo")?.first?.title, "00:22 JST (Mon 21 Dec)")
+        XCTAssertEqual(time("monday in tokyo")?.first?.title, "14:00 JST (Mon 21 Dec)")
+        XCTAssertEqual(time("today to utc")?.first?.title, "05:00 UTC (Sat 19 Dec)")
+        XCTAssertNil(time("cat in tokyo"))
+        XCTAssertNil(time("5 days in tokyo"))
+        XCTAssertTrue(isInvalidDate(time("feb 30 in tokyo")))
+    }
 }

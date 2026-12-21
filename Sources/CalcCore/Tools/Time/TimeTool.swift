@@ -588,6 +588,10 @@ public struct TimeTool: Tool {
                   Self.targetNames(right).allSatisfy({ x.parser.parse($0, explicit: true) == nil }) {
             // "2026-03-01 in tokyo": that date's midnight here, shown in each target zone; "jan 1 to christmas" stays a difference
             instant = p.date
+        } else if Self.targetNames(right).allSatisfy({ ZoneResolver.resolve($0) != nil && x.parser.parse($0, explicit: true) == nil }),
+                  let p = x.parser.parse(left, explicit: true) {
+            // "tomorrow in tokyo", "monday in tokyo": a relative day shown in each target zone; "halloween to christmas" stays a difference
+            instant = p.date
         } else {
             let zonesOnly = Self.targetNames(right).allSatisfy { ZoneResolver.resolve($0) != nil }
             return zonesOnly && Self.impossibleDatePart(left, slashes: true) ? [invalid(x)] : nil
