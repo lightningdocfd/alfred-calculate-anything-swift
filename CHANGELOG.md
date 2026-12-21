@@ -1,5 +1,10 @@
 # Changelog
 
+### Unreleased
+
+- Fixed: the package compiles with Swift toolchains older than 6.4, which lack the async `Result` initializer
+- Changed: the packaged binary is stripped of symbols before signing, for a smaller download
+
 ### 5.0.3
 
 - Fixed: a postfix `%` after an out-of-range literal scales its exponent (`1e300 * 1e-400%` is 1e-102, `1e-300 / 1e-400%` is 1e+102), an implicit `(2)` may follow it (`1e300 * (1e-400)(2)` is 2e-100), and a large mantissa folds into the exponent first (`1e300 * 10000000000e-400` is 1e-90)

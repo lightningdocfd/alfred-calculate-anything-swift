@@ -1,5 +1,10 @@
 import Foundation
 
+/// The outcome of an async throwing call; the standard `Result` initializer for this is missing before Swift 6.4.
+private func captured<T: Sendable>(_ operation: @Sendable () async throws -> T) async -> Result<T, Error> {
+    do { return .success(try await operation()) } catch { return .failure(error) }
+}
+
 /// Coin conversions such as "1 btc to usd", "1000 doge btc" or a bare "btc".
 public struct CryptoTool: Tool {
     public let name = "crypto"
@@ -27,8 +32,8 @@ public struct CryptoTool: Tool {
         for u in units where u.isCrypto && !coins.contains(u.code) { coins.append(u.code) }
         let fiatUnits = units.filter { !$0.isCrypto && $0.code != "USD" }
         let coinList = coins
-        async let cryptoResult = Result { try await provider.cryptoRates(symbols: coinList) }
-        async let fiatResult: Result<RateTable, Error>? = fiatUnits.isEmpty ? nil : Result { try await provider.fiatRates() }
+        async let cryptoResult = captured { try await provider.cryptoRates(symbols: coinList) }
+        async let fiatResult: Result<RateTable, Error>? = fiatUnits.isEmpty ? nil : captured { try await provider.fiatRates() }
         let (cr, fr) = await (cryptoResult, fiatResult)
         let crypto: RateTable
         do { crypto = try cr.get() } catch { return ConversionRows.errorRow(error, context: context) }

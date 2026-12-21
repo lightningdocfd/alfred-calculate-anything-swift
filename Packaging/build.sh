@@ -21,6 +21,8 @@ print -r -- "${INFO}"
 [[ "${INFO}" == *arm64* && "${INFO}" == *x86_64* ]] || { print -u2 "binary is not universal"; exit 1; }
 
 cp "${BIN}" "${STAGE}/calc"
+# Symbols are removed before signing, which stripping would otherwise invalidate.
+strip "${STAGE}/calc"
 cp "${ROOT}/info.plist" "${STAGE}/info.plist"
 cp "${ROOT}/icon.png" "${STAGE}/icon.png"
 
