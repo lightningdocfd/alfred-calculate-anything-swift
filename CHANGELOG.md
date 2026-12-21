@@ -5,6 +5,7 @@
 - Fixed: the package compiles with Swift toolchains older than 6.4, which lack the async `Result` initializer
 - Changed: the packaged binary is stripped of symbols before signing, for a smaller download
 - Changed: `Kib`, `Mib`, `Gib`, `Tib`, `Pib` and `Eib` in exactly that case are bits even with `size_b_unit=bytes` (`1 Gib to MiB` is 128 MiB, `1 Gib to Mib` is 1,024 Mibit); other spellings such as `gib` and `Gb` are unchanged
+- Fixed: a sum of fractions with a decimal or scientific-notation operand is math, not a fraction query (`1e5 + 1/2 + 1/3` is 100,000.83)
 
 ### 5.0.3
 

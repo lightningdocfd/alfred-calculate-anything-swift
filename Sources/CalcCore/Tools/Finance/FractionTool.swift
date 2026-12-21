@@ -63,6 +63,8 @@ public struct FractionTool: Tool {
         guard q.count <= 200, let toks = Self.lex(q), !toks.isEmpty else { return nil }
         let fracLiterals = toks.filter { if case .frac = $0 { return true }; return false }.count
         guard explicit || fracLiterals >= 2 || (fracLiterals >= 1 && Self.hasMixed(toks)) else { return nil }
+        // a sum with a decimal or scientific-notation operand is math; a mixed number stays here, as the math tool cannot read it
+        if !explicit, !Self.hasMixed(toks), Self.isSumWithDecimal(toks) { return nil }
         let s = context.settings, str = context.strings
         do {
             var parser = Parser(toks: toks)
@@ -112,6 +114,16 @@ public struct FractionTool: Tool {
     private static func hasMixed(_ t: [Tok]) -> Bool {
         for i in 0..<max(t.count - 1, 0) { if case .int = t[i], case .frac = t[i + 1] { return true } }
         return false
+    }
+
+    /// True when the tokens hold a decimal or scientific-notation number and a binary + or -.
+    private static func isSumWithDecimal(_ toks: [Tok]) -> Bool {
+        let hasDecimal = toks.contains { if case .dec = $0 { return true }; return $0 == .overflow }
+        return hasDecimal && zip(toks, toks.dropFirst()).contains { left, right in
+            guard right == .op("+") || right == .op("-") else { return false }
+            if case .op = left { return false }
+            return left != .open
+        }
     }
 
     /// Splits into numbers, adjacent "a/b" fraction literals (no spaces), operators and parentheses; nil on anything else.

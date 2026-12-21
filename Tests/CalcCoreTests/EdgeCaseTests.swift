@@ -26,4 +26,17 @@ final class EdgeCaseTests: XCTestCase {
             ("1 gb to mb", "1,000 MB"), ("1 Gb to MB", "1,000 MB"), ("8 kb to kB", "8 kB"), ("8 Mb to MB", "8 MB"), ("8 b to B", "8 B"),
         ])
     }
+
+    // MARK: fractions
+
+    func testSumWithDecimalOperandIsMath() {
+        check([("1e5 + 1/2 + 1/3", "100,000.83"), ("1/2 + 1/3 - 1.5", "-0.67"), ("1/2 + 1/3 + 1e-1", "0.93")])
+    }
+
+    func testFractionSumsStayFractions() {
+        check([
+            ("1/2 + 1/3", "5/6"), ("1 1/2 + 1/3", "11/6"), ("1 + 1/2", "1.5"), ("1 1/2 + 0.5", "2"),
+            ("frac 1.5 + 1/2 + 1/3", "7/3"), ("1/2 * 1/3 * 1.5", "1/4"), ("-1/2 + 1/3", "-1/6"),
+        ])
+    }
 }
