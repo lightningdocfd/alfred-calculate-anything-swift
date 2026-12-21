@@ -73,7 +73,7 @@ struct MathParser {
     private var depth = 0
     private var inExponent = false
     private var loneHex: (start: Int, end: Int, value: Int64)?
-    private static let maxDepth = 100
+    private static let maxDepth = 64
 
     init(_ chars: [Character], settings: Settings) { self.chars = chars; self.settings = settings }
 

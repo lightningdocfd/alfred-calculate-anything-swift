@@ -2,6 +2,8 @@
 
 ### Unreleased
 
+- Fixed: a subnormal result or setting no longer crashes the workflow (`1e-320 m to m`, `vat 100` with `vat_percentage=1e-323`)
+- Changed: math nesting is capped at 62 parentheses or function calls (was about 98) so a debug build no longer runs out of stack at the cap
 - Added: a relative day converts to time zones as a typed date does (`tomorrow in tokyo` is this time tomorrow, `monday in tokyo` is Monday's midnight in your zone, shown in Tokyo)
 - Fixed: an ISO date that does not exist shows "Enter a valid date" with fractional seconds or an offset too (`2026-02-29T12:00:00Z`, `2026-02-29T12:00:00.5+02:00`)
 - Fixed: interest, tip and pricing queries accept the newer currency signs (`₽1000 at 5% for 10 years`, `1000 ₽ plus 8% tax`, `₹`, `₩`, `₺`, `₪`, `₦`, `₴`, `₱`, `₡`) and `rub`
