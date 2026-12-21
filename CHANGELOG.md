@@ -2,6 +2,7 @@
 
 ### Unreleased
 
+- Fixed: large results no longer show decimal places finer than Double precision (`1e15/7` shows 142,857,142,857,142.8 instead of a made-up .84)
 - Fixed: modulo of whole numbers whose digits run past 15 significant figures uses the exact value (`2^64 % 10` is 6, `2^60 % 7` is 1); typed values such as `1e23 % 3` still use their decimal digits
 - Fixed: a result that underflows to 0 is "Invalid input" with "Result is too small" (`10^-400`, `exp(-1000)`, `1e-200 * 1e-200`, `1 + 2^-2000`), and dividing by one is "Result is too large" (`1 / 1e-1000`, `1/0.1^400`) instead of "Cannot divide by zero"; a sum that overflows is "Result is too large" (`1e308+1e308`, so `1 / (1e308+1e308)` is too small instead of 0), and a NaN result is plain "Invalid input"
 - Added: CI runs `Tests/golden/compare.sh` against the release binary and `Packaging/build.sh`; `compare.sh` takes an already built binary in `CALC_BIN`
