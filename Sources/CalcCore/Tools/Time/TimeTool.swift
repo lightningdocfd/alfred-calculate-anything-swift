@@ -134,11 +134,11 @@ public struct TimeTool: Tool {
         return wallClockNote(p.date, requested: (w.h, w.mi, 0), day: day, zone: ResolvedZone(zone: x.zone), x)
     }
 
-    /// True for a whole calendar date whose month or day does not exist: "2026-02-30", "feb 30", "29/02/2026" when `slashes`.
+    /// True for a whole calendar date whose month or day does not exist: "2026-02-30", "2026-02-29T12:00:00.5Z", "feb 30", "29/02/2026" when `slashes`.
     private static func impossibleDate(_ text: String, slashes: Bool) -> Bool {
         let s = text.trimmingCharacters(in: .whitespaces).lowercased()
         func bad(_ y: Int?, _ m: Int, _ d: Int) -> Bool { !(1...12).contains(m) || d < 1 || d > TimeCal.daysInMonth(y ?? 2000, m) }
-        let iso = #"([0-9]{4})-([0-9]{2})-([0-9]{2})(?:[t ]\s*[0-9]{1,2}:[0-9]{2}(?::[0-9]{2})?)?"#
+        let iso = #"([0-9]{4})-([0-9]{2})-([0-9]{2})(?:[t ]\s*[0-9]{1,2}:[0-9]{2}(?::[0-9]{2}(?:[.,][0-9]+)?)?\s*(?:z|[+-][0-9]{2}(?::?[0-9]{2})?)?)?"#
         if let g = ToolSupport.match(iso, in: s), let y = Int(g[0]), let m = Int(g[1]), let d = Int(g[2]) { return bad(y, m, d) }
         if slashes, let g = ToolSupport.match(#"([0-9]{1,2})([/.-])([0-9]{1,2})\2([0-9]{4})"#, in: s),
            let a = Int(g[0]), let b = Int(g[2]), let y = Int(g[3]) { return bad(y, b, a) && bad(y, a, b) }

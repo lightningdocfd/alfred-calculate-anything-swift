@@ -2,6 +2,7 @@
 
 ### Unreleased
 
+- Fixed: an ISO date that does not exist shows "Enter a valid date" with fractional seconds or an offset too (`2026-02-29T12:00:00Z`, `2026-02-29T12:00:00.5+02:00`)
 - Fixed: interest, tip and pricing queries accept the newer currency signs (`₽1000 at 5% for 10 years`, `1000 ₽ plus 8% tax`, `₹`, `₩`, `₺`, `₪`, `₦`, `₴`, `₱`, `₡`) and `rub`
 - Changed: for `vat 121 incl 21%` (and `inc`, `incl.`) the middle row is the VAT the amount contains (`VAT of 121 = 21`) instead of VAT added on top (25.41); `excl` is unchanged
 - Fixed: `inc.` reads as inclusive (`vat 100 inc. 21%`, `100 inc. vat 21%`); `vat -0` is the same as `vat 0` instead of invalid input
