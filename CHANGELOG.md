@@ -2,6 +2,7 @@
 
 ### Unreleased
 
+- Fixed: `N% of M` multiplies before dividing by 100, so a tiny percent of a huge amount keeps its value (`1e-323% of 1e308` is about 9.88e-18 instead of 0)
 - Fixed: fraction exponents cancel trailing zeros first (`frac 10e-19` and `frac 1.0e-18` are 1/1000000000000000000, `frac 0e-30` is 0) instead of invalid input
 - Fixed: a signed fraction or mixed number in a spaced division is a fraction query (`1/2 / -1/4` is -2 instead of -0.125, `10 / -2 1/2` is -4 instead of nothing)
 - Fixed: an implicit product that underflows or overflows reports "Result is too small" or "too large" (`1e-200(1e-200)`) instead of 0

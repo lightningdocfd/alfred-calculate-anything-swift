@@ -21,7 +21,7 @@ public struct PercentageTool: Tool {
 
         // N% of M
         if let g = ToolSupport.match("(?:what(?: is|'s|s) |calculate )?\(sn) ?% ?(?:of|in) \(sn)", in: q),
-           let p = num(g[0]), let a = num(g[1]) { return plain(p / 100 * a) }
+           let p = num(g[0]), let a = num(g[1]) { return plain(Self.percentOf(p, a)) }
 
         // N +/- P%
         if let g = ToolSupport.match("\(sn) ?(\\+|plus|-|minus) ?\(sn) ?%", in: q),
@@ -62,7 +62,7 @@ public struct PercentageTool: Tool {
         return nil
     }
 
-    /// P percent of A, dividing first when the product would overflow ("1e308 + 10%").
+    /// P percent of A: the product over 100 ("1e-323% of 1e308"), or dividing first when the product would overflow ("1e308 + 10%").
     private static func percentOf(_ p: Double, _ a: Double) -> Double {
         let v = a * p / 100
         return v.isFinite ? v : a * (p / 100)
