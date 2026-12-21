@@ -38,7 +38,7 @@ extension RatesService {
     func withDeadline<T: Sendable>(_ seconds: Double, _ op: @escaping @Sendable () async -> T) async -> T? {
         await withTaskGroup(of: T?.self) { group in
             group.addTask { await op() }
-            group.addTask { try? await Task.sleep(nanoseconds: UInt64(max(seconds, 0) * 1e9)); return nil }
+            group.addTask { try? await Task.sleep(nanoseconds: Self.nanos(seconds)); return nil }
             let first = await group.next() ?? nil
             group.cancelAll()
             return first
