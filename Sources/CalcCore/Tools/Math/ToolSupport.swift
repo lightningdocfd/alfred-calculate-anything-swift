@@ -6,8 +6,8 @@ enum ToolSupport {
     static let number = #"(?:\d+(?:[.,]\d+)*|[.,]\d+)(?:[eE][-+]?\d+)?"#
     static let signedNumber = "-?" + number
 
-    /// Single-character currency symbols and common lower-case ISO codes.
-    static let currencyPattern = #"[$€£¥₹₩₺₪₦₴₱₡₽]|\b(?:usd|eur|gbp|jpy|cad|aud|chf|cny|inr|sek|nok|dkk|mxn|brl|rub)\b"#
+    /// The A$, C$ and CA$ dollar prefixes, single-character currency symbols and common lower-case ISO codes.
+    static let currencyPattern = #"(?i:\b(?:ca|a|c)\$)|[$€£¥₹₩₺₪₦₴₱₡₽]|\b(?:usd|eur|gbp|jpy|cad|aud|chf|cny|inr|sek|nok|dkk|mxn|brl|rub)\b"#
 
     /// Replaces currency symbols and common ISO codes with spaces.
     static func stripCurrency(_ text: String) -> String {
