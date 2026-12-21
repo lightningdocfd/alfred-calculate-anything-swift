@@ -29,7 +29,7 @@ public struct MathTool: Tool {
             return parser.sawOperation ? [Self.outOfRange(context.strings, large: false)] : nil
         } catch { return nil }
         guard parser.sawOperation else { return nil }
-        guard value.isFinite else { return [Self.outOfRange(context.strings, large: true)] }
+        guard value.isFinite else { return [Self.nonFinite(value, context.strings)] }
         let exact = Self.exactHexSum(query)
         let shown = ToolSupport.show(exact.map { NSDecimalNumber(decimal: $0).doubleValue } ?? value, context.settings)
         let raw = exact.map { NSDecimalNumber(decimal: $0).stringValue } ?? ToolSupport.rawValue(value, context.settings)
@@ -41,6 +41,11 @@ public struct MathTool: Tool {
         .error(ToolSupport.tr(strings, "error_math_domain", "Invalid input"),
                subtitle: large ? ToolSupport.tr(strings, "error_too_large", "Result is too large")
                                : ToolSupport.tr(strings, "error_too_small", "Result is too small"))
+    }
+
+    /// The error for a non-finite result.
+    static func nonFinite(_ value: Double, _ strings: Strings) -> AlfredItem {
+        value.isNaN ? .error(ToolSupport.tr(strings, "error_math_domain", "Invalid input")) : outOfRange(strings, large: true)
     }
 
     /// The exact integer when the whole query is hex literals joined by + or - ("0x20000000000000 + 0x1"), else nil.
@@ -111,7 +116,8 @@ struct MathParser {
         if let a = exact, let b = exactHex(from: start) {
             exact = c == "+" ? a + Decimal(b) : a - Decimal(b)
         } else { exact = nil }
-        return exact.map { NSDecimalNumber(decimal: $0).doubleValue } ?? (c == "+" ? v + r : v - r)
+        if let exact { return NSDecimalNumber(decimal: exact).doubleValue }
+        return try Self.finite(c == "+" ? v + r : v - r, v, r, sum: true)
     }
 
     /// True when the "%" at `pos` is a postfix percent rather than modulo: nothing that starts an operand follows it.
@@ -214,11 +220,11 @@ struct MathParser {
         }
     }
 
-    /// Remainder: whole numbers up to 2^53 use the exact float remainder; others are computed in Decimal on shortest round-trip digits so 0.3 % 0.1 is 0 and 1e15 % 0.3 is 0.1.
+    /// Remainder: whole numbers up to 2^53, or whose shortest digits exceed 15 significant figures, use the exact float remainder; others are computed in Decimal on shortest round-trip digits so 0.3 % 0.1 is 0 and 1e15 % 0.3 is 0.1.
     private static func remainder(_ v: Double, _ r: Double) -> Double {
         let rem = v.truncatingRemainder(dividingBy: r)
         let exactLimit = 9_007_199_254_740_992.0
-        if v == v.rounded(), r == r.rounded(), abs(v) <= exactLimit, abs(r) <= exactLimit { return rem }
+        if v == v.rounded(), r == r.rounded(), (abs(v) <= exactLimit && abs(r) <= exactLimit) || longDigits(v) || longDigits(r) { return rem }
         if v == 0 { return 0 }
         guard let dv = decimal15(abs(v)), let dr = decimal15(abs(r)), dv / dr < Decimal(sign: .plus, exponent: 27, significand: 1) else {
             return modularRemainder(abs(v), abs(r)).map { v < 0 ? -$0 : $0 } ?? rem
@@ -262,6 +268,12 @@ struct MathParser {
         while digits.count > 1, digits.hasSuffix("0") { digits.removeLast(); exp += 1 }
         guard let m = UInt64(digits) else { return nil }
         return (m, exp)
+    }
+
+    /// True when the shortest round-trip digits of `x` have more than 15 significant figures, so its decimal reading is not what was typed.
+    private static func longDigits(_ x: Double) -> Bool {
+        guard x != 0, let (m, _) = decimalDigits(abs(x)) else { return false }
+        return m >= 1_000_000_000_000_000
     }
 
     /// `x` as the Decimal of its shortest round-trip digits, or nil outside Decimal's comfortable range.
@@ -308,17 +320,20 @@ struct MathParser {
         return base
     }
 
-    /// base ^ e; NaN is a domain error, an overflow to infinity is too large and 0 to a negative power divides by zero.
+    /// base ^ e; NaN is a domain error, an overflow to infinity is too large, an underflow to 0 too small and 0 to a negative power divides by zero.
     private static func checkedPower(_ base: Double, _ e: Double) throws -> Double {
         if base == 0, e < 0 { throw MathTool.EvalError.divisionByZero }
         let r = pow(base, e)
         if r.isNaN { throw MathTool.EvalError.domain }
+        if r == 0, base != 0, base.isFinite, e.isFinite { throw MathTool.EvalError.tooSmall }
         return try finite(r, base, e)
     }
 
-    /// `r`, or too large when finite operands overflowed to infinity.
-    private static func finite(_ r: Double, _ a: Double, _ b: Double) throws -> Double {
-        if r.isInfinite, a.isFinite, b.isFinite { throw MathTool.EvalError.tooLarge }
+    /// `r`, or too large when finite operands overflowed to infinity; a product or quotient of non-zero finite operands that underflowed to 0 is too small.
+    private static func finite(_ r: Double, _ a: Double, _ b: Double, sum: Bool = false) throws -> Double {
+        guard a.isFinite, b.isFinite else { return r }
+        if r.isInfinite { throw MathTool.EvalError.tooLarge }
+        if !sum, r == 0, a != 0, b != 0 { throw MathTool.EvalError.tooSmall }
         return r
     }
 
@@ -351,7 +366,10 @@ struct MathParser {
             guard peek() == ")" else { throw MathTool.EvalError.syntax }
             pos += 1; sawOperation = true
             if ((key == "asin" || key == "acos") && abs(arg) > 1) || (key == "sqrt" && arg < 0) || ((key == "ln" || key == "log") && arg <= 0) { throw MathTool.EvalError.domain }
-            return try Self.snapTrigNoise(key, arg, f(arg))
+            let r = f(arg)
+            // exp past the Double range is too large, or too small when it underflows to 0
+            if key == "exp", arg.isFinite, r.isInfinite || r == 0 { throw r == 0 ? MathTool.EvalError.tooSmall : MathTool.EvalError.tooLarge }
+            return try Self.snapTrigNoise(key, arg, r)
         }
         throw MathTool.EvalError.syntax
     }
@@ -410,6 +428,8 @@ struct MathParser {
         if let exp = scientificExponent() {
             // a mantissa that parses but overflows with its exponent is out of range, not a typo
             guard let scaled = NumberFormat.parse(text + "e\(exp)", settings: settings) else { sawOperation = true; throw MathTool.EvalError.tooLarge }
+            // a non-zero mantissa that underflows to 0 with its exponent is too small to represent
+            if scaled == 0, v != 0 { sawOperation = true; throw MathTool.EvalError.tooSmall }
             v = scaled; sawOperation = true
         }
         if pos < chars.count, let mult = Self.suffixes[chars[pos]],
