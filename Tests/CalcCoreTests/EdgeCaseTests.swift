@@ -141,6 +141,43 @@ final class EdgeCaseTests: XCTestCase {
         XCTAssertEqual(round2Run("1e5 + 1/2 + 1/3").count, 1)
     }
 
+    func testFractionOperandsGroupWhenTheSumLeavesInt64() {
+        check([
+            ("1/2 / 1/4 + 1e-20", "2"), ("1e-20 + 1/2 / 1/4", "2"), ("1/2 / 1/4 - 1e-20", "2"), ("1/2 ÷ 1/4 + 1e-20", "2"),
+            ("1/2 x 1/3 + 1e20", "1e+20"), ("1/2 x 1/3 + 1e-20", "0.17"), ("1/2 × 1/3 + 1e-20", "0.17"), ("(1/2 + 1/4) x 2/1 + 1e-20", "1.5"),
+            ("1 1/2 / 1/4 + 1e-20", "6"), ("6 / 1 1/2 + 1e-20", "4"), ("-1 1/2 / 1/4 + 1e-20", "-6"), ("1 1/2 x 2 + 1e-20", "3"),
+            ("1/2 / -1/4 + 1e20", "1e+20"), ("1/2 / -1/4 + 1e-20", "-2"), ("-1/2 / 1/4 + 1e-20", "-2"),
+            ("1/2 / 1/4 * 1e20", "2e+20"), ("1/2 / 1/4 + 1e20 - 1e20", "2"),
+        ])
+        XCTAssertEqual(round2Run("1/2 / 1/4 + 1e400").first?.subtitle, "Result is too large")
+        XCTAssertEqual(title("1/2 / 1/4 + 1,5e-20", ["decimal_separator": ","]), "2")
+        XCTAssertEqual(title("1/2 x 1/3 + 0,00000000000000000001", ["decimal_separator": ","]), "0,17")
+    }
+
+    func testFractionOperandsGroupNextToLongLiterals() {
+        check([
+            ("1/2 / 1/4 + 0.00000000000000000001", "2"), ("1/2 / 1/4 + 1.0000000000000001", "3"), ("1/2 / 1/4 + 1234567890123456789 - 1234567890123456789", "2"),
+            ("1/2 x 1/3 + 100000000000000000000", "1e+20"), ("1/2 / 1/4 + 1234567890123456789e-40", "2"),
+            ("1/2 / 1/20000000000000000000 + 1", "1e+19"), ("1/2 / 10000000000000000/20000000000000000 + 1", "2"),
+            ("10000000000000000 1/2 / 1/4 + 1", "4e+16"),
+        ])
+        XCTAssertTrue(round2Run("frac 1234567890123456789/3").isEmpty)
+    }
+
+    func testZeroDenominatorsNextToExtremeTerms() {
+        for query in ["1/2 / 1/0 + 1e-20", "1e20 + 1/2 / 1/0", "1e-20 + 1/2 / 0/4", "1e20 + 1/0 x 1/2", "1e20 + 1 1/0 / 1/2", "1/2 / 1/0 + 1234567890123456789"] {
+            XCTAssertEqual(title(query), "Cannot divide by zero", query)
+        }
+    }
+
+    func testGroupingKeepsOtherMathReadings() {
+        check([
+            ("1/2 + 1/3", "5/6"), ("1 1/2 / 2", "3/4"), ("1/2 / 1/4", "2"), ("100/7*7", "100"),
+            ("1e-20 + 1/2 ** 1/1", "0.5"), ("1e-20 + 1/2.5 + 1/2", "0.9"), ("1e-20 + 2(1/2) + 1/4", "1.25"),
+        ])
+        for query in ["1e20 1/2 + 1/3", "1e20 + 1/2 1/3", "1e20 + 1/2 x 1/3 x", "1e20 + (1/2 x 1/3"] { XCTAssertTrue(round2Run(query).isEmpty, query) }
+    }
+
     func testRoundingFunctionsUseExactDigits() {
         check([
             ("floor(0.9999999999999999 + 0.00000000000000005)", "0"), ("ceil(1 + 0.00000000000000005)", "2"),

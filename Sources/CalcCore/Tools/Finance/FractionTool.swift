@@ -40,7 +40,17 @@ public struct FractionTool: Tool {
         }
     }
 
-    private enum Tok: Equatable { case int(Int), dec(Int, Int), frac(Int, Int), op(Character), open, close, overflow }
+    private enum Tok: Equatable {
+        case int(Int), dec(Int, Int), frac(Int, Int), op(Character), open, close, overflow
+        /// An integer, a decimal or a fraction literal with more digits than the exact parser takes.
+        case wideInt, wideDec, wideFrac
+
+        var isInt: Bool { if case .int = self { return true }; return self == .wideInt }
+        var isFrac: Bool { if case .frac = self { return true }; return self == .wideFrac }
+        var isWide: Bool { self == .wideInt || self == .wideDec || self == .wideFrac }
+        var isOperator: Bool { if case .op = self { return true }; return false }
+    }
+    private struct Lexeme { let tok: Tok, text: String }
     private enum Fail: Error { case bad, zero, overflow }
 
     public func evaluate(_ query: String, context: Context) async -> [AlfredItem]? {
@@ -60,8 +70,10 @@ public struct FractionTool: Tool {
             guard !q.contains(".") else { return nil }   // "." is a thousands separator here; leave it to the math tool
             q = q.replacingOccurrences(of: ",", with: ".")
         }
-        guard q.count <= 200, let toks = Self.lex(q), !toks.isEmpty else { return nil }
-        let fracLiterals = toks.filter { if case .frac = $0 { return true }; return false }.count
+        guard q.count <= 200, let lexemes = Self.lex(q), !lexemes.isEmpty else { return nil }
+        let toks = lexemes.map(\.tok)
+        if explicit, toks.contains(where: \.isWide) { return nil }
+        let fracLiterals = toks.filter(\.isFrac).count
         guard explicit || fracLiterals >= 2 || (fracLiterals >= 1 && Self.hasMixed(toks)) else { return nil }
         let s = context.settings, str = context.strings
         do {
@@ -74,8 +86,40 @@ public struct FractionTool: Tool {
             }
             return Self.rows(result, toks, wantsDecimalInput, s, str)
         } catch Fail.zero { return [ToolSupport.divisionByZero(str)] }
-        catch Fail.overflow { return explicit ? [ToolSupport.invalidInput(str)] : nil }
+        catch Fail.overflow {
+            if explicit { return [ToolSupport.invalidInput(str)] }
+            // without a division between terms, an "x" or a mixed number, the math tool reads the query the same way ungrouped
+            guard q.contains(" x ") || toks.contains(.op("/")) || Self.hasMixed(toks) else { return nil }
+            return Self.groupedMathText(lexemes, s).flatMap { MathTool().result(for: $0, context: context) }
+        }
         catch { return nil }
+    }
+
+    /// The query for the math tool with every fraction and mixed number in parentheses and `x` as `*`; nil when it is not in the fraction grammar.
+    private static func groupedMathText(_ lexemes: [Lexeme], _ s: Settings) -> String? {
+        var out = "", previous: Tok?
+        for (i, lexeme) in lexemes.enumerated() {
+            let tok = lexeme.tok
+            let afterOperand = previous.map { !$0.isOperator && $0 != .open } ?? false
+            let completesMixed = tok.isFrac && (previous?.isInt ?? false)
+            switch tok {
+            case .op(let o):
+                guard afterOperand || o == "-" else { return nil }
+                out.append(o)
+            case .close:
+                guard afterOperand else { return nil }
+                out.append(")")
+            default:
+                guard !afterOperand || completesMixed else { return nil }
+                if tok == .open { out.append("(") }
+                else if completesMixed { out += "+\(lexeme.text))" }
+                else if tok.isFrac { out += "(\(lexeme.text))" }
+                else if tok.isInt, i + 1 < lexemes.count, lexemes[i + 1].tok.isFrac { out += "(\(lexeme.text)" }
+                else { out += lexeme.text }
+            }
+            previous = tok
+        }
+        return s.decimalSeparator == "," ? out.replacingOccurrences(of: ".", with: ",") : out
     }
 
     private static func rows(_ f: Frac, _ toks: [Tok], _ decimalInput: Bool, _ s: Settings, _ str: Strings) -> [AlfredItem] {
@@ -115,7 +159,7 @@ public struct FractionTool: Tool {
     }
 
     private static func hasMixed(_ t: [Tok]) -> Bool {
-        for i in 0..<max(t.count - 1, 0) { if case .int = t[i], case .frac = t[i + 1] { return true } }
+        for i in 0..<max(t.count - 1, 0) where t[i].isInt && t[i + 1].isFrac { return true }
         return false
     }
 
@@ -130,9 +174,10 @@ public struct FractionTool: Tool {
     }
 
     /// Splits into numbers, adjacent "a/b" fraction literals (no spaces), operators and parentheses; nil on anything else.
-    private static func lex(_ q: String) -> [Tok]? {
+    private static func lex(_ q: String) -> [Lexeme]? {
         let c = Array(q)
-        var i = 0, out: [Tok] = []
+        var i = 0, start = 0, out: [Lexeme] = []
+        func emit(_ tok: Tok) { out.append(Lexeme(tok: tok, text: String(c[start..<i]))) }
         func digits() -> String { var t = ""; while i < c.count, c[i].isASCII, c[i].isNumber { t.append(c[i]); i += 1 }; return t }
         // a trailing "e-5" scales n/d by a power of ten; a result past Int is an overflow token
         func exponent(_ n: Int, _ d: Int) -> Tok? {
@@ -165,29 +210,35 @@ public struct FractionTool: Tool {
         while i < c.count {
             let ch = c[i]
             if ch == " " { i += 1; continue }
+            start = i
             if ch.isASCII, ch.isNumber || ch == "." {
                 let whole = digits()
                 if i < c.count, c[i] == "." {
                     i += 1
                     let frac = digits()
-                    guard !(whole.isEmpty && frac.isEmpty), (whole + frac).drop(while: { $0 == "0" }).count <= 15, frac.count <= 18, let n = Int(whole + frac), let d = Int("1" + String(repeating: "0", count: frac.count)) else { return nil }
-                    out.append(exponent(n, d) ?? .dec(n, d)); continue
+                    guard !(whole.isEmpty && frac.isEmpty) else { return nil }
+                    guard (whole + frac).drop(while: { $0 == "0" }).count <= 15, frac.count <= 18, let n = Int(whole + frac), let d = Int("1" + String(repeating: "0", count: frac.count)) else {
+                        _ = exponent(1, 1)
+                        emit(.wideDec); continue
+                    }
+                    let tok = exponent(n, d) ?? .dec(n, d)
+                    emit(tok); continue
                 }
-                guard let n = Int(whole), whole.count <= 15 else { return nil }
-                if let scaled = exponent(n, 1) { out.append(scaled); continue }
+                let n = whole.count <= 15 ? Int(whole) : nil
+                if let scaled = exponent(n ?? 1, 1) { emit(n == nil ? .wideDec : scaled); continue }
                 if i + 1 < c.count, c[i] == "/", c[i + 1].isASCII, c[i + 1].isNumber {
                     i += 1
-                    guard let d = Int(digits()) else { return nil }
+                    let d = Int(digits())
                     if i + 1 < c.count, c[i] == "/", c[i + 1].isASCII, c[i + 1].isNumber { return nil }   // a date such as 1/2/2026
-                    out.append(.frac(n, d))
-                } else { out.append(.int(n)) }
+                    if let n, let d { emit(.frac(n, d)) } else { emit(.wideFrac) }
+                } else { emit(n.map { .int($0) } ?? .wideInt) }
                 continue
             }
             switch ch {
             case "x" where !(i > 0 && c[i - 1] == " " && i + 1 < c.count && c[i + 1] == " "): return nil   // "0x10" is not a product
-            case "+", "-", "*", "x", "×", "÷", "/": out.append(.op(ch == "x" || ch == "×" ? "*" : ch == "÷" ? "/" : ch))
-            case "(": out.append(.open)
-            case ")": out.append(.close)
+            case "+", "-", "*", "x", "×", "÷", "/": emit(.op(ch == "x" || ch == "×" ? "*" : ch == "÷" ? "/" : ch))
+            case "(": emit(.open)
+            case ")": emit(.close)
             default: return nil
             }
             i += 1
@@ -247,6 +298,7 @@ public struct FractionTool: Tool {
             let t = toks[pos]; pos += 1
             switch t {
             case .int(let n):
+                if pos < toks.count, toks[pos] == .wideFrac { throw Fail.overflow }
                 if pos < toks.count, case .frac(let a, let b) = toks[pos] {
                     pos += 1
                     guard b != 0 else { throw Fail.zero }
@@ -257,7 +309,7 @@ public struct FractionTool: Tool {
                 guard let f = Frac(n, 1) else { throw Fail.overflow }
                 return f
             case .dec(let n, let d): guard let f = Frac(n, d) else { throw Fail.overflow }; return f
-            case .overflow: throw Fail.overflow
+            case .overflow, .wideInt, .wideDec, .wideFrac: throw Fail.overflow
             case .frac(let a, let b): guard b != 0 else { throw Fail.zero }; guard let f = Frac(a, b) else { throw Fail.overflow }; return f
             case .open:
                 depth += 1; defer { depth -= 1 }
