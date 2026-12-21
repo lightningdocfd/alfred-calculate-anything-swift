@@ -21,7 +21,7 @@ public enum NumberFormat {
     public static func plain(_ value: Double, decimals: Int) -> String {
         var d = min(max(decimals, 0), 12)
         // no decimal places finer than the rounding error (half the gap between adjacent Doubles) at this magnitude
-        if value.isFinite, value != 0 { d = min(d, max(0, Int(floor(-log10(value.ulp / 2))))) }
+        if value.isFinite, value != 0 { d = min(d, max(0, Int(floor(log10(2.0) - log10(value.ulp))))) }
         var s: String
         // 15 significant digits drop binary float noise such as -6995.039999999999; from 1e13 up only when that keeps the cents
         let snapped = value.isFinite ? (Double(String(format: "%.14e", value)) ?? value) : value
