@@ -2,6 +2,7 @@
 
 ### Unreleased
 
+- Fixed: fraction exponents cancel trailing zeros first (`frac 10e-19` and `frac 1.0e-18` are 1/1000000000000000000, `frac 0e-30` is 0) instead of invalid input
 - Fixed: a signed fraction or mixed number in a spaced division is a fraction query (`1/2 / -1/4` is -2 instead of -0.125, `10 / -2 1/2` is -4 instead of nothing)
 - Fixed: an implicit product that underflows or overflows reports "Result is too small" or "too large" (`1e-200(1e-200)`) instead of 0
 - Fixed: multiplying or dividing by a typed number outside the Double range gives the in-range result (`1e-300 / 1e-400` is 1e+100, `1e300 * 1e-400` is 1e-100) and otherwise labels the result's own range; an out-of-range left operand (`1e-400 * 1e300`) is still too small

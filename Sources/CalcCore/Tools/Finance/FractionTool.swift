@@ -128,9 +128,15 @@ public struct FractionTool: Tool {
             while j < c.count, c[j].isASCII, c[j].isNumber { j += 1 }
             guard j > start else { return nil }
             if j - start > 4 { i = j; return .overflow }
-            guard let e = Int(String(c[start..<j])) else { return nil }
+            guard var e = Int(String(c[start..<j])) else { return nil }
             i = j
             var (num, den) = (n, d)
+            // zero stays zero; powers of ten already in the numerator or denominator cancel against the exponent first
+            if num == 0 { e = 0 }
+            while e > 0, negative ? num != 0 && num % 10 == 0 : den % 10 == 0 {
+                if negative { num /= 10 } else { den /= 10 }
+                e -= 1
+            }
             for _ in 0..<e {
                 let (v, o) = negative ? den.multipliedReportingOverflow(by: 10) : num.multipliedReportingOverflow(by: 10)
                 if o { return .overflow }
