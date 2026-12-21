@@ -2,6 +2,7 @@
 
 ### Unreleased
 
+- Fixed: modulo reads each operand on its own, typed digits for a typed number and the exact value for a long computed one (`1e23 % 1000000000000001` is 999,999,900,000,001, `2^64 % 0.7` is 0.6)
 - Fixed: a subnormal result or setting no longer crashes the workflow (`1e-320 m to m`, `vat 100` with `vat_percentage=1e-323`)
 - Changed: math nesting is capped at 62 parentheses or function calls (was about 98) so a debug build no longer runs out of stack at the cap
 - Added: a relative day converts to time zones as a typed date does (`tomorrow in tokyo` is this time tomorrow, `monday in tokyo` is Monday's midnight in your zone, shown in Tokyo)

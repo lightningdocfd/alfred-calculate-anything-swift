@@ -216,70 +216,8 @@ struct MathParser {
             return try Self.finite(v / r, v, r)
         default:
             if r == 0 { throw MathTool.EvalError.divisionByZero }
-            return Self.remainder(v, r)
+            return MathRemainder.remainder(v, r)
         }
-    }
-
-    /// Remainder: whole numbers up to 2^53, or whose shortest digits exceed 15 significant figures, use the exact float remainder; others are computed in Decimal on shortest round-trip digits so 0.3 % 0.1 is 0 and 1e15 % 0.3 is 0.1.
-    private static func remainder(_ v: Double, _ r: Double) -> Double {
-        let rem = v.truncatingRemainder(dividingBy: r)
-        let exactLimit = 9_007_199_254_740_992.0
-        if v == v.rounded(), r == r.rounded(), (abs(v) <= exactLimit && abs(r) <= exactLimit) || longDigits(v) || longDigits(r) { return rem }
-        if v == 0 { return 0 }
-        guard let dv = decimal15(abs(v)), let dr = decimal15(abs(r)), dv / dr < Decimal(sign: .plus, exponent: 27, significand: 1) else {
-            return modularRemainder(abs(v), abs(r)).map { v < 0 ? -$0 : $0 } ?? rem
-        }
-        let q = dv / dr
-        var whole = Decimal()
-        var qq = q
-        NSDecimalRound(&whole, &qq, 0, .down)
-        let result = NSDecimalNumber(decimal: dv - dr * whole).doubleValue
-        return v < 0 ? -result : result
-    }
-
-    /// a % b for a huge quotient from the shortest decimal digits: a = m1·10^e1, b = m2·10^e2 with e1 ≥ e2 gives (m1·10^(e1−e2) mod m2)·10^e2.
-    private static func modularRemainder(_ a: Double, _ b: Double) -> Double? {
-        guard let (m1, e1) = decimalDigits(a), let (m2, e2) = decimalDigits(b), e1 >= e2, m2 > 0 else { return nil }
-        func mulMod(_ x: UInt64, _ y: UInt64) -> UInt64 {
-            let wide = x.multipliedFullWidth(by: y)
-            return m2.dividingFullWidth((high: wide.high, low: wide.low)).remainder
-        }
-        var power: UInt64 = 1, base: UInt64 = 10 % m2, exp = e1 - e2
-        while exp > 0 {
-            if exp & 1 == 1 { power = mulMod(power, base) }
-            base = mulMod(base, base); exp >>= 1
-        }
-        let r = mulMod(m1 % m2, power)
-        return Double("\(r)e\(e2)")
-    }
-
-    /// Positive finite `x` as integer significand and power of ten from its shortest round-trip digits ("1.5e-07" is (15, -8)).
-    private static func decimalDigits(_ x: Double) -> (UInt64, Int)? {
-        guard x.isFinite, x > 0 else { return nil }
-        let text = "\(x)".lowercased()
-        let parts = text.split(separator: "e")
-        guard let mantissa = parts.first, parts.count <= 2 else { return nil }
-        var exp = parts.count == 2 ? Int(parts[1]) ?? 0 : 0
-        var digits = mantissa
-        if let dot = digits.firstIndex(of: ".") {
-            exp -= digits.distance(from: dot, to: digits.endIndex) - 1
-            digits.remove(at: dot)
-        }
-        while digits.count > 1, digits.hasSuffix("0") { digits.removeLast(); exp += 1 }
-        guard let m = UInt64(digits) else { return nil }
-        return (m, exp)
-    }
-
-    /// True when the shortest round-trip digits of `x` have more than 15 significant figures, so its decimal reading is not what was typed.
-    private static func longDigits(_ x: Double) -> Bool {
-        guard x != 0, let (m, _) = decimalDigits(abs(x)) else { return false }
-        return m >= 1_000_000_000_000_000
-    }
-
-    /// `x` as the Decimal of its shortest round-trip digits, or nil outside Decimal's comfortable range.
-    private static func decimal15(_ x: Double) -> Decimal? {
-        guard x.isFinite, x >= 1e-100, x <= 1e100 else { return nil }
-        return Decimal(string: "\(x)", locale: Locale(identifier: "en_US_POSIX"))
     }
 
     /// True when `c` (already past whitespace) starts a factor that follows another with no operator: "(", a letter or π.
