@@ -73,6 +73,7 @@ struct MathParser {
     private var depth = 0
     private var inExponent = false
     private var loneHex: (start: Int, end: Int, value: Int64)?
+    private var wideLiteral: WideLiteral?
     private static let maxDepth = 64
 
     init(_ chars: [Character], settings: Settings) { self.chars = chars; self.settings = settings }
@@ -191,7 +192,12 @@ struct MathParser {
     private mutating func term(percentOf base: Double? = nil) throws -> Double {
         var v = percentSuffix(try unary(), base: base)
         while let c = peek() {
-            if startsImplicitOperand(c) { sawOperation = true; v *= try unary(); continue }
+            if startsImplicitOperand(c) {
+                sawOperation = true
+                let factor = try unary()
+                v = try Self.finite(v * factor, v, factor)
+                continue
+            }
             guard "*/%×÷".contains(c), !(c == "*" && pos + 1 < chars.count && chars[pos + 1] == "*") else { break }
             v = try applyOperator(c, to: v)
         }
@@ -204,10 +210,15 @@ struct MathParser {
         pos += 1; sawOperation = true
         let divides = c == "/" || c == "÷"
         var r: Double
-        // dividing by a number too large to represent gives one too small, and the reverse
-        do { r = try unary() } catch MathTool.EvalError.tooLarge where divides {
-            throw MathTool.EvalError.tooSmall
-        } catch MathTool.EvalError.tooSmall where divides { throw MathTool.EvalError.tooLarge }
+        skipSpaces()
+        let operandStart = pos
+        do { r = try unary() } catch let error as MathTool.EvalError where error == .tooLarge || error == .tooSmall {
+            guard c != "%" else { throw error }
+            if let scaled = try scaledByWideLiteral(v, divides: divides, operandStart: operandStart) { return scaled }
+            // dividing by a number too large to represent gives one too small, and the reverse
+            guard divides else { throw error }
+            throw error == .tooLarge ? MathTool.EvalError.tooSmall : MathTool.EvalError.tooLarge
+        }
         if "*/×÷%".contains(c), peek() == "%", percentFollows() { pos += 1; r /= 100 }
         switch c {
         case "*", "×": return try Self.finite(v * r, v, r)
@@ -218,6 +229,11 @@ struct MathParser {
             if r == 0 { throw MathTool.EvalError.divisionByZero }
             return MathRemainder.remainder(v, r)
         }
+    }
+
+    /// The product or quotient with an out-of-range literal right operand, from its mantissa and exponent.
+    private func scaledByWideLiteral(_ v: Double, divides: Bool, operandStart: Int) throws -> Double? {
+        try wideScaled(v, by: wideLiteral, divides: divides, operandStart: operandStart, chars: chars)
     }
 
     /// True when `c` (already past whitespace) starts a factor that follows another with no operator: "(", a letter or π.
@@ -358,6 +374,7 @@ struct MathParser {
     }
 
     private mutating func numberLiteral() throws -> Double {
+        let start = pos
         var text = ""
         while pos < chars.count, chars[pos].isASCII, chars[pos].isNumber || chars[pos] == "." || chars[pos] == "," {
             text.append(chars[pos]); pos += 1
@@ -365,7 +382,9 @@ struct MathParser {
         guard text.contains(where: { $0.isNumber }), var v = NumberFormat.parse(text, settings: settings) else { throw MathTool.EvalError.syntax }
         if let exp = scientificExponent() {
             // a mantissa that parses but overflows with its exponent is out of range, not a typo
-            guard let scaled = NumberFormat.parse(text + "e\(exp)", settings: settings) else { sawOperation = true; throw MathTool.EvalError.tooLarge }
+            let scaled = NumberFormat.parse(text + "e\(exp)", settings: settings)
+            if scaled == nil || (scaled == 0 && v != 0) { wideLiteral = WideLiteral(start: start, end: pos, mantissa: v, exponent: exp) }
+            guard let scaled else { sawOperation = true; throw MathTool.EvalError.tooLarge }
             // a non-zero mantissa that underflows to 0 with its exponent is too small to represent
             if scaled == 0, v != 0 { sawOperation = true; throw MathTool.EvalError.tooSmall }
             v = scaled; sawOperation = true
@@ -377,7 +396,8 @@ struct MathParser {
         // a constant or function glued to the number ("2pi", "2sin(0)") binds tighter than * and /, but is not part of an exponent
         if !inExponent, pos < chars.count, !chars[pos].isWhitespace, chars[pos].isLetter || chars[pos] == "π", startsImplicitOperand(chars[pos]) {
             sawOperation = true
-            v *= try power()
+            let factor = try power()
+            v = try Self.finite(v * factor, v, factor)
         }
         return v
     }

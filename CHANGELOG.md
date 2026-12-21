@@ -2,6 +2,8 @@
 
 ### Unreleased
 
+- Fixed: an implicit product that underflows or overflows reports "Result is too small" or "too large" (`1e-200(1e-200)`) instead of 0
+- Fixed: multiplying or dividing by a typed number outside the Double range gives the in-range result (`1e-300 / 1e-400` is 1e+100, `1e300 * 1e-400` is 1e-100) and otherwise labels the result's own range; an out-of-range left operand (`1e-400 * 1e300`) is still too small
 - Fixed: modulo reads each operand on its own, typed digits for a typed number and the exact value for a long computed one (`1e23 % 1000000000000001` is 999,999,900,000,001, `2^64 % 0.7` is 0.6)
 - Fixed: a subnormal result or setting no longer crashes the workflow (`1e-320 m to m`, `vat 100` with `vat_percentage=1e-323`)
 - Changed: math nesting is capped at 62 parentheses or function calls (was about 98) so a debug build no longer runs out of stack at the cap
