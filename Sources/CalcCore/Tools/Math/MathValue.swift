@@ -157,7 +157,10 @@ struct MathValue {
     /// This value to the power `power`; NaN is a domain error and 0 to a negative power divides by zero.
     func raised(to power: MathValue) throws -> MathValue {
         if isZero, power.sign < 0 { throw MathTool.EvalError.divisionByZero }
-        if let error = failure { return MathValue(failure: error, sign: 0) }
+        if let error = failure {
+            if sign < 0, power.rangeError == nil, !power.isWhole { throw MathTool.EvalError.domain }
+            return MathValue(failure: error, sign: 0)
+        }
         if let error = power.rangeError { return raised(toOutOfRange: power, error) }
         if let base = exact, let count = power.exact, let result = ExactDecimal.power(base, count) { return MathValue(exact: result) }
         if sign < 0, power.isWhole {

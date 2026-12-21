@@ -86,6 +86,12 @@ enum ExactDecimal {
         return negative ? -whole : whole
     }
 
+    /// True when 15 significant digits of the nearest Double lose typed digits of `value`; a difference past ten decimals that the Double itself shows is float noise.
+    static func exceedsDouble(_ value: Decimal, _ nearest: Double) -> Bool {
+        guard let short = Decimal(string: String(format: "%.14e", nearest)), short != value else { return false }
+        return Decimal(string: "\(nearest)") != value || abs(short - value) >= Decimal(sign: .plus, exponent: -11, significand: 5)
+    }
+
     static func isWhole(_ value: Decimal) -> Bool {
         var source = value, rounded = Decimal()
         NSDecimalRound(&rounded, &source, 0, .plain)

@@ -178,6 +178,60 @@ final class EdgeCaseTests: XCTestCase {
         for query in ["1e20 1/2 + 1/3", "1e20 + 1/2 1/3", "1e20 + 1/2 x 1/3 x", "1e20 + (1/2 x 1/3"] { XCTAssertTrue(round2Run(query).isEmpty, query) }
     }
 
+    func testFractionsGroupNextToAnyMathOperand() {
+        check([
+            ("1/2 / 1/4 + 1,000", "1,002"), ("1/2 / 1/4 + 1,234,567.5", "1,234,569.5"), ("1/2 / 1/4 + 12,34,567", "1,234,569"),
+            ("1,000 + 1/2 / 1/4", "1,002"), ("1,000/2 / 1/4", "2,000"), ("1,000 1/2 / 1/4", "4,002"),
+            ("1/2 / 1/4 + 1k", "1,002"), ("1/2 / 1/4 + 1M", "1,000,002"), ("1/2 / 1/4 + 1 lakh", "100002"),
+            ("1/2 / 1/4 + sqrt(4)", "4"), ("sqrt(1/2 / 1/8)", "2"), ("1/2 / 1/4 + 2^3", "10"), ("1/2 / 1/4 + 2(3)", "8"), ("2(1/2 / 1/4) + 1", "5"),
+            ("1/2 / 1/4 + pi", "5.14"), ("1/2 / 1/4 + 0x1F", "33"), ("+1/2 / 1/4 + 1", "3"), ("1/2 / 1/4 % 3", "2"),
+            ("1/2 / 1/4 + 10%", "2.2"), ("10% + 1/2 / 1/4", "2.1"), ("20% of 1/2 / 1/4", "0.4"), ("1/2 / -1/4 + 1,000", "998"),
+            ("1 1/2 + 1,000", "1,001.5"), ("1 1/2 * 2 + sqrt(4)", "5"), ("3/4 of 1,000", "750"), ("3/4 of 1k", "750"),
+            ("1/2 / 1/0 + 1,000", "Cannot divide by zero"),
+        ])
+        XCTAssertEqual(title("1/2 / 1/4 + 1.000", ["decimal_separator": ","]), "1.002")
+        XCTAssertEqual(title("1/2 / 1/4 + 1.000,5", ["decimal_separator": ","]), "1.002,5")
+        XCTAssertEqual(title("1/2 / 1/4 + 12,34,567", ["number_grouping": "indian"]), "12,34,569")
+    }
+
+    func testFractionTimesPlainNumber() {
+        check([
+            ("1/2 x 3 + 1", "2.5"), ("1/2 x 3 + 1e20", "1e+20"), ("1/2 x 3", "1.5"), ("3 x 1/2", "1.5"), ("1/2 X 3 + 1", "2.5"), ("1/2 x 1/3", "1/6"),
+            ("1/2 x 1,000", "500"), ("1/2 x 1/3 / 2", "0.08"), ("6 / 1/2 x 3", "9"), ("1/2 x 0x1F", "15.5"), ("0x1F + 1", "32"),
+        ])
+        for query in ["2 x 3", "1/2 x 3 x", "1/2 x 3 cm", "1/2x3"] { XCTAssertTrue(round2Run(query).isEmpty, query) }
+    }
+
+    func testGroupingLeavesTighterOperatorsAlone() {
+        check([
+            ("1/2 / 1/4^2", "0.03"), ("1/2 / 2^1/4", "0.06"), ("1/2 / 1/4 + 1/2%", "52"), ("1/2 / 4 + 1,000", "1,000.13"), ("4 / 1/2 + 1,000", "1,002"),
+            ("1/2/1/4 + 1,000", "1,000.13"), ("1/2 / 1/4 + 3^1/2", "3.5"),
+        ])
+    }
+
+    func testTypedDecimalsBelowTenTrillionStayExact() {
+        func raw(_ query: String) -> String? { round2Run(query).first?.mods?.cmd?.arg }
+        XCTAssertEqual(title("9999999999999 + 0.0001", ["decimals": "4"]), "9,999,999,999,999.0001")
+        XCTAssertEqual(title("-9999999999999 - 0.0001", ["decimals": "4"]), "-9,999,999,999,999.0001")
+        XCTAssertEqual(title("123456789012 + 0.12345", ["decimals": "5", "decimal_separator": ","]), "123.456.789.012,12345")
+        XCTAssertEqual(title("999999999999 + 0.0001", ["decimals": "4"]), "999,999,999,999.0001")
+        XCTAssertEqual(title("999999999999.1234 + 0", ["decimals": "4"]), "999,999,999,999.1234")
+        XCTAssertEqual(raw("9999999999999 + 0.0001"), "9999999999999.0001")
+        XCTAssertEqual(raw("1000000000000000 + 0.00000000001"), "1000000000000000.00000000001")
+        XCTAssertEqual(raw("1000000000000000 + 0.0000000000000001"), "1000000000000000.0000000000000001")
+        XCTAssertEqual(raw("0.1+0.2"), "0.3")
+        XCTAssertEqual(raw("7/3"), "2.3333333333")
+        check([("0.1+0.2", "0.3"), ("7/3", "2.33"), ("100/7*7", "100"), ("0.1249999999999999999 + 0", "0.12"), ("0.000123456789012345678 + 0", "0.00012346")])
+        XCTAssertEqual(title("-0.4999999999999999999 + 0", ["decimals": "0"]), "0")
+    }
+
+    func testNegativeOverflowToFractionalPowerIsPlain() {
+        for query in ["(-1e308 - 1e308)^0.5", "(-1e308 - 1e308)^-0.5", "(-1e308 - 1e308)^(1/3)"] { plainDomainError(query) }
+        XCTAssertEqual(round2Run("(-1e308 - 1e308)^2").first?.subtitle, "Result is too large")
+        XCTAssertEqual(round2Run("(1e308 + 1e308)^0.5").first?.subtitle, "Result is too large")
+        for query in ["2^1e-400", "exp(1e-400)"] { XCTAssertEqual(round2Run(query).first?.subtitle, "Result is too small", query) }
+    }
+
     func testRoundingFunctionsUseExactDigits() {
         check([
             ("floor(0.9999999999999999 + 0.00000000000000005)", "0"), ("ceil(1 + 0.00000000000000005)", "2"),

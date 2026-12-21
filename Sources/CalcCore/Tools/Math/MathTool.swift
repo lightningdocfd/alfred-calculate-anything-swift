@@ -35,9 +35,10 @@ public struct MathTool: Tool {
         var shown = ToolSupport.show(value, context.settings)
         var raw = ToolSupport.rawValue(value, context.settings)
         // digits a Double cannot hold come from the exact value; the raw copy turns plain only when scientific form would drop some
-        if let exact = result.exact, abs(value) >= 1e13, abs(value) < 1e38 {
-            if !ToolSupport.usesScientific(value, context.settings) { shown = NumberFormat.display(exact: exact, settings: context.settings) }
-            if Decimal(string: raw) != exact { raw = NumberFormat.plain(exact: exact, decimals: max(10, context.settings.decimals)) }
+        let scientific = ToolSupport.usesScientific(value, context.settings)
+        if let exact = result.exact, abs(value) < 1e38, abs(value) >= 1e13 || (!scientific && ExactDecimal.exceedsDouble(exact, value)) {
+            if !scientific { shown = NumberFormat.display(exact: exact, settings: ToolSupport.displaySettings([value], context.settings)) }
+            if Decimal(string: raw) != exact { raw = NumberFormat.plain(exact: exact) }
         }
         return [.value(title: shown, copy: shown, raw: raw, strings: context.strings)]
     }

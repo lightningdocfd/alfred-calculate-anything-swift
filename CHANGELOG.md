@@ -6,7 +6,10 @@
 - Changed: the packaged binary is stripped of symbols before signing, for a smaller download
 - Changed: `Kib`, `Mib`, `Gib`, `Tib`, `Pib` and `Eib` in exactly that case are bits even with `size_b_unit=bytes` (`1 Gib to MiB` is 128 MiB, `1 Gib to Mib` is 1,024 Mibit); other spellings such as `gib` and `Gb` are unchanged
 - Fixed: a sum of fractions with a decimal or scientific-notation operand shows the plain number instead of a fraction, with its fractions still grouped (`1e5 + 1/2 + 1/3` is 100,000.83, `1/2 / 1/4 + 0.5` is 2.5)
-- Fixed: fractions stay grouped and `x` still multiplies when a term is too large, too small or too long for a 64-bit fraction (`1/2 / 1/4 + 1e-20` is 2, `1/2 x 1/3 + 1e20` is 1e+20)
+- Fixed: fractions stay grouped next to anything the exact fraction parser cannot take: very large, small or long terms, thousands separators, suffixes, functions, powers and percents (`1/2 / 1/4 + 1e-20` is 2, `1/2 / 1/4 + 1,000` is 1,002, `1/2 / 1/4 + sqrt(4)` is 4)
+- Fixed: ` x ` multiplies next to a single fraction too (`1/2 x 3 + 1` is 2.5), and `3/4 of 1,000` is 750
+- Fixed: typed decimals below 1e13 keep digits a Double cannot hold (`9999999999999 + 0.0001` with `decimals=4` is 9,999,999,999,999.0001), and the raw copy keeps every such digit
+- Fixed: a negative overflow to a fractional power is plain "Invalid input" (`(-1e308 - 1e308)^0.5`)
 - Fixed: typed digits stay exact through `+`, `-`, `*`, whole-number powers and terminating whole-number division, up to 38 significant digits (`3 * 9007199254740993 % 2` is 1, `99999999999999.99 + 0` is 99,999,999,999,999.99); `floor`, `ceil` and `round` use them too, and the raw copy keeps digits a Double cannot hold (`9007199254740993 + 0`)
 - Fixed: products, quotients and powers may leave the Double range part way through (`2 * 1e400 * 0` is 0, `1e-400 * 1e300` is 1e-100, `10^400 / 10^399` is 10); a final result outside it is still "Result is too large" or "too small"
 - Fixed: incomplete or unsupported input after an out-of-range number gives no result, as with ordinary numbers (`1e300 * (1e-400) 2`)

@@ -18,6 +18,13 @@ public enum NumberFormat {
         return String(describing: rounded)
     }
 
+    /// Every digit of an exact decimal, "." decimal point.
+    static func plain(exact value: Decimal) -> String {
+        var text = String(describing: value)
+        if text.contains(".") { while text.hasSuffix("0") { text.removeLast() }; if text.hasSuffix(".") { text.removeLast() } }
+        return text
+    }
+
     private static func grouped(_ s: String, settings: Settings) -> String {
         let parts = s.split(separator: ".", omittingEmptySubsequences: false)
         var int = String(parts[0]); let neg = int.hasPrefix("-"); if neg { int.removeFirst() }
