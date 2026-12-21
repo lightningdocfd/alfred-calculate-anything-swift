@@ -6448,7 +6448,7 @@ Source and docs: see the repository README.</string>
 	<key>variablesdontexport</key>
 	<array/>
 	<key>version</key>
-	<string>5.0.2</string>
+	<string>5.0.3</string>
 	<key>webaddress</key>
 	<string>https://github.com/jheaton141/alfred-calculate-anything-swift</string>
 </dict>

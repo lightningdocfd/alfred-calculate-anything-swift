@@ -1,6 +1,6 @@
 # Changelog
 
-### Unreleased
+### 5.0.3
 
 - Fixed: a postfix `%` after an out-of-range literal scales its exponent (`1e300 * 1e-400%` is 1e-102, `1e-300 / 1e-400%` is 1e+102), an implicit `(2)` may follow it (`1e300 * (1e-400)(2)` is 2e-100), and a large mantissa folds into the exponent first (`1e300 * 10000000000e-400` is 1e-90)
 - Fixed: `%` on an integer typed past 2^53 uses its typed digits (`9007199254740993 % 2` is 1); `1e-323% of 1e308 + 0` keeps 9.88e-18 instead of 0
