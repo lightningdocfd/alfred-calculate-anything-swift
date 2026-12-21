@@ -12,7 +12,7 @@ final class Round8VatTests: XCTestCase {
             let rows = titles(query)
             XCTAssertEqual(rows.count, 3, query)
             XCTAssertEqual(rows.first, "121 minus VAT = 100", query)
-            XCTAssertEqual(Set(rows), ["121 minus VAT = 100", "VAT of 121 = 25.41", "121 plus VAT = 146.41"], query)
+            XCTAssertEqual(Set(rows), ["121 minus VAT = 100", "VAT of 121 = 21", "121 plus VAT = 146.41"], query)
         }
     }
 

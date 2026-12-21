@@ -12,7 +12,7 @@ public struct VatTool: Tool {
         switch word.lowercased() {
         case "+", "plus", "with": return .plus
         case "-", "minus", "without": return .minus
-        case "incl", "incl.", "inc": return .inclusive
+        case "incl", "incl.", "inc", "inc.": return .inclusive
         case "excl", "excl.", "exc", "ex": return .exclusive
         default: return .all
         }
@@ -28,18 +28,20 @@ public struct VatTool: Tool {
         let rate = "(?:\\s+(?:at|@|rate|rate of)?\\s*(\(ToolSupport.signedNumber))\\s*%?)?"
 
         if q == "vat" { return [Self.hint(context)] }
-        let plusPattern = "\(n)\\s*(\\+|plus|with|incl\\.?|inc)\\s*vat\(rate)"
+        let plusPattern = "\(n)\\s*(\\+|plus|with|incl\\.?|inc\\.?)\\s*vat\(rate)"
         let minusPattern = "\(n)\\s*(-|minus|without|excl\\.?|exc|ex)\\s*vat\(rate)"
         // "vat 100 + vat 5%" reads as "100 + vat 5%"
-        let body = q.hasPrefix("vat ") ? String(q.dropFirst(4)) : q
-        if q.hasPrefix("vat "), ToolSupport.match("-\\s*\(ToolSupport.number)(?:\\s.*)?", in: body) != nil {
-            return [ToolSupport.invalidInput(context.strings)]
+        var body = q.hasPrefix("vat ") ? String(q.dropFirst(4)) : q
+        // a negative amount is invalid; "-0" is zero
+        if q.hasPrefix("vat "), let g = ToolSupport.match("-\\s*(\(ToolSupport.number))((?:\\s.*)?)", in: body) {
+            guard NumberFormat.parse(g[0], settings: context.settings) == 0 else { return [ToolSupport.invalidInput(context.strings)] }
+            body = g[0] + g[1]
         }
         if let g = ToolSupport.match(plusPattern, in: body) ?? ToolSupport.match(minusPattern, in: body) {
             amountText = g[0]; mode = Self.mode(for: g[1]); rateText = g[2].isEmpty ? nil : g[2]
         } else if q.hasPrefix("vat ") {
             let rest = body
-            let words = "\\+|-|plus|minus|with|without|incl\\.?|excl\\.?|inc|exc|ex"
+            let words = "\\+|-|plus|minus|with|without|incl\\.?|excl\\.?|inc\\.?|exc|ex"
             let pattern = "\(n)(?:\\s*(\(words))?\\s*(?:of\\s+)?(?:vat)?)?"
             if let g = ToolSupport.match(pattern, in: rest) {
                 amountText = g[0]
@@ -65,9 +67,11 @@ public struct VatTool: Tool {
         let vat = scaled.isFinite ? scaled : amount * (p / 100)
         let plus = amount + vat
         let minus = amount / (1 + p / 100)
-        guard [vat, plus, minus].allSatisfy({ $0.isFinite }) else { return [ToolSupport.invalidInput(str)] }
+        // an amount that includes VAT contains amount minus its net price
+        let shownVat = mode == .inclusive ? amount - minus : vat
+        guard [vat, plus, minus, shownVat].allSatisfy({ $0.isFinite }) else { return [ToolSupport.invalidInput(str)] }
         // one precision for every figure so the amounts agree with each other
-        let s = ToolSupport.displaySettings([amount, vat, plus, minus], context.settings)
+        let s = ToolSupport.displaySettings([amount, shownVat, plus, minus], context.settings)
         var pct = NumberFormat.plain(p, decimals: 4) + "%"
         if context.settings.decimalSeparator != "." { pct = pct.replacingOccurrences(of: ".", with: String(context.settings.decimalSeparator)) }
         let a = ToolSupport.show(amount, s)
@@ -76,8 +80,8 @@ public struct VatTool: Tool {
             AlfredItem(title: title, subtitle: subtitle, arg: ToolSupport.show(value, s),
                        mods: .init(cmd: .init(arg: ToolSupport.rawValue(value, s), subtitle: ToolSupport.tr(str, "copy_raw", "Action this item to copy the amount with no format"))))
         }
-        let vatRow = row(String(format: ToolSupport.tr(str, "vat_result", "VAT of %@ = %@"), a, ToolSupport.show(vat, s)),
-                         String(format: ToolSupport.tr(str, "vat_subtitle", "VAT of %@"), pct), vat)
+        let vatRow = row(String(format: ToolSupport.tr(str, "vat_result", "VAT of %@ = %@"), a, ToolSupport.show(shownVat, s)),
+                         String(format: ToolSupport.tr(str, "vat_subtitle", "VAT of %@"), pct), shownVat)
         let plusRow = row(String(format: ToolSupport.tr(str, "vat_plus", "%@ plus VAT = %@"), a, ToolSupport.show(plus, s)),
                           String(format: ToolSupport.tr(str, "vat_subtitle", "VAT of %@"), pct), plus)
         let minusRow = row(String(format: ToolSupport.tr(str, "vat_minus", "%@ minus VAT = %@"), a, ToolSupport.show(minus, s)),

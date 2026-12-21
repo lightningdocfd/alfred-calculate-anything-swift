@@ -2,6 +2,8 @@
 
 ### Unreleased
 
+- Changed: for `vat 121 incl 21%` (and `inc`, `incl.`) the middle row is the VAT the amount contains (`VAT of 121 = 21`) instead of VAT added on top (25.41); `excl` is unchanged
+- Fixed: `inc.` reads as inclusive (`vat 100 inc. 21%`, `100 inc. vat 21%`); `vat -0` is the same as `vat 0` instead of invalid input
 - Fixed: a mixed number on either side of a spaced division is a fraction query (`1 1/2 / 2` is 3/4, `10 / 2 1/2` is 4, `(1 1/2) / (1/2)` is 3); `frac 1e-99999` and other exponents past four digits are invalid input instead of nothing
 - Fixed: large results no longer show decimal places finer than Double precision (`1e15/7` shows 142,857,142,857,142.8 instead of a made-up .84)
 - Fixed: modulo of whole numbers whose digits run past 15 significant figures uses the exact value (`2^64 % 10` is 6, `2^60 % 7` is 1); typed values such as `1e23 % 3` still use their decimal digits
