@@ -277,7 +277,7 @@ final class Round8FormatTests: XCTestCase {
 
     func testLargeAmountsKeepCents() {
         XCTAssertEqual(math("123456789012345.67 + 0"), "123,456,789,012,345.67")
-        XCTAssertEqual(math("99999999999999.99 + 0"), "99,999,999,999,999.98")
+        XCTAssertEqual(math("99999999999999.99 + 0"), "99,999,999,999,999.99")
         XCTAssertEqual(math("12345678901234.56 + 0.01"), "12,345,678,901,234.57")
         XCTAssertEqual(NumberFormat.plain(-6995.039999999999, decimals: 12), "-6995.04")
         XCTAssertEqual(math("0.1 + 0.2"), "0.3")

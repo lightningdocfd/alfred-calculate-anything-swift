@@ -3,7 +3,22 @@ import Foundation
 public enum NumberFormat {
     /// Formats with thousands grouping and up to `decimals` fraction digits, trailing zeros trimmed.
     public static func display(_ value: Double, settings: Settings) -> String {
-        let s = plain(value, decimals: settings.decimals)
+        grouped(plain(value, decimals: settings.decimals), settings: settings)
+    }
+
+    /// An exact decimal formatted the same way.
+    static func display(exact value: Decimal, settings: Settings) -> String {
+        grouped(plain(exact: value, decimals: settings.decimals), settings: settings)
+    }
+
+    /// Unformatted exact decimal rounded half away from zero, "." decimal point.
+    static func plain(exact value: Decimal, decimals: Int) -> String {
+        var source = value, rounded = Decimal()
+        NSDecimalRound(&rounded, &source, min(max(decimals, 0), 12), .plain)
+        return String(describing: rounded)
+    }
+
+    private static func grouped(_ s: String, settings: Settings) -> String {
         let parts = s.split(separator: ".", omittingEmptySubsequences: false)
         var int = String(parts[0]); let neg = int.hasPrefix("-"); if neg { int.removeFirst() }
         var out = ""
@@ -51,6 +66,12 @@ public enum NumberFormat {
         guard let digits = normalizedDigits(t, settings: settings) else { return nil }
         guard let v = Double(sign + digits + exponent), v.isFinite else { return nil }
         return v
+    }
+
+    /// The typed digits of an unsigned number without exponent as a Decimal, or nil when they do not fit one exactly.
+    static func exactDecimal(_ text: String, settings: Settings) -> Decimal? {
+        guard let digits = normalizedDigits(text, settings: settings), digits.count <= 38 else { return nil }
+        return Decimal(string: digits, locale: Locale(identifier: "en_US_POSIX"))
     }
 
     /// Digits with "." as the only separator, or nil when the grouping is malformed.

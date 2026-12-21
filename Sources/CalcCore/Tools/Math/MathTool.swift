@@ -5,7 +5,7 @@ public struct MathTool: Tool {
     public let name = "math"
     public init() {}
 
-    enum EvalError: Error { case syntax, divisionByZero, domain, tooLarge, tooSmall }
+    enum EvalError: Error { case syntax, divisionByZero, domain }
 
     public func evaluate(_ query: String, context: Context) async -> [AlfredItem]? { result(for: query, context: context) }
 
@@ -16,23 +16,30 @@ public struct MathTool: Tool {
         let text = ToolSupport.expandIndianMultipliers(query, settings: context.settings)
             .replacingOccurrences(of: #"(?<=[0-9.)])(\s*%)\s*of\s+"#, with: "$1 * ", options: [.regularExpression, .caseInsensitive])
         var parser = MathParser(Array(text), settings: context.settings)
-        let value: Double
+        let result: MathValue
         do {
-            value = try parser.parseAll()
+            result = try parser.parseAll()
         } catch EvalError.divisionByZero {
             return parser.sawOperation ? [ToolSupport.divisionByZero(context.strings)] : nil
         } catch EvalError.domain {
             return parser.sawOperation ? [.error(ToolSupport.tr(context.strings, "error_math_domain", "Invalid input"))] : nil
-        } catch EvalError.tooLarge {
-            return parser.sawOperation ? [Self.outOfRange(context.strings, large: true)] : nil
-        } catch EvalError.tooSmall {
-            return parser.sawOperation ? [Self.outOfRange(context.strings, large: false)] : nil
         } catch { return nil }
         guard parser.sawOperation else { return nil }
+        if let error = result.rangeError { return [Self.outOfRange(context.strings, large: error == .tooLarge)] }
+        let value = result.double
         guard value.isFinite else { return [Self.nonFinite(value, context.strings)] }
-        let exact = Self.exactHexSum(query)
-        let shown = ToolSupport.show(exact.map { NSDecimalNumber(decimal: $0).doubleValue } ?? value, context.settings)
-        let raw = exact.map { NSDecimalNumber(decimal: $0).stringValue } ?? ToolSupport.rawValue(value, context.settings)
+        if let hex = Self.exactHexSum(query) {
+            let shown = ToolSupport.show(NSDecimalNumber(decimal: hex).doubleValue, context.settings)
+            return [.value(title: shown, copy: shown, raw: NSDecimalNumber(decimal: hex).stringValue, strings: context.strings)]
+        }
+        // from 1e13 up a Double no longer holds every typed cent
+        if let exact = result.exact, abs(value) >= 1e13, !ToolSupport.usesScientific(value, context.settings) {
+            let shown = NumberFormat.display(exact: exact, settings: context.settings)
+            let raw = NumberFormat.plain(exact: exact, decimals: max(10, context.settings.decimals))
+            return [.value(title: shown, copy: shown, raw: raw, strings: context.strings)]
+        }
+        let shown = ToolSupport.show(value, context.settings)
+        let raw = ToolSupport.rawValue(value, context.settings)
         return [.value(title: shown, copy: shown, raw: raw, strings: context.strings)]
     }
 
@@ -72,9 +79,6 @@ struct MathParser {
     private(set) var sawOperation = false
     private var depth = 0
     private var inExponent = false
-    private var loneHex: (start: Int, end: Int, value: Int64)?
-    private var wideLiteral: WideLiteral?
-    private var exactInteger: (end: Int, value: UInt64)?
     private var lastPercent: (end: Int, raw: Double)?
     private static let maxDepth = 64
 
@@ -87,7 +91,7 @@ struct MathParser {
     ]
     private static let suffixes: [Character: Double] = ["k": 1e3, "K": 1e3, "M": 1e6, "B": 1e9, "T": 1e12]
 
-    mutating func parseAll() throws -> Double {
+    mutating func parseAll() throws -> MathValue {
         let v = try expression()
         skipSpaces()
         guard pos == chars.count else { throw MathTool.EvalError.syntax }
@@ -98,29 +102,18 @@ struct MathParser {
 
     private mutating func peek() -> Character? { skipSpaces(); return pos < chars.count ? chars[pos] : nil }
 
-    private mutating func expression() throws -> Double {
-        skipSpaces()
-        let start = pos
+    private mutating func expression() throws -> MathValue {
         var v = try term()
-        var exact = exactHex(from: start).map { Decimal($0) }
-        while let c = peek(), c == "+" || c == "-" {
-            v = try addTerm(c, to: v, exact: &exact)
-        }
+        while let c = peek(), c == "+" || c == "-" { v = try addTerm(c, to: v) }
         return v
     }
 
-    /// Consumes the `+`/`-` at `pos` and its term; sums of hex literals stay exact past 2^53 and through Int64 overflow (tracked in `exact`).
+    /// Consumes the `+`/`-` at `pos` and its term.
     @inline(never)
-    private mutating func addTerm(_ c: Character, to v: Double, exact: inout Decimal?) throws -> Double {
+    private mutating func addTerm(_ c: Character, to v: MathValue) throws -> MathValue {
         pos += 1; sawOperation = true
-        skipSpaces()
-        let start = pos
         let r = try term(percentOf: v)
-        if let a = exact, let b = exactHex(from: start) {
-            exact = c == "+" ? a + Decimal(b) : a - Decimal(b)
-        } else { exact = nil }
-        if let exact { return NSDecimalNumber(decimal: exact).doubleValue }
-        return try Self.finite(c == "+" ? v + r : v - r, v, r, sum: true)
+        return v + (c == "+" ? r : r.negated)
     }
 
     /// True when the "%" at `pos` is a postfix percent rather than modulo: nothing that starts an operand follows it.
@@ -166,41 +159,39 @@ struct MathParser {
 
     /// `base` / 100 after consuming a "%" that is followed by "^" or "**"; `base` unchanged otherwise.
     @inline(never)
-    private mutating func percentBeforePower(_ base: Double) -> Double {
+    private mutating func percentBeforePower(_ base: MathValue) -> MathValue {
         guard peek() == "%" else { return base }
         var i = pos + 1
         while i < chars.count, chars[i].isWhitespace { i += 1 }
         guard i < chars.count, chars[i] == "^" || (chars[i] == "*" && i + 1 < chars.count && chars[i + 1] == "*") else { return base }
         pos += 1; sawOperation = true
-        return base / 100
+        return base.percent()
     }
 
     /// Applies a postfix "%" to the first factor: N percent of `base` after + or -, else N / 100 before an operator.
     @inline(never)
-    private mutating func percentSuffix(_ value: Double, base: Double?) -> Double {
+    private mutating func percentSuffix(_ value: MathValue, base: MathValue?) -> MathValue {
         guard peek() == "%" else { return value }
-        if let base, Self.percentFollows(chars, at: pos) {
-            pos += 1; sawOperation = true
-            if percentEndsTerm() { return value / 100 * base }
-            lastPercent = (pos, value)
-            return value / 100
-        }
-        if base == nil, percentThenOperator() {
-            pos += 1; sawOperation = true
-            lastPercent = (pos, value)
-            return value / 100
-        }
-        return value
+        guard base == nil ? percentThenOperator() : Self.percentFollows(chars, at: pos) else { return value }
+        pos += 1; sawOperation = true
+        if let base, percentEndsTerm() { return Self.percentage(value, of: base) }
+        if value.rangeError == nil { lastPercent = (pos, value.double) }
+        return value.percent()
+    }
+
+    /// `value` percent of `base`; one that underflows is 0, so it leaves a sum unchanged.
+    private static func percentage(_ value: MathValue, of base: MathValue) -> MathValue {
+        let direct = value.double / 100 * base.double
+        return value.rangeError == nil && base.rangeError == nil && direct.isFinite ? MathValue(direct) : value.percent() * base
     }
 
     /// A product/quotient chain; with `percentOf` set (right of + or -), a leading "N%" means N percent of that base.
-    private mutating func term(percentOf base: Double? = nil) throws -> Double {
+    private mutating func term(percentOf base: MathValue? = nil) throws -> MathValue {
         var v = percentSuffix(try unary(), base: base)
         while let c = peek() {
             if startsImplicitOperand(c) {
                 sawOperation = true
-                let factor = try unary()
-                v = try Self.finite(v * factor, v, factor)
+                v = v * (try unary())
                 continue
             }
             guard "*/%×÷".contains(c), !(c == "*" && pos + 1 < chars.count && chars[pos + 1] == "*") else { break }
@@ -211,55 +202,23 @@ struct MathParser {
 
     /// Consumes the operator `c` and its right operand, returning `v` combined with it; kept out of line so `term` keeps a small stack frame.
     @inline(never)
-    private mutating func applyOperator(_ c: Character, to v: Double) throws -> Double {
+    private mutating func applyOperator(_ c: Character, to v: MathValue) throws -> MathValue {
         let operatorPos = pos
-        let typedLeft = exactInteger
         pos += 1; sawOperation = true
-        let divides = c == "/" || c == "÷"
-        var r: Double
-        skipSpaces()
-        let operandStart = pos
-        do { r = try unary() } catch let error as MathTool.EvalError where error == .tooLarge || error == .tooSmall {
-            guard c != "%" else { throw error }
-            if let scaled = try scaledByWideLiteral(v, divides: divides, operandStart: operandStart) { return scaled }
-            // dividing by a number too large to represent gives one too small, and the reverse
-            guard divides else { throw error }
-            throw error == .tooLarge ? MathTool.EvalError.tooSmall : MathTool.EvalError.tooLarge
-        }
-        if "*/×÷%".contains(c), peek() == "%", Self.percentFollows(chars, at: pos) { pos += 1; r /= 100 }
+        var r = try unary()
+        if peek() == "%", Self.percentFollows(chars, at: pos) { pos += 1; r = r.percent(extended: true) }
         switch c {
         case "*", "×":
-            if let percent = lastPercent, percent.end <= operatorPos, v == percent.raw / 100,
+            if let percent = lastPercent, percent.end <= operatorPos, v.double == percent.raw / 100,
                chars[percent.end..<operatorPos].allSatisfy(\.isWhitespace) {
                 // N% * M multiplies before dividing by 100 so a tiny N survives
-                let direct = percent.raw * r / 100
-                if direct.isFinite, direct != 0 { return direct }
+                let direct = percent.raw * r.double / 100
+                if direct.isFinite, direct != 0 { return MathValue(direct) }
             }
-            return try Self.finite(v * r, v, r)
-        case "/", "÷":
-            if r == 0 { throw MathTool.EvalError.divisionByZero }
-            return try Self.finite(v / r, v, r)
-        default:
-            if r == 0 { throw MathTool.EvalError.divisionByZero }
-            if let typed = typedIntegerRemainder(v, r, typed: typedLeft, operatorPos: operatorPos) { return typed }
-            return MathRemainder.remainder(v, r)
+            return v * r
+        case "/", "÷": return try v / r
+        default: return try v % r
         }
-    }
-
-    /// The remainder of an integer literal typed past 2^53, taken on its typed digits rather than the rounded Double.
-    private func typedIntegerRemainder(_ v: Double, _ r: Double, typed: (end: Int, value: UInt64)?, operatorPos: Int) -> Double? {
-        guard let typed, typed.end <= operatorPos, abs(v) == Double(typed.value),
-              chars[typed.end..<operatorPos].allSatisfy(\.isWhitespace),
-              r == r.rounded(), abs(r) >= 1, abs(r) < 9007199254740992 else { return nil }
-        let rem = Double(typed.value % UInt64(abs(r)))
-        return v < 0 ? -rem : rem
-    }
-
-    /// The product or quotient with an out-of-range literal right operand, from its mantissa and exponent.
-    private mutating func scaledByWideLiteral(_ v: Double, divides: Bool, operandStart: Int) throws -> Double? {
-        guard let scaled = try wideScaled(v, by: wideLiteral, divides: divides, operandStart: operandStart, chars: chars) else { return nil }
-        pos = scaled.end
-        return scaled.value
     }
 
     /// True when `c` (already past whitespace) starts a factor that follows another with no operator: "(", a letter or π.
@@ -269,19 +228,19 @@ struct MathParser {
         return c == "(" || c == "π" || c.isLetter
     }
 
-    private mutating func unary() throws -> Double {
+    private mutating func unary() throws -> MathValue {
         depth += 1
         defer { depth -= 1 }
         guard depth < Self.maxDepth else { throw MathTool.EvalError.syntax }
         if let c = peek(), c == "-" || c == "+" {
             pos += 1
             let v = try unary()
-            return c == "-" ? -v : v
+            return c == "-" ? v.negated : v
         }
         return try power()
     }
 
-    private mutating func power() throws -> Double {
+    private mutating func power() throws -> MathValue {
         var base = try atom()
         while pos < chars.count, peek() == "!", !(pos + 1 < chars.count && chars[pos + 1] == "=") {
             pos += 1; sawOperation = true
@@ -295,29 +254,12 @@ struct MathParser {
             let wasInExponent = inExponent
             inExponent = true
             defer { inExponent = wasInExponent }
-            return try Self.checkedPower(base, try unary())
+            return try base.raised(to: try unary())
         }
         return base
     }
 
-    /// base ^ e; NaN is a domain error, an overflow to infinity is too large, an underflow to 0 too small and 0 to a negative power divides by zero.
-    private static func checkedPower(_ base: Double, _ e: Double) throws -> Double {
-        if base == 0, e < 0 { throw MathTool.EvalError.divisionByZero }
-        let r = pow(base, e)
-        if r.isNaN { throw MathTool.EvalError.domain }
-        if r == 0, base != 0, base.isFinite, e.isFinite { throw MathTool.EvalError.tooSmall }
-        return try finite(r, base, e)
-    }
-
-    /// `r`, or too large when finite operands overflowed to infinity; a product or quotient of non-zero finite operands that underflowed to 0 is too small.
-    private static func finite(_ r: Double, _ a: Double, _ b: Double, sum: Bool = false) throws -> Double {
-        guard a.isFinite, b.isFinite else { return r }
-        if r.isInfinite { throw MathTool.EvalError.tooLarge }
-        if !sum, r == 0, a != 0, b != 0 { throw MathTool.EvalError.tooSmall }
-        return r
-    }
-
-    private mutating func atom() throws -> Double {
+    private mutating func atom() throws -> MathValue {
         guard let c = peek() else { throw MathTool.EvalError.syntax }
         if c == "(" {
             pos += 1
@@ -335,8 +277,8 @@ struct MathParser {
             var word = ""
             while pos < chars.count, chars[pos].isLetter { word.append(chars[pos]); pos += 1 }
             let key = word.lowercased()
-            if key == "pi" || word == "π" { return Double.pi }
-            if key == "e" { return M_E }
+            if key == "pi" || word == "π" { return MathValue(Double.pi) }
+            if key == "e" { return MathValue(M_E) }
             guard let f = Self.functions[key], peek() == "(" else { throw MathTool.EvalError.syntax }
             pos += 1
             let wasInExponent = inExponent
@@ -345,13 +287,22 @@ struct MathParser {
             let arg = try expression()
             guard peek() == ")" else { throw MathTool.EvalError.syntax }
             pos += 1; sawOperation = true
-            if ((key == "asin" || key == "acos") && abs(arg) > 1) || (key == "sqrt" && arg < 0) || ((key == "ln" || key == "log") && arg <= 0) { throw MathTool.EvalError.domain }
-            let r = f(arg)
-            // exp past the Double range is too large, or too small when it underflows to 0
-            if key == "exp", arg.isFinite, r.isInfinite || r == 0 { throw r == 0 ? MathTool.EvalError.tooSmall : MathTool.EvalError.tooLarge }
-            return try Self.snapTrigNoise(key, arg, r)
+            return try Self.apply(key, f, to: arg)
         }
         throw MathTool.EvalError.syntax
+    }
+
+    /// The function `f` named `key` at `operand`.
+    @inline(never)
+    private static func apply(_ key: String, _ f: (Double) -> Double, to operand: MathValue) throws -> MathValue {
+        if operand.rangeError != nil { return try operand.outOfRangeResult(of: key) }
+        let arg = operand.double
+        if key == "abs" { return arg < 0 ? operand.negated : operand }
+        if ((key == "asin" || key == "acos") && abs(arg) > 1) || (key == "sqrt" && arg < 0) || ((key == "ln" || key == "log") && arg <= 0) { throw MathTool.EvalError.domain }
+        let r = f(arg)
+        // exp past the Double range is too large, or too small when it underflows to 0
+        if key == "exp", r.isInfinite || r == 0 { return MathValue(failure: r == 0 ? .tooSmall : .tooLarge) }
+        return MathValue(try snapTrigNoise(key, arg, r))
     }
 
     /// Consumes an exponent like e3, E-2 or e+5 right after a number; leaves `2e` and `2exp(` alone.
@@ -367,16 +318,21 @@ struct MathParser {
         return sign * n
     }
 
-    /// n! for whole n in 0...170; a larger whole n is too large and anything else is a domain error.
-    private static func factorial(_ n: Double) throws -> Double {
+    /// n! for a whole n of 0 or more; anything else is a domain error.
+    @inline(never)
+    private static func factorial(_ operand: MathValue) throws -> MathValue {
+        let n = operand.double
+        guard operand.rangeError == nil else { return operand }
         guard n >= 0, n == n.rounded() else { throw MathTool.EvalError.domain }
-        guard n <= 170 else { throw MathTool.EvalError.tooLarge }
-        return n < 2 ? 1 : (2...Int(n)).reduce(1.0) { $0 * Double($1) }
+        guard n <= 3000 else { return MathValue(failure: .tooLarge) }
+        if n < 2 { return MathValue(1) }
+        if n <= 170 { return MathValue((2...Int(n)).reduce(1.0) { $0 * Double($1) }) }
+        return MathValue(wide: (2...Int(n)).reduce(WideNumber(1)) { $0 * WideNumber(Double($1)) })
     }
 
     /// 0x-prefixed hex digits (ASCII only) as a number.
-    private mutating func hexLiteral() -> Double {
-        let start = pos
+    @inline(never)
+    private mutating func hexLiteral() -> MathValue {
         pos += 2
         var exact: UInt64? = 0
         var approx = 0.0
@@ -389,46 +345,37 @@ struct MathParser {
             }
             pos += 1
         }
-        loneHex = exact.flatMap { $0 <= UInt64(Int64.max) ? (start, pos, Int64($0)) : nil }
-        return exact.map { Double($0) } ?? approx
+        return exact.map { MathValue(exact: Decimal($0)) } ?? MathValue(approx)
     }
 
-    /// The exact integer when the term just parsed (from `start`) is a single hex literal, else nil.
-    private func exactHex(from start: Int) -> Int64? {
-        guard let h = loneHex, h.start == start, chars[h.end..<pos].allSatisfy(\.isWhitespace) else { return nil }
-        return h.value
+    private mutating func numberLiteral() throws -> MathValue {
+        var v = try plainNumber()
+        if pos < chars.count, let mult = Self.suffixes[chars[pos]],
+           pos + 1 >= chars.count || !chars[pos + 1].isLetter {
+            v = v * MathValue(mult); pos += 1; sawOperation = true
+        }
+        // a constant or function glued to the number ("2pi", "2sin(0)") binds tighter than * and /, but is not part of an exponent
+        if !inExponent, pos < chars.count, !chars[pos].isWhitespace, chars[pos].isLetter || chars[pos] == "π", startsImplicitOperand(chars[pos]) {
+            sawOperation = true
+            v = v * (try power())
+        }
+        return v
     }
 
-    private mutating func numberLiteral() throws -> Double {
-        let start = pos
+    /// Consumes typed digits with their separators and optional exponent; a value outside the Double range keeps its scaled form.
+    @inline(never)
+    private mutating func plainNumber() throws -> MathValue {
         var text = ""
         while pos < chars.count, chars[pos].isASCII, chars[pos].isNumber || chars[pos] == "." || chars[pos] == "," {
             text.append(chars[pos]); pos += 1
         }
-        let digitsEnd = pos
-        guard text.contains(where: { $0.isNumber }), var v = NumberFormat.parse(text, settings: settings) else { throw MathTool.EvalError.syntax }
-        if let exp = scientificExponent() {
-            // a mantissa that parses but overflows with its exponent is out of range, not a typo
-            let scaled = NumberFormat.parse(text + "e\(exp)", settings: settings)
-            if scaled == nil || (scaled == 0 && v != 0) { wideLiteral = WideLiteral(start: start, end: pos, mantissa: v, exponent: exp) }
-            guard let scaled else { sawOperation = true; throw MathTool.EvalError.tooLarge }
-            // a non-zero mantissa that underflows to 0 with its exponent is too small to represent
-            if scaled == 0, v != 0 { sawOperation = true; throw MathTool.EvalError.tooSmall }
-            v = scaled; sawOperation = true
+        guard text.contains(where: { $0.isNumber }), let mantissa = NumberFormat.parse(text, settings: settings) else { throw MathTool.EvalError.syntax }
+        let exact = NumberFormat.exactDecimal(text, settings: settings)
+        guard let exponent = scientificExponent() else { return MathValue(typed: mantissa, exact: exact) }
+        sawOperation = true
+        if let scaled = NumberFormat.parse(text + "e\(exponent)", settings: settings), scaled != 0 || mantissa == 0 {
+            return MathValue(typed: scaled, exact: exact.flatMap { ExactDecimal.scaled($0, power: exponent) })
         }
-        if pos < chars.count, let mult = Self.suffixes[chars[pos]],
-           pos + 1 >= chars.count || !chars[pos + 1].isLetter {
-            v *= mult; pos += 1; sawOperation = true
-        }
-        if pos == digitsEnd, text.allSatisfy({ $0.isASCII && $0.isNumber }), let typed = UInt64(text), typed > 1 << 53 {
-            exactInteger = (pos, typed)
-        } else { exactInteger = nil }
-        // a constant or function glued to the number ("2pi", "2sin(0)") binds tighter than * and /, but is not part of an exponent
-        if !inExponent, pos < chars.count, !chars[pos].isWhitespace, chars[pos].isLetter || chars[pos] == "π", startsImplicitOperand(chars[pos]) {
-            sawOperation = true
-            let factor = try power()
-            v = try Self.finite(v * factor, v, factor)
-        }
-        return v
+        return MathValue(wide: WideNumber(mantissa, exponent: exponent))
     }
 }

@@ -46,7 +46,7 @@ final class Round9MathTests: XCTestCase {
     func testCentsFinerThanPrecisionAreDropped() {
         XCTAssertEqual(item("1e15/7")?.title, "142,857,142,857,142.8")
         XCTAssertEqual(item("2^47 + 0.5")?.title, "140,737,488,355,328.5")
-        XCTAssertEqual(item("2^48 + 0.25")?.title, "281,474,976,710,656.3")
+        XCTAssertEqual(item("2^48 + 0.25")?.title, "281,474,976,710,656.25")
         XCTAssertEqual(item("1e13/7")?.title, "1,428,571,428,571.43")
         XCTAssertEqual(item("10/3")?.title, "3.33")
     }
