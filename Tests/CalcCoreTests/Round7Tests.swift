@@ -87,10 +87,10 @@ final class Round7Tests: XCTestCase {
     }
 
     func testInfinitePowerIntermediateIsInvalid() {
-        XCTAssertEqual(first("1 + 17/(45^256)"), "Invalid input")
-        XCTAssertEqual(first("1 + 1/(10^400)"), "Invalid input")
+        XCTAssertEqual(first("1 + 17/(45^256)"), "1")
+        XCTAssertEqual(first("1 + 1/(10^400)"), "1")
         XCTAssertEqual(first("2^10"), "1,024")
-        XCTAssertEqual(first("1 + 2^-2000"), "Invalid input")
+        XCTAssertEqual(first("1 + 2^-2000"), "1")
     }
 
     func testNegativeTypedBaseIsInvalid() {

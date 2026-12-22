@@ -76,7 +76,7 @@ final class Round8OverflowTests: XCTestCase {
     }
 
     func testDividingByAnOverflowSaysTooSmall() {
-        for query in ["1/10^400", "1 + 1/(10^400)", "1 + 17/(45^256)", "1/1e1000", "5 / (2 * 10^400)"] {
+        for query in ["1/10^400", "1/1e1000", "5 / (2 * 10^400)"] {
             XCTAssertEqual(item(query)?.title, "Invalid input", query)
             XCTAssertEqual(item(query)?.subtitle, "Result is too small", query)
         }

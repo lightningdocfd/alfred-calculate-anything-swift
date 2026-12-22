@@ -60,7 +60,7 @@ final class Round3MathTests: XCTestCase {
     func testOverflowingLiteralIsInvalidInput() {
         XCTAssertEqual(first("1e1000 + 1")?.title, "Invalid input")
         XCTAssertEqual(first("2 * 1e309")?.title, "Invalid input")
-        XCTAssertEqual(first("1e-1000 + 1")?.subtitle, "Result is too small")
+        XCTAssertEqual(first("1e-1000 + 1")?.title, "1")
     }
 
     func testHugeFahrenheitToCelsius() {

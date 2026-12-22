@@ -30,6 +30,23 @@ struct WideNumber {
 
     var negated: WideNumber { WideNumber(-mantissa, exponent: exponent) }
 
+    /// The sum, or nil when it is 0.
+    static func + (lhs: WideNumber, rhs: WideNumber) -> WideNumber? {
+        let (big, small) = lhs.exponent >= rhs.exponent ? (lhs, rhs) : (rhs, lhs)
+        let total = big.mantissa + small.mantissa * pow(10, Double(small.exponent - big.exponent))
+        return total == 0 ? nil : WideNumber(total, exponent: big.exponent)
+    }
+
+    /// Scientific form with trailing zeros trimmed, e.g. 1.5e-320.
+    func scientific(digits: Int) -> String {
+        let parts = String(format: "%.\(digits)e", mantissa).split(separator: "e")
+        var text = String(parts[0])
+        while text.hasSuffix("0") { text.removeLast() }
+        if text.hasSuffix(".") { text.removeLast() }
+        let power = exponent + (Int(parts[1]) ?? 0)
+        return "\(text)e\(power < 0 ? "" : "+")\(power)"
+    }
+
     static func * (lhs: WideNumber, rhs: WideNumber) -> WideNumber {
         WideNumber(lhs.mantissa * rhs.mantissa, exponent: lhs.exponent + rhs.exponent)
     }

@@ -86,7 +86,7 @@ final class Round10FractionTests: XCTestCase {
 
 final class Round10PercentTests: XCTestCase {
     func testTinyPercentOfHugeKeepsFiniteResult() {
-        XCTAssertEqual(round2Run("1e-323% of 1e308").first?.title, "9.881312917e-18")
+        XCTAssertEqual(round2Run("1e-323% of 1e308").first?.title, "1e-17")
         XCTAssertEqual(round2Run("20% of 150").first?.title, "30")
         XCTAssertEqual(round2Run("1e308% of 10").first?.title, "1e+307")
     }

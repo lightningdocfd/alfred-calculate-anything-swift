@@ -23,7 +23,9 @@ public struct MathTool: Tool {
             return parser.sawOperation ? [ToolSupport.divisionByZero(context.strings)] : nil
         } catch EvalError.domain {
             return parser.sawOperation ? [.error(ToolSupport.tr(context.strings, "error_math_domain", "Invalid input"))] : nil
-        } catch { return nil }
+        } catch {
+            return parser.strandedNumber ? [ToolSupport.invalidInput(context.strings)] : nil
+        }
         guard parser.sawOperation else { return nil }
         if let error = result.rangeError { return [Self.outOfRange(context.strings, large: error == .tooLarge)] }
         let value = result.double
@@ -34,6 +36,12 @@ public struct MathTool: Tool {
         }
         var shown = ToolSupport.show(value, context.settings)
         var raw = ToolSupport.rawValue(value, context.settings)
+        // a subnormal Double has lost digits that the scaled form keeps
+        if let wide = result.wide, value.isSubnormal {
+            let text = wide.scientific(digits: 9)
+            shown = context.settings.decimalSeparator == "." ? text : text.replacingOccurrences(of: ".", with: String(context.settings.decimalSeparator))
+            raw = wide.scientific(digits: 15)
+        }
         // digits a Double cannot hold come from the exact value; the raw copy turns plain only when scientific form would drop some
         let scientific = ToolSupport.usesScientific(value, context.settings)
         if let exact = result.exact, abs(value) < 1e38, abs(value) >= 1e13 || (!scientific && ExactDecimal.exceedsDouble(exact, value)) {
@@ -90,6 +98,12 @@ struct MathParser {
         "cos": { cos($0) }, "tan": { tan($0) }, "exp": { exp($0) }, "asin": { asin($0) }, "acos": { acos($0) }, "atan": { atan($0) },
     ]
     private static let suffixes: [Character: Double] = ["k": 1e3, "K": 1e3, "M": 1e6, "B": 1e9, "T": 1e12]
+
+    /// True when the parse stopped at a bare number left over after a ")", as in "(2) (3) 0".
+    var strandedNumber: Bool {
+        guard sawOperation, pos < chars.count, chars[..<pos].last(where: { !$0.isWhitespace }) == ")" else { return false }
+        return ToolSupport.match(ToolSupport.number, in: String(chars[pos...]).trimmingCharacters(in: .whitespaces)) != nil
+    }
 
     mutating func parseAll() throws -> MathValue {
         let v = try expression()
@@ -175,7 +189,7 @@ struct MathParser {
         guard base == nil ? percentThenOperator() : Self.percentFollows(chars, at: pos) else { return value }
         pos += 1; sawOperation = true
         if let base, percentEndsTerm() { return Self.percentage(value, of: base) }
-        if value.rangeError == nil { lastPercent = (pos, value.double) }
+        if value.rangeError == nil, value.wide == nil { lastPercent = (pos, value.double) }
         // before * or / a tiny N keeps its value; before + or - it is 0
         return value.percent(extended: !percentEndsTerm())
     }
@@ -183,7 +197,8 @@ struct MathParser {
     /// `value` percent of `base`; one that underflows is 0, so it leaves a sum unchanged.
     private static func percentage(_ value: MathValue, of base: MathValue) -> MathValue {
         let direct = value.double / 100 * base.double
-        return value.rangeError == nil && base.rangeError == nil && direct.isFinite ? MathValue(direct) : value.percent() * base
+        let plain = value.rangeError == nil && base.rangeError == nil && value.wide == nil && base.wide == nil
+        return plain && direct.isFinite ? MathValue(direct) : value.percent() * base
     }
 
     /// A product/quotient chain; with `percentOf` set (right of + or -), a leading "N%" means N percent of that base.
@@ -296,14 +311,13 @@ struct MathParser {
     /// The function `f` named `key` at `operand`.
     @inline(never)
     private static func apply(_ key: String, _ f: (Double) -> Double, to operand: MathValue) throws -> MathValue {
-        if operand.rangeError != nil { return try operand.outOfRangeResult(of: key) }
+        if operand.rangeError != nil || operand.isTiny { return try operand.outOfRangeResult(of: key) }
         let arg = operand.double
         if let whole = operand.rounded(by: key) { return whole }
         if key == "abs" { return arg < 0 ? operand.negated : operand }
         if ((key == "asin" || key == "acos") && abs(arg) > 1) || (key == "sqrt" && arg < 0) || ((key == "ln" || key == "log") && arg <= 0) { throw MathTool.EvalError.domain }
         let r = f(arg)
-        // exp past the Double range is too large, or too small when it underflows to 0
-        if key == "exp", r.isInfinite || r == 0 { return MathValue(failure: r == 0 ? .tooSmall : .tooLarge, sign: 1) }
+        if key == "exp", !r.isNormal { return MathValue.exponential(arg) }
         return MathValue(try snapTrigNoise(key, arg, r))
     }
 
@@ -326,7 +340,7 @@ struct MathParser {
         let n = operand.double
         guard operand.rangeError == nil else { return try operand.outOfRangeFactorial() }
         guard n >= 0, n == n.rounded() else { throw MathTool.EvalError.domain }
-        guard n <= 3000 else { return MathValue(failure: .tooLarge, sign: 1) }
+        guard n <= 3000 else { return MathValue(failure: .tooLarge, sign: 1, unbounded: true) }
         if n < 2 { return MathValue(1) }
         if n <= 170 { return MathValue((2...Int(n)).reduce(1.0) { $0 * Double($1) }) }
         return MathValue(wide: (2...Int(n)).reduce(WideNumber(1)) { $0 * WideNumber(Double($1)) })
@@ -374,9 +388,13 @@ struct MathParser {
         guard text.contains(where: { $0.isNumber }), let mantissa = NumberFormat.parse(text, settings: settings),
               let digits = NumberFormat.normalizedDigits(text, settings: settings) else { throw MathTool.EvalError.syntax }
         let exact = NumberFormat.exactDecimal(text, settings: settings)
-        guard let exponent = scientificExponent() else { return MathValue(typed: mantissa, exact: exact) }
+        let nonZero = digits.contains(where: { $0.isNumber && $0 != "0" })
+        guard let exponent = scientificExponent() else {
+            return nonZero && !mantissa.isNormal ? MathValue(wide: WideNumber(digits: digits, exponent: 0)) : MathValue(typed: mantissa, exact: exact)
+        }
         sawOperation = true
-        if let scaled = NumberFormat.parse(text + "e\(exponent)", settings: settings), scaled != 0 || !digits.contains(where: { $0.isNumber && $0 != "0" }) {
+        // a value a normal Double cannot hold keeps its typed digits in scaled form
+        if let scaled = NumberFormat.parse(text + "e\(exponent)", settings: settings), scaled.isNormal || !nonZero {
             return MathValue(typed: scaled, exact: exact.flatMap { ExactDecimal.scaled($0, power: exponent) })
         }
         return MathValue(wide: WideNumber(digits: digits, exponent: exponent))
