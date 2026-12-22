@@ -244,3 +244,9 @@ final class PercentageTests: XCTestCase {
         XCTAssertNotNil(pct("50 is what percent of 200"))
     }
 }
+
+extension PercentageTests {
+    func testFullDiscountOfAnOutOfRangeAmountIsZero() {
+        XCTAssertEqual(round2Run("100% off 1e-330").first?.title, "0")
+    }
+}
