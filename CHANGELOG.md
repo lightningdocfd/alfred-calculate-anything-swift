@@ -4,7 +4,9 @@
 
 - Fixed: `est`, `cst`, `mst` and `pst` follow daylight saving like `edt` and `ET`, including the `timezone` setting; in the repeated autumn hour they mean the standard-time occurrence
 - Fixed: tiny and huge values give answers where one exists (`2^(1e-400)` is 1, `5 % 10^400` is 5, `1e-400 + 1` is 1, `(1e308+1e308) - 1e308` is 1e+308, `sin(1e-320)` is 1e-320), very small typed numbers keep their digits, and otherwise the row says the value is too large or too small
-- Fixed: a result whose digits would be lost is reported as out of range instead of a wrong number
+- Fixed: values outside the Double range keep about 37 digits and an error bound (`ln(exp(1234567.5))` is 1,234,567.5, `((1e400+1.23e388)-1e400)/1e386` is 123, `3001!/3000!` is 3,001, `5 % sqrt(9^9^9)` is 5, `1e400 - 1e400` is 0); a result whose digits would be lost is reported as out of range instead of a wrong number, also for `%` (`3^200 % 7`) and for sums that drop a term (`(1e300+7)-1e300`)
+- Fixed: with a standard abbreviation as the `timezone` setting, date arithmetic lands on the standard-time occurrence too (`time 2026-10-31 01:30 + 1 day`), and such expressions convert (`time 2026-10-31 01:30 + 1 day to utc`)
+- Fixed: a spaced division in another term leaves fractions whole (`6 / 3 + 1 1/2 % 2/3` is 2.17); a discount a hair above 100% is invalid; `frac 1e19 / 1/100` says the result is too large
 - Fixed: `100% off 1e-330` is 0; `1 1/2 x 2 / 3` is 1; `frac 1e00001` is 10; a space after `%` keeps modulo (`5% 1 1/2`)
 - Changed: `(a) (b) 0` forms such as `(2) (3) 0` show "Invalid input" instead of nothing
 - Changed: faster response per keystroke and a smaller download (built with `-Osize`)
