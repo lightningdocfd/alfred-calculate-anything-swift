@@ -19,15 +19,25 @@ public struct PercentageTool: Tool {
             return [.value(title: t, copy: t, raw: ToolSupport.rawValue(v, st), strings: context.strings)]
         }
 
+        // operands a normal Double cannot hold are computed on their typed digits by the math tool
+        func scaled(_ operands: [String], _ expression: String) -> [AlfredItem]? {
+            let lossy = operands.contains { text in
+                let mantissa = text.prefix { $0 != "e" && $0 != "E" }
+                return mantissa.contains { "123456789".contains($0) } && num(text).map { !$0.isNormal } == true
+            }
+            return lossy ? MathTool().result(for: expression, context: context) : nil
+        }
+
         // N% of M
         if let g = ToolSupport.match("(?:what(?: is|'s|s) |calculate )?\(sn) ?% ?(?:of|in) \(sn)", in: q),
-           let p = num(g[0]), let a = num(g[1]) { return plain(Self.percentOf(p, a)) }
+           let p = num(g[0]), let a = num(g[1]) { return scaled(g, "(\(g[0])) * (\(g[1])) / 100") ?? plain(Self.percentOf(p, a)) }
 
         // N +/- P%
         if let g = ToolSupport.match("\(sn) ?(\\+|plus|-|minus) ?\(sn) ?%", in: q),
            let a = num(g[0]), let p = num(g[2]) {
             let add = g[1] == "+" || g[1] == "plus"
             let part = Self.percentOf(p, a)
+            if let rows = scaled([g[0], g[2]], "\(g[0]) \(add ? "+" : "-") (\(g[2]))%") { return rows }
             return plain(add ? a + part : a - part)
         }
 
@@ -35,11 +45,12 @@ public struct PercentageTool: Tool {
         if let g = ToolSupport.match("\(sn) ?% off \(sn)", in: q), let p = num(g[0]), let a = num(g[1]) {
             // a discount runs from 0% to 100%, as in the discount tool
             guard p >= 0, p <= 100 else { return invalid }
-            return plain(a - Self.percentOf(p, a))
+            return scaled(g, "\(g[1]) - (\(g[0]))%") ?? plain(a - Self.percentOf(p, a))
         }
 
         // A is P% of what
         if let g = ToolSupport.match("\(sn) is \(n) ?% of what", in: q), let a = num(g[0]), let p = num(g[1]) {
+            if let rows = scaled(g, "(\(g[0])) / (\(g[1])) * 100") { return rows }
             return p == 0 ? [ToolSupport.divisionByZero(context.strings)] : plain(a / (p / 100))
         }
 

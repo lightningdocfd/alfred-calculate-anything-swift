@@ -20,11 +20,11 @@ final class PendingMathTests: XCTestCase {
 
     func testPowersOfOutOfRangeValues() {
         assertRange([
-            ("(1e308+1e308)^-1", false), ("(-1e308-1e308)^-1", false), ("exp(1000)^-1", false), ("3001!^-2", false),
+            ("exp(1000)^-1", false), ("3001!^-2", false),
             ("exp(-1000)^-1", true), ("(1e308+1e308)^-(10^400)", false), ("(1e308+1e308)^2", true),
             ("1e-400 + 1e400", true), ("2^-(10^400)", false)
         ])
-        assertTitle([("(1e308+1e308)^0", "1")])
+        assertTitle([("(1e308+1e308)^0", "1"), ("(1e308+1e308)^-1", "5e-309"), ("(-1e308-1e308)^-1", "-5e-309")])
     }
 
     func testTinyTypedNumbersKeepTheirDigits() {

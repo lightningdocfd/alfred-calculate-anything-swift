@@ -96,7 +96,7 @@ final class EdgeCaseTests: XCTestCase {
     func testOutOfRangeResultKeepsItsSubtitle() {
         for (query, large) in [
             ("1/10^400", false), ("1e400", true), ("1e-400", false), ("1e400 * 2", true), ("1e200 * 1e200", true),
-            ("1e-200 (1e-200)", false), ("1/(1/10^400)", true), ("1e-1000 + 1", false), ("1 / (1e308+1e308)", false),
+            ("1e-200 (1e-200)", false), ("1/(1/10^400)", true), ("1e-1000 + 1", false), 
             ("1e308 + 1e308", true), ("exp(1000)", true), ("exp(-1000)", false), ("171!", true), ("1e400 % 7", true),
             ("-1e400", true), ("2^1e300", true), ("0.5^1e300", false),
         ] {
@@ -231,8 +231,7 @@ final class EdgeCaseTests: XCTestCase {
     func testNegativeOverflowToFractionalPowerIsPlain() {
         for query in ["(-1e308 - 1e308)^0.5", "(-1e308 - 1e308)^-0.5", "(-1e308 - 1e308)^(1/3)"] { plainDomainError(query) }
         XCTAssertEqual(round2Run("(-1e308 - 1e308)^2").first?.subtitle, "Result is too large")
-        XCTAssertEqual(round2Run("(1e308 + 1e308)^0.5").first?.subtitle, "Result is too large")
-        for query in ["2^1e-400", "exp(1e-400)"] { XCTAssertEqual(round2Run(query).first?.subtitle, "Result is too small", query) }
+        check([("(1e308 + 1e308)^0.5", "1.414213562e+154"), ("2^1e-400", "1"), ("exp(1e-400)", "1")])
     }
 
     func testRoundingFunctionsUseExactDigits() {
@@ -277,7 +276,7 @@ final class EdgeCaseTests: XCTestCase {
             plainDomainError(query)
         }
         check([("0^-1e400", "Cannot divide by zero"), ("0^(-1e308-1e308)", "Cannot divide by zero"), ("0^1e400", "0"), ("1^1e400", "1")])
-        XCTAssertEqual(round2Run("sqrt(1e308 + 1e308)").first?.subtitle, "Result is too large")
+        check([("sqrt(1e308 + 1e308)", "1.414213562e+154")])
         XCTAssertEqual(round2Run("2^-1e400").first?.subtitle, "Result is too small")
         XCTAssertEqual(round2Run("exp(-1e400)").first?.subtitle, "Result is too small")
     }

@@ -311,15 +311,13 @@ struct MathParser {
     /// The function `f` named `key` at `operand`.
     @inline(never)
     private static func apply(_ key: String, _ f: (Double) -> Double, to operand: MathValue) throws -> MathValue {
-        // roots and logs of a subnormal work on its scaled digits
-        if operand.rangeError != nil || (operand.wide != nil && ["sqrt", "log", "ln"].contains(key)) { return try operand.outOfRangeResult(of: key) }
+        if operand.rangeError != nil || operand.isTiny { return try operand.outOfRangeResult(of: key) }
         let arg = operand.double
         if let whole = operand.rounded(by: key) { return whole }
         if key == "abs" { return arg < 0 ? operand.negated : operand }
         if ((key == "asin" || key == "acos") && abs(arg) > 1) || (key == "sqrt" && arg < 0) || ((key == "ln" || key == "log") && arg <= 0) { throw MathTool.EvalError.domain }
         let r = f(arg)
-        // exp past the Double range is too large, or too small when it underflows to 0
-        if key == "exp", r.isInfinite || r == 0 { return MathValue(failure: r == 0 ? .tooSmall : .tooLarge, sign: 1) }
+        if key == "exp", !r.isNormal { return MathValue.exponential(arg) }
         return MathValue(try snapTrigNoise(key, arg, r))
     }
 

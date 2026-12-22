@@ -118,7 +118,10 @@ struct MathValue {
         if lhs.wide != nil || rhs.wide != nil, !(lhs.double + rhs.double).isNormal {
             return (lhs.scaled + rhs.scaled).map { MathValue(wide: $0) } ?? MathValue(0)
         }
-        return MathValue(lhs.double + rhs.double)
+        let direct = lhs.double + rhs.double
+        // an overflowing sum of in-range operands keeps its magnitude in scaled form
+        if !direct.isFinite, let total = lhs.scaled + rhs.scaled { return MathValue(wide: total) }
+        return MathValue(direct)
     }
 
     /// The sign of a sum with an out-of-range operand: that of the operand known to be larger.
@@ -171,7 +174,7 @@ struct MathValue {
         if isZero, power.sign < 0 { throw MathTool.EvalError.divisionByZero }
         if let error = failure {
             if sign < 0, power.rangeError == nil, !power.isWhole { throw MathTool.EvalError.domain }
-            if power.isZero { return MathValue(1) }
+            if power.isZero || power.rangeError == .tooSmall { return MathValue(1) }
             // a negative power turns too large into too small and the reverse
             let large = (error == .tooLarge) != (power.sign < 0)
             return MathValue(failure: large ? .tooLarge : .tooSmall, sign: 0)
@@ -198,6 +201,8 @@ struct MathValue {
 
     /// This value to an out-of-range power; a huge power of known sign says which way the result goes.
     private func raised(toOutOfRange power: MathValue, _ error: RangeError) -> MathValue {
+        // a positive number to a power too close to 0 to hold rounds to 1
+        if error == .tooSmall, sign > 0 { return MathValue(typed: 1, exact: nil) }
         guard error == .tooLarge, power.sign != 0 else { return MathValue(failure: error, sign: 0) }
         if isZero || double == 1 { return self }
         let grows = (scaled.log10Magnitude > 0) == (power.sign > 0)
@@ -215,19 +220,50 @@ struct MathValue {
         return MathValue(failure: .tooLarge, sign: 1)
     }
 
-    /// `key` applied to an out-of-range value: abs, sqrt, log and ln have a result, anything else keeps the range error.
+    /// True for a value closer to 0 than a normal Double holds.
+    var isTiny: Bool { rangeError == .tooSmall || (wide != nil && double.isSubnormal) }
+
+    /// `key` applied to a value too close to 0 for its digits to matter beyond the first order.
+    private func tinyResult(of key: String) throws -> MathValue {
+        switch key {
+        case "sin", "tan", "asin", "atan": return self
+        case "cos", "exp": return MathValue(1)
+        case "acos": return MathValue(Double.pi / 2)
+        case "round": return MathValue(0)
+        case "floor" where sign != 0: return MathValue(sign < 0 ? -1 : 0)
+        case "ceil" where sign != 0: return MathValue(sign > 0 ? 1 : 0)
+        case "abs": return sign < 0 ? negated : self
+        default:
+            guard let wide else { return self }
+            if key == "sqrt" { return try raised(to: MathValue(0.5)) }
+            return MathValue(key == "log" ? wide.log10Magnitude : wide.log10Magnitude * M_LN10)
+        }
+    }
+
+    /// `key` applied to a value outside the normal Double range; where nothing can be computed the range error stays.
     func outOfRangeResult(of key: String) throws -> MathValue {
         let large = rangeError == .tooLarge
         if sign < 0, ["sqrt", "log", "ln"].contains(key) { throw MathTool.EvalError.domain }
         if large, ["asin", "acos"].contains(key) { throw MathTool.EvalError.domain }
-        if key == "exp", large, sign < 0 { return MathValue(failure: .tooSmall, sign: 1) }
-        guard let wide else { return key == "abs" && sign < 0 ? negated : self }
+        if isTiny { return try tinyResult(of: key) }
+        if key == "exp", sign < 0 { return MathValue(failure: .tooSmall, sign: 1) }
+        if key == "atan", sign != 0 { return MathValue(Double(sign) * Double.pi / 2) }
+        if key == "abs" { return sign < 0 ? negated : self }
+        guard let wide else { return self }
         switch key {
-        case "abs": return wide.mantissa < 0 ? negated : self
         case "sqrt": return try raised(to: MathValue(0.5))
         case "log": return MathValue(wide.log10Magnitude)
         case "ln": return MathValue(wide.log10Magnitude * M_LN10)
-        default: return MathValue(failure: large ? .tooLarge : .tooSmall, sign: 0)
+        case "floor", "ceil", "round": return self
+        default: return MathValue(failure: .tooLarge, sign: 0)
         }
+    }
+
+    /// e to the power `arg` when that leaves the normal Double range.
+    static func exponential(_ arg: Double) -> MathValue {
+        let magnitude = arg / M_LN10
+        guard abs(magnitude) < 1e15 else { return MathValue(failure: arg < 0 ? .tooSmall : .tooLarge, sign: 1) }
+        let whole = floor(magnitude)
+        return MathValue(wide: WideNumber(pow(10, magnitude - whole), exponent: Int(whole)))
     }
 }

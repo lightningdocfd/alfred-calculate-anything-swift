@@ -29,7 +29,7 @@ final class Round9MathTests: XCTestCase {
     }
 
     func testSumOverflowIsTooLarge() {
-        XCTAssertEqual(item("1 / (1e308+1e308)")?.subtitle, "Result is too small")
+        XCTAssertEqual(item("1 / (1e308+1e308)")?.title, "5e-309")
         XCTAssertEqual(item("1e308+1e308")?.subtitle, "Result is too large")
         XCTAssertEqual(item("-1e308-1e308")?.subtitle, "Result is too large")
         XCTAssertEqual(item("(1e308+1e308)-(1e308+1e308)")?.title, "Invalid input")
