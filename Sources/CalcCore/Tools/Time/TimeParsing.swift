@@ -85,16 +85,13 @@ struct DateParser {
               (0..<24).contains(h), (0..<60).contains(mi), (0..<60).contains(s) else { return nil }
         var date = TimeCal.resolve(y, mo, d, h, mi, s, in: z ?? zone)
         // an ISO time without an offset passes this parser's own zone
-        if prefersStandard, z == nil || z == zone { date = standardOccurrence(of: date) }
+        if prefersStandard, z == nil || z == zone { date = TimeCal.standardOccurrence(of: date, in: z ?? zone) }
         return TimeCal.inRange(date) ? date : nil
     }
 
-    /// The standard-time instant with the same clock reading as a daylight `date`, if the hour repeats.
-    private func standardOccurrence(of date: Date) -> Date {
-        let later = date.addingTimeInterval(3600)
-        guard zone.isDaylightSavingTime(for: date), !zone.isDaylightSavingTime(for: later) else { return date }
-        let first = TimeCal.civil(date, zone), second = TimeCal.civil(later, zone)
-        return (first.d, first.h, first.mi) == (second.d, second.h, second.mi) ? later : date
+    /// `TimeCal.add` in this parser's zone, with its reading of a repeated autumn time.
+    func add(_ unit: Calendar.Component, _ n: Int, to date: Date) -> Date? {
+        TimeCal.add(unit, n, to: date, in: zone, standard: prefersStandard)
     }
 
     func setClock(_ day: Date, _ clock: (Int, Int, Int)) -> Date? {
@@ -171,8 +168,7 @@ struct DateParser {
         }
         let t = TimeCal.civilFromDays(days)
         let frac = date.timeIntervalSince1970 - date.timeIntervalSince1970.rounded(.down)
-        let result = TimeCal.resolve(t.y, t.m, t.d, c.h, c.mi, c.s, in: zone).addingTimeInterval(frac)
-        return TimeCal.inRange(result) ? result : nil
+        return makeDate(t.y, t.m, t.d, c.h, c.mi, c.s)?.addingTimeInterval(frac)
     }
 
     func apply(_ terms: [TimeTerm], factor: Double = 1, to start: Date) -> Date? {
@@ -191,13 +187,13 @@ struct DateParser {
             case .minute: date = date.addingTimeInterval(n * 60)
             case .hour: date = date.addingTimeInterval(n * 3600)
             case .day:
-                if whole { guard let d = TimeCal.add(.day, Int(n), to: date, in: zone) else { return nil }; date = d }
+                if whole { guard let d = add(.day, Int(n), to: date) else { return nil }; date = d }
                 else { date = date.addingTimeInterval(n * 86400) }
             case .week:
-                if whole { guard let d = TimeCal.add(.day, Int(n) * 7, to: date, in: zone) else { return nil }; date = d }
+                if whole { guard let d = add(.day, Int(n) * 7, to: date) else { return nil }; date = d }
                 else { date = date.addingTimeInterval(n * 7 * 86400) }
-            case .month: guard let d = TimeCal.add(.month, Int(n), to: date, in: zone) else { return nil }; date = d
-            case .year: guard let d = TimeCal.add(.year, Int(n), to: date, in: zone) else { return nil }; date = d
+            case .month: guard let d = add(.month, Int(n), to: date) else { return nil }; date = d
+            case .year: guard let d = add(.year, Int(n), to: date) else { return nil }; date = d
             case .weekday:
                 guard let d = addWeekdays(Int(n), to: date) else { return nil }
                 date = d
@@ -274,9 +270,9 @@ struct DateParser {
             let offset = g[0] == "tomorrow" ? 1 : g[0] == "yesterday" ? -1 : 0
             if g[1].isEmpty {
                 if g[0] == "today" { return ParsedDate(date: startOfDay(now), hasTime: false) }
-                return TimeCal.add(.day, offset, to: now, in: zone).map { ParsedDate(date: $0, hasTime: true) }
+                return add(.day, offset, to: now).map { ParsedDate(date: $0, hasTime: true) }
             }
-            guard let clock = Self.parseClock(g[1]), let day = TimeCal.add(.day, offset, to: now, in: zone),
+            guard let clock = Self.parseClock(g[1]), let day = add(.day, offset, to: now),
                   let d = setClock(day, clock) else { return nil }
             return ParsedDate(date: d, hasTime: true)
         }
@@ -292,7 +288,7 @@ struct DateParser {
             case "last", "previous": delta = diff == 0 ? -7 : diff - 7
             default: delta = diff
             }
-            guard var d = TimeCal.add(.day, delta, to: today, in: zone) else { return nil }
+            guard var d = add(.day, delta, to: today) else { return nil }
             if !g[2].isEmpty { guard let clock = Self.parseClock(g[2]), let withClock = setClock(d, clock) else { return nil }; d = withClock }
             return ParsedDate(date: d, hasTime: !g[2].isEmpty)
         }

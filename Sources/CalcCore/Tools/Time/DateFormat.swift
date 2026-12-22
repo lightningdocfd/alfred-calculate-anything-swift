@@ -75,8 +75,16 @@ enum TimeCal {
         return resolve(c.y, c.m, c.d, 0, 0, 0, in: zone)
     }
 
-    /// Adds days, months or years to the local wall-clock reading (months clamp to month end), resolving the result like `resolve`.
-    static func add(_ unit: Calendar.Component, _ n: Int, to date: Date, in zone: TimeZone) -> Date? {
+    /// The standard-time instant with the same clock reading as a daylight `date`, if the hour repeats.
+    static func standardOccurrence(of date: Date, in zone: TimeZone) -> Date {
+        let later = date.addingTimeInterval(3600)
+        guard zone.isDaylightSavingTime(for: date), !zone.isDaylightSavingTime(for: later) else { return date }
+        let first = civil(date, zone), second = civil(later, zone)
+        return (first.d, first.h, first.mi) == (second.d, second.h, second.mi) ? later : date
+    }
+
+    /// Adds days, months or years to the local wall-clock reading (months clamp to month end), resolving the result like `resolve`; `standard` takes the standard-time occurrence of a repeated time.
+    static func add(_ unit: Calendar.Component, _ n: Int, to date: Date, in zone: TimeZone, standard: Bool = false) -> Date? {
         guard abs(n) < 100_000_000 else { return nil }
         if n == 0 { return date }
         let c = civil(date, zone)
@@ -92,17 +100,18 @@ enum TimeCal {
         default: return nil
         }
         guard abs(y) < 400_000 else { return nil }
-        let result = resolve(y, m, d, c.h, c.mi, c.s, in: zone).addingTimeInterval(frac)
+        let wall = resolve(y, m, d, c.h, c.mi, c.s, in: zone)
+        let result = (standard ? standardOccurrence(of: wall, in: zone) : wall).addingTimeInterval(frac)
         return inRange(result) ? result : nil
     }
 
     /// Calendar difference of two instants (start <= end) as years, months, days, hours, minutes, seconds.
-    static func diff(_ start: Date, _ end: Date, _ zone: TimeZone) -> (y: Int, mo: Int, d: Int, h: Int, mi: Int, s: Int) {
+    static func diff(_ start: Date, _ end: Date, _ zone: TimeZone, standard: Bool = false) -> (y: Int, mo: Int, d: Int, h: Int, mi: Int, s: Int) {
         func largest(_ unit: Calendar.Component, from base: Date, guess: Int) -> (Int, Date) {
             var n = max(guess, 0)
-            while n > 0, let t = add(unit, n, to: base, in: zone), t > end { n -= 1 }
-            while let t = add(unit, n + 1, to: base, in: zone), t <= end { n += 1 }
-            return (n, n == 0 ? base : (add(unit, n, to: base, in: zone) ?? base))
+            while n > 0, let t = add(unit, n, to: base, in: zone, standard: standard), t > end { n -= 1 }
+            while let t = add(unit, n + 1, to: base, in: zone, standard: standard), t <= end { n += 1 }
+            return (n, n == 0 ? base : (add(unit, n, to: base, in: zone, standard: standard) ?? base))
         }
         let a = civil(start, zone), b = civil(end, zone)
         let (y, afterY) = largest(.year, from: start, guess: b.y - a.y)
@@ -114,9 +123,9 @@ enum TimeCal {
     }
 
     /// Whole calendar days from start to end (start <= end).
-    static func totalDays(_ start: Date, _ end: Date, _ zone: TimeZone) -> Int {
+    static func totalDays(_ start: Date, _ end: Date, _ zone: TimeZone, standard: Bool = false) -> Int {
         var n = max(Int(end.timeIntervalSince(start) / 86_400) - 1, 0)
-        while let t = add(.day, n + 1, to: start, in: zone), t <= end { n += 1 }
+        while let t = add(.day, n + 1, to: start, in: zone, standard: standard), t <= end { n += 1 }
         return n
     }
 

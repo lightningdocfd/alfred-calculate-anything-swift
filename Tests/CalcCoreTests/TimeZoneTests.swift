@@ -541,3 +541,27 @@ extension TimeZoneTests {
         }
     }
 }
+
+/// With a standard-abbreviation setting, calendar arithmetic lands on the same instant as typing the date it reaches.
+extension TimeZoneTests {
+    func testStandardSettingAppliesToCalendarArithmetic() {
+        for zone in ["EST", "MST"] {
+            let env = ["timezone": zone]
+            for tail in ["", " to utc"] {
+                let typed = top("time 2026-11-01 01:30" + tail, env)?.mods?.cmd?.arg
+                XCTAssertNotNil(typed)
+                for query in ["2026-10-31 01:30 + 1 day", "2026-11-02 01:30 - 1 day", "2026-10-25 01:30 + 1 week", "2026-10-01 01:30 + 1 month",
+                              "2025-11-01 01:30 + 1 year", "2026-10-30 01:30 + 1 weekday - 1 weekday + 2 days", "1 day after 2026-10-31 01:30"] {
+                    XCTAssertEqual(top("time " + query + tail, env)?.mods?.cmd?.arg, typed, "\(zone) \(query)\(tail)")
+                }
+            }
+        }
+        XCTAssertEqual(top("time 2026-10-31 01:30 + 1 day to utc", ["timezone": "America/New_York"])?.title, "05:30 UTC (Sun 1 Nov)")
+        XCTAssertEqual(top("time 2026-11-01 00:30 + 1 hour to utc", ["timezone": "EST"])?.title, "05:30 UTC (Sun 1 Nov)")
+    }
+
+    func testStandardSettingCountsWholeDays() {
+        let rows = round2Run("time 2026-10-31 01:30 to 2026-11-01 01:30", Settings(environment: ["timezone": "EST"])).map(\.title)
+        XCTAssertEqual(rows, ["1 day", "1 day", "25 hours"])
+    }
+}

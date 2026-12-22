@@ -93,7 +93,7 @@ struct TimeTool: Tool {
     /// "1 month, 25 days" between two instants, calendar-aware.
     private func span(_ a: Date, _ b: Date, _ x: Env) -> String {
         let (s, e) = a <= b ? (a, b) : (b, a)
-        let c = TimeCal.diff(s, e, x.zone)
+        let c = TimeCal.diff(s, e, x.zone, standard: x.parser.prefersStandard)
         let parts: [(Int?, String)] = [(c.y, "year"), (c.mo, "month"), (c.d, "day"), (c.h, "hour"), (c.mi, "minute"), (c.s, "second")]
         let text = parts.compactMap { n, u in n.flatMap { $0 != 0 ? plural($0, u, x) : nil } }
         return text.isEmpty ? plural(0, "second", x) : text.joined(separator: ", ")
@@ -272,15 +272,15 @@ struct TimeTool: Tool {
             // a date without a time is "past" only once its whole day has gone
             let before = target.hasTime ? target.date < x.now : dayOf(target.date) < dayOf(x.now)
             let after = target.hasTime ? target.date > x.now : dayOf(target.date) > dayOf(x.now)
-            if let shifted = TimeCal.add(.year, until ? (before ? 1 : 0) : (after ? -1 : 0), to: target.date, in: x.zone) {
+            if let shifted = x.parser.add(.year, until ? (before ? 1 : 0) : (after ? -1 : 0), to: target.date) {
                 target.date = shifted
             }
         }
         let clockOnly = ToolSupport.match("^" + DateParser.clockPattern + "$", in: g[2].trimmingCharacters(in: .whitespaces)) != nil
         if clockOnly {
             // a bare clock time is its next occurrence for until and its latest past one for since
-            if until, target.date < x.now { target.date = TimeCal.add(.day, 1, to: target.date, in: x.zone) ?? target.date }
-            if !until, target.date > x.now { target.date = TimeCal.add(.day, -1, to: target.date, in: x.zone) ?? target.date }
+            if until, target.date < x.now { target.date = x.parser.add(.day, 1, to: target.date) ?? target.date }
+            if !until, target.date > x.now { target.date = x.parser.add(.day, -1, to: target.date) ?? target.date }
         }
         let dateOnlyToday = !target.hasTime && dayOf(target.date) == dayOf(x.now)
         let diff = target.date.timeIntervalSince(x.now)
@@ -302,7 +302,7 @@ struct TimeTool: Tool {
         switch unit {
         case "year", "month":
             let (s, e) = x.now <= target.date ? (x.now, target.date) : (target.date, x.now)
-            let c = TimeCal.diff(s, e, x.zone)
+            let c = TimeCal.diff(s, e, x.zone, standard: x.parser.prefersStandard)
             n = unit == "year" ? c.y : c.y * 12 + c.mo
         case "week": n = Int(abs(diff) / 604_800)
         case "day":
@@ -310,7 +310,7 @@ struct TimeTool: Tool {
             n = abs(TimeCal.daysFromCivil(a.y, a.m, a.d) - TimeCal.daysFromCivil(b.y, b.m, b.d))
             // a target with a clock time counts whole elapsed days, as the "until" Total days row does
             let (early, late) = x.now <= target.date ? (x.now, target.date) : (target.date, x.now)
-            if target.hasTime { n = TimeCal.totalDays(early, late, x.zone) }
+            if target.hasTime { n = TimeCal.totalDays(early, late, x.zone, standard: x.parser.prefersStandard) }
             if n == 0 && !dateOnlyToday { (n, unit) = hours > 0 ? (hours, "hour") : (Int(abs(diff) / 60), "minute") }
         case "hour": n = hours
         case "minute": n = Int(abs(diff) / 60)
@@ -326,7 +326,7 @@ struct TimeTool: Tool {
         let (s, e) = x.now <= date ? (x.now, date) : (date, x.now)
         let civil: (Date) -> Int = { let c = TimeCal.civil($0, x.zone); return TimeCal.daysFromCivil(c.y, c.m, c.d) }
         // a date without a time counts civil days, so "until christmas" and "days until christmas" agree
-        let days = target.hasTime ? TimeCal.totalDays(s, e, x.zone) : abs(civil(date) - civil(x.now))
+        let days = target.hasTime ? TimeCal.totalDays(s, e, x.zone, standard: x.parser.prefersStandard) : abs(civil(date) - civil(x.now))
         let text = days == 0 && !target.hasTime ? plural(0, "day", x) : span(s, e, x)
         let marked = ago ? agoText(text, x) : ahead ? aheadText(text, x) : text
         return [row(marked, subtitle, raw: String(Int(e.timeIntervalSince(s))), x),
@@ -436,7 +436,7 @@ struct TimeTool: Tool {
                 let dayOf: (Date) -> Int = { let c = TimeCal.civil($0, x.zone); return TimeCal.daysFromCivil(c.y, c.m, c.d) }
                 let before = t.hasTime ? t.date < x.now : dayOf(t.date) < dayOf(x.now)
                 let after = t.hasTime ? t.date > x.now : dayOf(t.date) > dayOf(x.now)
-                if let shifted = TimeCal.add(.year, until ? (before ? 1 : 0) : (after ? -1 : 0), to: t.date, in: x.zone) { t.date = shifted }
+                if let shifted = x.parser.add(.year, until ? (before ? 1 : 0) : (after ? -1 : 0), to: t.date) { t.date = shifted }
             }
             (from, to) = until ? (x.now, t.date) : (t.date, x.now)
             showAgo = until
@@ -480,7 +480,7 @@ struct TimeTool: Tool {
             func shift(movingA: Bool, by years: Int) {
                 let moveA = movingA != isLeapDay(movingA ? a : b)
                 let n = moveA == movingA ? years : -years
-                if moveA { a = TimeCal.add(.year, n, to: a, in: x.zone) ?? a } else { b = TimeCal.add(.year, n, to: b, in: x.zone) ?? b }
+                if moveA { a = x.parser.add(.year, n, to: a) ?? a } else { b = x.parser.add(.year, n, to: b) ?? b }
             }
             // two year-less days go into the earlier of their years, so a holiday rolled to next year comes back to this one
             if pa.yearImplicit, pb.yearImplicit {
@@ -490,7 +490,7 @@ struct TimeTool: Tool {
             // two year-less days more than half a year backwards mean the later one's next occurrence ("christmas to new year")
             if pa.yearImplicit, pb.yearImplicit, a.timeIntervalSince(b) > 183 * 86_400 { shift(movingA: false, by: 1) }
             let (s, e) = a <= b ? (a, b) : (b, a)
-            let days = TimeCal.totalDays(s, e, x.zone)
+            let days = TimeCal.totalDays(s, e, x.zone, standard: x.parser.prefersStandard)
             let hours = Int(e.timeIntervalSince(s) / 3600)
             let sub = String(format: ToolSupport.tr(x.strings, "difference_subtitle", "Time difference between %@ and %@"), plainDate(a, x), plainDate(b, x))
             let hoursRow = row(plural(hours, "hour", x), ToolSupport.tr(x.strings, "total_hours", "Total hours"), copy: String(hours), raw: String(hours), x)
@@ -513,7 +513,7 @@ struct TimeTool: Tool {
     private func wholeDay(_ text: String, _ x: Env) -> ParsedDate? {
         let word = text.trimmingCharacters(in: .whitespaces).lowercased()
         guard word == "tomorrow" || word == "yesterday",
-              let day = TimeCal.add(.day, word == "tomorrow" ? 1 : -1, to: x.parser.startOfDay(x.now), in: x.zone) else { return nil }
+              let day = x.parser.add(.day, word == "tomorrow" ? 1 : -1, to: x.parser.startOfDay(x.now)) else { return nil }
         return ParsedDate(date: day, hasTime: false)
     }
 
@@ -555,12 +555,15 @@ struct TimeTool: Tool {
         var instant = x.now
         var isNow = false
         var srcNote: String?
+        // "2026-10-31 01:30 + 1 day", "1 day after 2026-10-31 01:30": a date expression in the user's zone
+        let offsets = x.parser.arithmeticBase(left) != nil || left.range(of: #"\s(?:after|before|from)\s"#, options: .regularExpression) != nil
+        let isArithmetic = offsets && x.parser.parse(left, explicit: true) != nil
         if left == "now" {
             isNow = true
         } else if let g = ToolSupport.match(#"now\s+(.+)"#, in: left) {
             guard let z = ZoneResolver.resolve(g[0]) else { return nil }
             srcZone = z; isNow = true
-        } else if let g = ToolSupport.match("(?:(.+?)\\s+)?(?:at\\s+)?(\(DateParser.clockPattern))(?:\\s+(.+))?", in: left) {
+        } else if !isArithmetic, let g = ToolSupport.match("(?:(.+?)\\s+)?(?:at\\s+)?(\(DateParser.clockPattern))(?:\\s+(.+))?", in: left) {
             guard let clock = DateParser.parseClock(g[1]) else { return nil }
             var trailingDay = ""
             if !g[2].isEmpty {
