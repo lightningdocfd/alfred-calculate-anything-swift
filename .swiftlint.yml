@@ -1,0 +1,22 @@
+# swiftlint reads this from the repository root; Tests/.swiftlint.yml adds the test-only settings.
+included:
+  - Sources
+  - Tests
+opt_in_rules:
+  - force_unwrapping
+# Style and size rules that do not fit the dense, one-line style of this code.
+disabled_rules:
+  - identifier_name
+  - line_length
+  - trailing_comma
+  - statement_position
+  - switch_case_alignment
+  - shorthand_operator
+  - large_tuple
+  - cyclomatic_complexity
+  - function_body_length
+  - function_parameter_count
+  - type_body_length
+  - file_length
+type_name:
+  min_length: 1

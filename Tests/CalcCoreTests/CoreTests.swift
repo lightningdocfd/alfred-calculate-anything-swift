@@ -32,8 +32,8 @@ final class CoreTests: XCTestCase {
     func testAlfredJSONShape() throws {
         let item = AlfredItem.value(title: "6.21 mi", copy: "6.21", raw: "6.21", withUnit: "6.21 mi")
         let data = AlfredOutput(items: [item]).json().data(using: .utf8)!
-        let obj = try JSONSerialization.jsonObject(with: data) as! [String: Any]
-        let first = (obj["items"] as! [[String: Any]])[0]
+        let obj = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        let first = try XCTUnwrap((obj["items"] as? [[String: Any]])?.first)
         XCTAssertEqual(first["title"] as? String, "6.21 mi")
         XCTAssertNotNil((first["mods"] as? [String: Any])?["cmd"])
     }

@@ -248,7 +248,7 @@ final class ReviewFixTests: XCTestCase {
         let text = String(format: "%04d-%02d-%02d", today.y, today.m, today.d)
         let result = await titles("days until \(text)")
         XCTAssertFalse(result.first?.contains("365") == true, "\(result)")
-        let implicit = await titles("days until \(today.d) \(["jan","feb","mar","apr","may","jun","jul","aug","sep","oct","nov","dec"][today.m - 1])")
+        let implicit = await titles("days until \(today.d) \(["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"][today.m - 1])")
         XCTAssertNotEqual(implicit.first, "365 days", "\(implicit)")
     }
 

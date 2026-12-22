@@ -1,7 +1,7 @@
 import XCTest
 @testable import CalcCore
 
-fileprivate final class Net2: HTTPFetching, @unchecked Sendable {
+private final class Net2: HTTPFetching, @unchecked Sendable {
     var routes: [String: Data] = [:]
     var delays: [String: Double] = [:]
     private let lock = NSLock()
@@ -16,8 +16,8 @@ fileprivate final class Net2: HTTPFetching, @unchecked Sendable {
     }
 }
 
-fileprivate final class Clock2: @unchecked Sendable { var t = Date(timeIntervalSince1970: 1_800_000_000) }
-fileprivate final class Count2: @unchecked Sendable { var n = 0 }
+private final class Clock2: @unchecked Sendable { var t = Date(timeIntervalSince1970: 1_800_000_000) }
+private final class Count2: @unchecked Sendable { var n = 0 }
 
 final class RatesFix2Tests: XCTestCase {
     let fx = "api.frankfurter.dev"
@@ -136,7 +136,7 @@ final class RatesFix2Tests: XCTestCase {
         var out: [Bool] = []
         for fd in Int32(0)..<256 {
             var buf = [CChar](repeating: 0, count: Int(MAXPATHLEN))
-            guard fcntl(fd, F_GETPATH, &buf) == 0, String(decoding: buf.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self).hasSuffix(suffix) else { continue }
+            guard fcntl(fd, F_GETPATH, &buf) == 0, String(bytes: buf.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, encoding: .utf8)?.hasSuffix(suffix) == true else { continue }
             out.append(fcntl(fd, F_GETFD) & FD_CLOEXEC != 0)
         }
         return out

@@ -93,7 +93,7 @@ struct TimeTool: Tool {
         let (s, e) = a <= b ? (a, b) : (b, a)
         let c = TimeCal.diff(s, e, x.zone)
         let parts: [(Int?, String)] = [(c.y, "year"), (c.mo, "month"), (c.d, "day"), (c.h, "hour"), (c.mi, "minute"), (c.s, "second")]
-        let text = parts.compactMap { n, u in (n ?? 0) != 0 ? plural(n!, u, x) : nil }
+        let text = parts.compactMap { n, u in n.flatMap { $0 != 0 ? plural($0, u, x) : nil } }
         return text.isEmpty ? plural(0, "second", x) : text.joined(separator: ", ")
     }
 

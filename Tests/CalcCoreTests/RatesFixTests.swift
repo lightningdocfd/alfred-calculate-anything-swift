@@ -1,7 +1,7 @@
 import XCTest
 @testable import CalcCore
 
-fileprivate final class Net: HTTPFetching, @unchecked Sendable {
+private final class Net: HTTPFetching, @unchecked Sendable {
     var routes: [String: Data] = [:]
     var delay: Double = 0
     private let lock = NSLock()
@@ -15,8 +15,8 @@ fileprivate final class Net: HTTPFetching, @unchecked Sendable {
     }
 }
 
-fileprivate final class Tick: @unchecked Sendable { var t = Date(timeIntervalSince1970: 1_800_000_000) }
-fileprivate final class Launches: @unchecked Sendable { var n = 0 }
+private final class Tick: @unchecked Sendable { var t = Date(timeIntervalSince1970: 1_800_000_000) }
+private final class Launches: @unchecked Sendable { var n = 0 }
 
 final class RatesFixTests: XCTestCase {
     let fx = "https://api.frankfurter.dev/v1/latest"
@@ -202,7 +202,7 @@ final class RatesFixTests: XCTestCase {
     }
 }
 
-fileprivate final class FixRates: RatesProviding, @unchecked Sendable {
+private final class FixRates: RatesProviding, @unchecked Sendable {
     var fiatFails = false
     func fiatRates() async throws -> RateTable {
         if fiatFails { throw RatesError.unavailable("offline") }

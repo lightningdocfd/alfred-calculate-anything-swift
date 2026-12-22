@@ -1,7 +1,7 @@
 import XCTest
 @testable import CalcCore
 
-fileprivate final class Net3: HTTPFetching, @unchecked Sendable {
+private final class Net3: HTTPFetching, @unchecked Sendable {
     var routes: [String: Data] = [:]
     var delays: [String: Double] = [:]
     private let lock = NSLock()
@@ -16,7 +16,7 @@ fileprivate final class Net3: HTTPFetching, @unchecked Sendable {
     }
 }
 
-fileprivate final class Clock3: @unchecked Sendable { var t = Date(timeIntervalSince1970: 1_800_000_000) }
+private final class Clock3: @unchecked Sendable { var t = Date(timeIntervalSince1970: 1_800_000_000) }
 
 final class RatesFix3Tests: XCTestCase {
     let fx = "api.frankfurter.dev"

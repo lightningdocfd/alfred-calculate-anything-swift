@@ -1,0 +1,3 @@
+# A trap in a test is a failed test, so force unwraps are allowed here.
+disabled_rules:
+  - force_unwrapping

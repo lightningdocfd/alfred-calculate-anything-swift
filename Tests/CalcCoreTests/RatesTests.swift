@@ -1,7 +1,7 @@
 import XCTest
 @testable import CalcCore
 
-fileprivate final class FakeHTTP: HTTPFetching, @unchecked Sendable {
+private final class FakeHTTP: HTTPFetching, @unchecked Sendable {
     var routes: [String: Data] = [:]
     private let lock = NSLock()
     private var log: [String] = []
@@ -14,7 +14,7 @@ fileprivate final class FakeHTTP: HTTPFetching, @unchecked Sendable {
     }
 }
 
-fileprivate final class Clock: @unchecked Sendable { var t = Date(timeIntervalSince1970: 1_800_000_000) }
+private final class Clock: @unchecked Sendable { var t = Date(timeIntervalSince1970: 1_800_000_000) }
 
 final class RatesTests: XCTestCase {
     let fxURL = "https://api.frankfurter.dev/v1/latest"

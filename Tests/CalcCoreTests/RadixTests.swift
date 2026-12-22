@@ -46,6 +46,7 @@ final class RadixTests: XCTestCase {
             final class Box: @unchecked Sendable { var v: String? }
             let b = Box(), done = DispatchSemaphore(value: 0)
             Task.detached {
+                // swiftlint:disable:next for_where - a where clause cannot await
                 for t in tools { if await t.evaluate(q, context: ctx) != nil { b.v = t.name; break } }
                 done.signal()
             }

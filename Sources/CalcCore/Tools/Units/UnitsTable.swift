@@ -11,7 +11,7 @@ struct UnitDef {
     let plural: String?
     let factor: Double   // multiplier to the dimension's base unit (unused for temperature)
     let aliases: [String]
-    var baseId: String? = nil   // for prefixed SI units: the table unit they scale
+    var baseId: String?   // for prefixed SI units: the table unit they scale
 }
 
 /// Unit table and alias index.
