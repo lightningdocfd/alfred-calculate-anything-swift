@@ -31,7 +31,7 @@ struct MathValue {
     private let detail: Detail?
 
     var exact: Decimal? { detail?.exact }
-    private var wide: WideNumber? { detail?.wide }
+    var wide: WideNumber? { detail?.wide }
     private var failure: RangeError? { detail?.failure }
 
     /// A computed Double; whole numbers below 2^53 are exact.
@@ -100,15 +100,24 @@ struct MathValue {
     /// A hundredth of the value; an in-range value whose hundredth underflows is 0 unless `extended`.
     func percent(extended: Bool = false) -> MathValue {
         if failure != nil || isZero { return self }
-        if rangeError == nil, !extended || (double / 100).isNormal { return MathValue(double / 100) }
+        if wide == nil, rangeError == nil, !extended || (double / 100).isNormal { return MathValue(double / 100) }
         return MathValue(wide: scaled / WideNumber(100), vanishes: rangeError == nil)
     }
 
     /// The sum; an out-of-range operand or result leaves only its direction.
     static func + (left: MathValue, right: MathValue) -> MathValue {
         let (lhs, rhs) = (left.addend, right.addend)
-        if let error = lhs.rangeError ?? rhs.rangeError { return MathValue(failure: error, sign: sumSign(lhs, rhs)) }
+        if let first = lhs.rangeError ?? rhs.rangeError {
+            let large = lhs.rangeError == .tooLarge || rhs.rangeError == .tooLarge
+            return MathValue(failure: large ? .tooLarge : first, sign: sumSign(lhs, rhs))
+        }
         if let left = lhs.exact, let right = rhs.exact, let sum = ExactDecimal.sum(left, right) { return MathValue(exact: sum) }
+        if rhs.isZero { return lhs }
+        if lhs.isZero { return rhs }
+        // subnormal operands are added on their scaled digits
+        if lhs.wide != nil || rhs.wide != nil, !(lhs.double + rhs.double).isNormal {
+            return (lhs.scaled + rhs.scaled).map { MathValue(wide: $0) } ?? MathValue(0)
+        }
         return MathValue(lhs.double + rhs.double)
     }
 
@@ -149,6 +158,9 @@ struct MathValue {
     static func % (lhs: MathValue, rhs: MathValue) throws -> MathValue {
         if rhs.isZero { throw MathTool.EvalError.divisionByZero }
         if lhs.isZero { return lhs }
+        // a modulus known to be past the Double range, or above a subnormal dividend, leaves the dividend as it is
+        if rhs.wide != nil, rhs.rangeError == .tooLarge, lhs.rangeError != .tooLarge { return lhs }
+        if lhs.wide != nil, lhs.rangeError == nil, abs(lhs.double) < abs(rhs.double) { return lhs }
         if let error = lhs.rangeError ?? rhs.rangeError { return MathValue(failure: error, sign: lhs.sign) }
         if let left = lhs.exact, let right = rhs.exact, let rest = ExactDecimal.remainder(left, right) { return MathValue(exact: rest) }
         return MathValue(MathRemainder.remainder(lhs.double, rhs.double))
@@ -159,7 +171,10 @@ struct MathValue {
         if isZero, power.sign < 0 { throw MathTool.EvalError.divisionByZero }
         if let error = failure {
             if sign < 0, power.rangeError == nil, !power.isWhole { throw MathTool.EvalError.domain }
-            return MathValue(failure: error, sign: 0)
+            if power.isZero { return MathValue(1) }
+            // a negative power turns too large into too small and the reverse
+            let large = (error == .tooLarge) != (power.sign < 0)
+            return MathValue(failure: large ? .tooLarge : .tooSmall, sign: 0)
         }
         if let error = power.rangeError { return raised(toOutOfRange: power, error) }
         if let base = exact, let count = power.exact, let result = ExactDecimal.power(base, count) { return MathValue(exact: result) }
@@ -167,7 +182,7 @@ struct MathValue {
             let result = try negated.raised(to: power)
             return power.isOdd ? result.negated : result
         }
-        if rangeError == nil {
+        if rangeError == nil, wide == nil {
             let direct = pow(double, power.double)
             if direct.isNaN { throw MathTool.EvalError.domain }
             if direct.isNormal || isZero { return MathValue(direct) }

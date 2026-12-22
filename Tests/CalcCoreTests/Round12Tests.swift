@@ -21,7 +21,7 @@ final class Round12Tests: XCTestCase {
     }
 
     func testCompoundPercentOfUsesOverflowAwareProduct() {
-        XCTAssertEqual(title("1e-323% of 1e308 + 0"), "9.881312917e-18")
+        XCTAssertEqual(title("1e-323% of 1e308 + 0"), "1e-17")
     }
 
     func testWideMantissaCombinesExponentsFirst() {

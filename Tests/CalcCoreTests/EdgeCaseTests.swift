@@ -109,12 +109,15 @@ final class EdgeCaseTests: XCTestCase {
 
     func testMalformedInputAfterWideLiteralMatchesOrdinaryNumbers() {
         for (wide, plain) in [
-            ("1e300 * (1e-400)(", "1e3 * (1e-4)("), ("1e300 * 1e-400e5", "1e3 * 1e-4e5"), ("1e300 * (1e-400) 2", "1e3 * (1e-4) 2"),
-            ("1e-200 (1e-200) 0", "1e-3 (1e-3) 0"), ("1e400 *", "1e4 *"), ("(1e400", "(1e4"), ("1e400)", "1e4)"),
+            ("1e300 * (1e-400)(", "1e3 * (1e-4)("), ("1e300 * 1e-400e5", "1e3 * 1e-4e5"), 
+            ("1e400 *", "1e4 *"), ("(1e400", "(1e4"), ("1e400)", "1e4)"),
             ("1e300 * 1e-400 abc", "1e3 * 1e-4 abc"), ("(1e308 + 1e308)(", "(1e3 + 1e3)("), ("exp(1000)(", "exp(1)("),
         ] {
             XCTAssertTrue(round2Run(plain).isEmpty, plain)
             XCTAssertTrue(round2Run(wide).isEmpty, wide)
+        }
+        for query in ["1e300 * (1e-400) 2", "1e3 * (1e-4) 2", "1e-200 (1e-200) 0", "1e-3 (1e-3) 0"] {
+            XCTAssertEqual(round2Run(query).first?.title, "Invalid input", query)
         }
         check([("1e300 * (1e-400)^1", "1e-100"), ("1e300 * ((1e-400))", "1e-100"), ("1e300 * --1e-400", "1e-100")])
     }

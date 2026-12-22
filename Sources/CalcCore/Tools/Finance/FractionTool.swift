@@ -40,8 +40,11 @@ public struct FractionTool: Tool {
         }
     }
 
-    private enum Tok: Equatable { case int(Int), dec(Int, Int), frac(Int, Int), op(Character), open, close, overflow }
-    private enum Fail: Error { case bad, zero, overflow }
+    private enum Tok: Equatable { case int(Int), dec(Int, Int), frac(Int, Int), op(Character), open, close, overflow(large: Bool) }
+    private enum Fail: Error { case bad, zero, overflow(large: Bool) }
+
+    /// The overflow failure of a result of about `value`.
+    private static func tooBig(_ value: Double) -> Fail { .overflow(large: abs(value) >= 1) }
 
     public func evaluate(_ query: String, context: Context) async -> [AlfredItem]? {
         let (rows, keyword, ofForm) = exactRows(query, context)
@@ -90,7 +93,7 @@ public struct FractionTool: Tool {
             }
             return Self.rows(result, toks, wantsDecimalInput, s, str)
         } catch Fail.zero { return [ToolSupport.divisionByZero(str)] }
-        catch Fail.overflow { return keyword ? [ToolSupport.invalidInput(str)] : nil }
+        catch Fail.overflow(let large) { return keyword ? [MathTool.outOfRange(str, large: large)] : nil }
         catch { return nil }
     }
 
@@ -137,7 +140,7 @@ public struct FractionTool: Tool {
 
     /// True when the tokens hold a decimal or scientific-notation number and a binary + or -.
     private static func isSumWithDecimal(_ toks: [Tok]) -> Bool {
-        let hasDecimal = toks.contains { if case .dec = $0 { return true }; return $0 == .overflow }
+        let hasDecimal = toks.contains { if case .dec = $0 { return true }; if case .overflow = $0 { return true }; return false }
         return hasDecimal && zip(toks, toks.dropFirst()).contains { left, right in
             guard right == .op("+") || right == .op("-") else { return false }
             if case .op = left { return false }
@@ -158,7 +161,7 @@ public struct FractionTool: Tool {
             let start = j
             while j < c.count, c[j].isASCII, c[j].isNumber { j += 1 }
             guard j > start else { return nil }
-            if j - start > 4 { i = j; return .overflow }
+            if j - start > 4 { i = j; return n == 0 ? .dec(0, 1) : .overflow(large: !negative) }
             guard let e = Int(String(c[start..<j])) else { return nil }
             i = j
             if n == 0 { return .dec(0, 1) }
@@ -172,7 +175,7 @@ public struct FractionTool: Tool {
                 }
                 for _ in 0..<power {
                     let (value, overflow) = scaled.multipliedReportingOverflow(by: factor)
-                    if overflow { return .overflow }
+                    if overflow { return .overflow(large: !negative) }
                     scaled = value
                 }
             }
@@ -226,7 +229,8 @@ public struct FractionTool: Tool {
             var v = try term()
             while pos < toks.count, case .op(let o) = toks[pos], o == "+" || o == "-" {
                 pos += 1
-                guard let r = v.add(try term(), o == "+" ? 1 : -1) else { throw Fail.overflow }
+                let rhs = try term(), side = o == "+" ? 1 : -1
+                guard let r = v.add(rhs, side) else { throw FractionTool.tooBig(v.value + Double(side) * rhs.value) }
                 v = r
             }
             return v
@@ -238,10 +242,10 @@ public struct FractionTool: Tool {
                 let rhs = try unary()
                 if o == "/" {
                     if rhs.n == 0 { throw Fail.zero }
-                    guard let r = v.div(rhs) else { throw Fail.overflow }
+                    guard let r = v.div(rhs) else { throw FractionTool.tooBig(v.value / rhs.value) }
                     v = r
                 } else {
-                    guard let r = v.mul(rhs) else { throw Fail.overflow }
+                    guard let r = v.mul(rhs) else { throw FractionTool.tooBig(v.value * rhs.value) }
                     v = r
                 }
             }
@@ -253,7 +257,7 @@ public struct FractionTool: Tool {
             if pos < toks.count, case .op("-") = toks[pos] {
                 pos += 1
                 let v = try unary()
-                guard let r = Frac(-v.n, v.d) else { throw Fail.overflow }
+                guard let r = Frac(-v.n, v.d) else { throw FractionTool.tooBig(v.value) }
                 return r
             }
             return try primary()
@@ -267,14 +271,14 @@ public struct FractionTool: Tool {
                     pos += 1
                     guard b != 0 else { throw Fail.zero }
                     let (w, o1) = n.multipliedReportingOverflow(by: b), (num, o2) = w.addingReportingOverflow(a)
-                    guard !o1, !o2, let f = Frac(num, b) else { throw Fail.overflow }
+                    guard !o1, !o2, let f = Frac(num, b) else { throw Fail.overflow(large: true) }
                     return f
                 }
-                guard let f = Frac(n, 1) else { throw Fail.overflow }
+                guard let f = Frac(n, 1) else { throw Fail.overflow(large: true) }
                 return f
-            case .dec(let n, let d): guard let f = Frac(n, d) else { throw Fail.overflow }; return f
-            case .overflow: throw Fail.overflow
-            case .frac(let a, let b): guard b != 0 else { throw Fail.zero }; guard let f = Frac(a, b) else { throw Fail.overflow }; return f
+            case .dec(let n, let d): guard let f = Frac(n, d) else { throw Fail.overflow(large: true) }; return f
+            case .overflow(let large): throw Fail.overflow(large: large)
+            case .frac(let a, let b): guard b != 0 else { throw Fail.zero }; guard let f = Frac(a, b) else { throw Fail.overflow(large: true) }; return f
             case .open:
                 depth += 1; defer { depth -= 1 }
                 guard depth < 64 else { throw Fail.bad }
