@@ -10,7 +10,7 @@ assignees: ''
 If you have a problem with the workflow please answer the following questions. Please note that the workflow is only compatible with Alfred 5.
 
 **Are you using the latest version of the workflow?**
-Before creating an issue make sure you are using the latest version, you can find the latest version in the [releases page](https://github.com/biati-digital/alfred-calculate-anything/releases)
+Before creating an issue make sure you are using the latest version, you can find the latest version in the [releases page](https://github.com/jheaton141/alfred-calculate-anything-swift/releases/latest)
 
 **Describe the bug**
 A clear and concise description of what the bug is.

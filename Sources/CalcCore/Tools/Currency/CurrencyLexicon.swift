@@ -7,8 +7,8 @@ struct CurrencyUnit: Equatable {
 }
 
 /// Coin symbols the crypto tool claims.
-public enum CryptoSymbols {
-    public static let known: Set<String> = Set(CoinMap.ids.keys)
+enum CryptoSymbols {
+    static let known: Set<String> = Set(CoinMap.ids.keys)
 }
 
 /// Currency codes, symbols and spoken names recognised in queries.

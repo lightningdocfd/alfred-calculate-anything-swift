@@ -6,11 +6,12 @@ private func captured<T: Sendable>(_ operation: @Sendable () async throws -> T) 
 }
 
 /// Coin conversions such as "1 btc to usd", "1000 doge btc" or a bare "btc".
-public struct CryptoTool: Tool {
-    public let name = "crypto"
-    public init() {}
+struct CryptoTool: Tool {
+    let name = "crypto"
+    init() {}
 
-    public func evaluate(_ query: String, context: Context) async -> [AlfredItem]? {
+    func evaluate(_ query: String, context: Context) async -> [AlfredItem]? {
+        guard query.mayNameUnit else { return nil }
         if let variants = ConversionRows.kronaVariants(query, settings: context.settings) {
             return await ConversionRows.eachKrona(variants) { await evaluateResolved($0, context: context) }
         }

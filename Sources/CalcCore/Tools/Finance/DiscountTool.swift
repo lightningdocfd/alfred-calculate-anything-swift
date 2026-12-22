@@ -1,11 +1,11 @@
 import Foundation
 
 /// Shopping and pricing maths: sales tax in and out, stacked discounts, price changes, cost/price/margin/markup.
-public struct DiscountTool: Tool {
-    public let name = "discount"
-    public init() {}
+struct DiscountTool: Tool {
+    let name = "discount"
+    init() {}
 
-    public func evaluate(_ query: String, context: Context) async -> [AlfredItem]? {
+    func evaluate(_ query: String, context: Context) async -> [AlfredItem]? {
         guard query.count <= 200 else { return nil }
         let q = Self.clean(query)
         let s = context.settings, str = context.strings

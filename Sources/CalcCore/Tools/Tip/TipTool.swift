@@ -1,14 +1,14 @@
 import Foundation
 
 /// Tip and bill splitting: "tip 85", "tip 85 at 18%", "tip 18% of 85", "tip 85 20% split 3", "85 tip 18% between 4".
-public struct TipTool: Tool {
-    public let name = "tip"
-    public init() {}
+struct TipTool: Tool {
+    let name = "tip"
+    init() {}
 
     private static let suggested: [Double] = [15, 18, 20, 25]
     private static let maxPeople = 1_000
 
-    public func evaluate(_ query: String, context: Context) async -> [AlfredItem]? {
+    func evaluate(_ query: String, context: Context) async -> [AlfredItem]? {
         guard let parsed = Self.parse(ToolSupport.normalize(query), context.settings) else { return nil }
         let str = context.strings
         guard let bill = parsed.bill, bill.isFinite, bill >= 0, bill <= 1e12,

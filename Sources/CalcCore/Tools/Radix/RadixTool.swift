@@ -2,9 +2,9 @@ import Foundation
 
 /// Base conversion between binary, octal, decimal and hex for non-negative whole numbers up to 64 bits.
 /// Only claims queries whose target is a base word ("255 to hex", "0xff to dec", "ff hex to bin").
-public struct RadixTool: Tool {
-    public let name = "radix"
-    public init() {}
+struct RadixTool: Tool {
+    let name = "radix"
+    init() {}
 
     private struct Base {
         let radix: Int, prefix: String, label: String
@@ -18,7 +18,7 @@ public struct RadixTool: Tool {
     private static let word = "(bin|binary|oct|octal|dec|decimal|hex|hexadecimal)"
     private static let pattern = "(?:" + word + #"\s+)?([+-]?[0-9a-z_.]+(?:(?<=e)[+-][0-9]+)?)(?:\s+"# + word + #")?\s+(?:to|in|as|into)\s+"# + word
 
-    public func evaluate(_ query: String, context: Context) async -> [AlfredItem]? {
+    func evaluate(_ query: String, context: Context) async -> [AlfredItem]? {
         guard let m = ToolSupport.match(Self.pattern, in: ToolSupport.normalize(query)), m.count == 4,
               let target = Self.bases[m[3]] else { return nil }
         var token = m[1]

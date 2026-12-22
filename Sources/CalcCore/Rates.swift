@@ -48,4 +48,4 @@ public protocol RatesProviding: Sendable {
     func cryptoRates(symbols: [String]) async throws -> RateTable
 }
 
-public enum RatesError: Error, Equatable { case unavailable(String) }
+enum RatesError: Error, Equatable { case unavailable(String) }

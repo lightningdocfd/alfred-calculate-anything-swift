@@ -1,14 +1,15 @@
 import Foundation
 
 /// Converts between physical units: "10 km to mi", "100oz kg", "1 l = gal", "10 km to mi, ft".
-public struct UnitsTool: Tool {
-    public let name = "units"
-    public init() {}
+struct UnitsTool: Tool {
+    let name = "units"
+    init() {}
 
     private static let stopWords: Set<String> = ["to", "in", "as", "="]
 
-    public func evaluate(_ query: String, context: Context) async -> [AlfredItem]? {
-        await UnitsTable.$smallCalorie.withValue(context.settings.calorieUnit == .small) { await evaluateAnyCase(query, context: context) }
+    func evaluate(_ query: String, context: Context) async -> [AlfredItem]? {
+        guard query.mayNameUnit else { return nil }
+        return await UnitsTable.$smallCalorie.withValue(context.settings.calorieUnit == .small) { await evaluateAnyCase(query, context: context) }
     }
 
     private func evaluateAnyCase(_ query: String, context: Context) async -> [AlfredItem]? {

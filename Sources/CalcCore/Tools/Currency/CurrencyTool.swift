@@ -1,11 +1,12 @@
 import Foundation
 
 /// Fiat conversions such as "100 usd to eur, gbp" or "10M eur in usd".
-public struct CurrencyTool: Tool {
-    public let name = "currency"
-    public init() {}
+struct CurrencyTool: Tool {
+    let name = "currency"
+    init() {}
 
-    public func evaluate(_ query: String, context: Context) async -> [AlfredItem]? {
+    func evaluate(_ query: String, context: Context) async -> [AlfredItem]? {
+        guard query.mayNameUnit else { return nil }
         if let variants = ConversionRows.kronaVariants(query, settings: context.settings) {
             return await ConversionRows.eachKrona(variants) { await evaluateResolved($0, context: context) }
         }

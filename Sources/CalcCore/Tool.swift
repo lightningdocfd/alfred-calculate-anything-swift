@@ -26,14 +26,19 @@ public struct Engine {
 
     public func run(_ rawQuery: String, context: Context) async -> AlfredOutput {
         // the typographic minus U+2212 and en dash U+2013 read as a hyphen-minus; no-break, narrow no-break and thin spaces read as spaces;
-        // invisible format characters (zero-width space, BOM, direction marks) are dropped
-        let visible = rawQuery.replacingOccurrences(of: #"\p{Cf}"#, with: "", options: .regularExpression)
-        let spaced = visible.replacingOccurrences(of: "\u{00A0}", with: " ").replacingOccurrences(of: "\u{202F}", with: " ")
-            .replacingOccurrences(of: "\u{2009}", with: " ")
-        let trimmed = spaced.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "\u{2212}", with: "-")
-            .replacingOccurrences(of: "\u{2013}", with: "-")
+        // invisible format characters (zero-width space, BOM, direction marks) are dropped. ASCII text holds none of these.
+        var cleaned = rawQuery
+        if !rawQuery.isPlainASCII {
+            cleaned = rawQuery.replacingOccurrences(of: #"\p{Cf}"#, with: "", options: .regularExpression)
+                .replacingOccurrences(of: "\u{00A0}", with: " ").replacingOccurrences(of: "\u{202F}", with: " ")
+                .replacingOccurrences(of: "\u{2009}", with: " ")
+        }
+        var trimmed = cleaned.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !trimmed.isPlainASCII {
+            trimmed = trimmed.replacingOccurrences(of: "\u{2212}", with: "-").replacingOccurrences(of: "\u{2013}", with: "-")
+        }
         guard !trimmed.isEmpty else { return AlfredOutput() }
-        let q = ToolSupport.expandIndianMultipliers(trimmed, settings: context.settings)
+        let q = trimmed.mayNameIndianMultiplier ? ToolSupport.expandIndianMultipliers(trimmed, settings: context.settings) : trimmed
         for tool in tools {
             if let items = await tool.evaluate(q, context: context) { return AlfredOutput(items: items) }
         }

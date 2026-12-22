@@ -1,15 +1,15 @@
 import Foundation
 
 /// Compound interest: "1000 at 5% for 10 years", "invest 5000 at 4.5% for 30 years monthly adding 200 per month".
-public struct InterestTool: Tool {
-    public let name = "interest"
-    public init() {}
+struct InterestTool: Tool {
+    let name = "interest"
+    init() {}
 
     private static let compounding: [(words: [String], perYear: Double)] = [
         (["continuously", "continuous"], .infinity), (["semi-annually", "semiannually", "semiannual", "twice a year"], 2),
         (["annually", "yearly", "annual"], 1), (["quarterly"], 4), (["monthly"], 12), (["weekly"], 52), (["daily"], 365)]
 
-    public func evaluate(_ query: String, context: Context) async -> [AlfredItem]? {
+    func evaluate(_ query: String, context: Context) async -> [AlfredItem]? {
         guard query.count <= 200, let p = Self.parse(ToolSupport.normalize(query), context.settings) else { return nil }
         let s = context.settings, str = context.strings
         guard p.principal >= 0, p.principal <= 1e12, p.rate >= 0, p.rate <= 1_000, p.years > 0, p.years <= 1_000,

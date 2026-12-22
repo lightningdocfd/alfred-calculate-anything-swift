@@ -208,9 +208,13 @@ enum UnitsTable {
     /// Lowercases and strips spacing and punctuation so "Fl. Oz", "fl-oz" and "floz" share one key.
     static func normalize(_ s: String) -> String {
         var t = s.lowercased()
-        t = t.replacingOccurrences(of: "µ", with: "μ").replacingOccurrences(of: "²", with: "2").replacingOccurrences(of: "³", with: "3")
+        // the replacements run only on text that can contain their targets
+        if !t.isPlainASCII { t = t.replacingOccurrences(of: "µ", with: "μ").replacingOccurrences(of: "²", with: "2").replacingOccurrences(of: "³", with: "3") }
         t.removeAll { " .-^_".contains($0) }
-        t = t.replacingOccurrences(of: "metre", with: "meter").replacingOccurrences(of: "litre", with: "liter")
+        let bytes = Array(t.utf8)
+        if bytes.indices.dropLast(2).contains(where: { bytes[$0] == UInt8(ascii: "t") && bytes[$0 + 1] == UInt8(ascii: "r") && bytes[$0 + 2] == UInt8(ascii: "e") }) {
+            t = t.replacingOccurrences(of: "metre", with: "meter").replacingOccurrences(of: "litre", with: "liter")
+        }
         if t.hasPrefix("square") { t = "sq" + t.dropFirst(6) }
         if t.hasPrefix("cubic") { t = "cu" + t.dropFirst(5) }
         return t
