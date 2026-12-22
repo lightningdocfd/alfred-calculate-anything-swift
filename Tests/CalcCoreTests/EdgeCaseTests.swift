@@ -96,7 +96,7 @@ final class EdgeCaseTests: XCTestCase {
     func testOutOfRangeResultKeepsItsSubtitle() {
         for (query, large) in [
             ("1/10^400", false), ("1e400", true), ("1e-400", false), ("1e400 * 2", true), ("1e200 * 1e200", true),
-            ("1e-200 (1e-200)", false), ("1/(1/10^400)", true), ("1e-1000 + 1", false), 
+            ("1e-200 (1e-200)", false), ("1/(1/10^400)", true), 
             ("1e308 + 1e308", true), ("exp(1000)", true), ("exp(-1000)", false), ("171!", true), ("1e400 % 7", true),
             ("-1e400", true), ("2^1e300", true), ("0.5^1e300", false),
         ] {

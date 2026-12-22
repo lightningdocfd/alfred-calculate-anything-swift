@@ -31,6 +31,17 @@ final class PendingMathMoreTests: XCTestCase {
         }
     }
 
+    func testTinyAddendsAndAstronomicalModuli() {
+        assertTitle([
+            ("1e-400 + 1", "1"), ("1 - 1e-400", "1"), ("1e-400 - 1", "-1"), ("1e-1000 + 1", "1"), ("1 + 1/(10^400)", "1"),
+            ("5 % 10^(10^400)", "5"), ("-5 % -(10^(10^400))", "-5"), ("5 % exp(1e300)", "5"), ("5 % 3001!", "5"),
+            ("5 % 10^(10^20)", "5")
+        ])
+        for query in ["5 % (10^(10^400) - 10^(10^400))", "5 % ((1e308+1e308)-1e308-1e308)", "1e-400 + 0"] {
+            XCTAssertEqual(first(query)?.title, "Invalid input", query)
+        }
+    }
+
     func testTinyPowersOfZeroAndNegatives() {
         assertTitle([("0^(1e-400)", "0"), ("(-8)^(1e-400)", "Invalid input")])
         XCTAssertEqual(first("(-8)^(1e-400)")?.subtitle.contains("Result is"), false)

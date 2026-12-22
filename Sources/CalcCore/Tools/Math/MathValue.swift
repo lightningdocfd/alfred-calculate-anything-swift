@@ -14,15 +14,18 @@ struct MathValue {
         let failure: RangeError?
         /// The sign of a failed value: -1, 1, or 0 when unknown.
         let failureSign: Int
+        /// True for a power, exponential or factorial too large for even the scaled form.
+        let unbounded: Bool
         /// True for an underflowed percent of an in-range number, which a sum counts as 0.
         let vanishes: Bool
 
-        init(exact: Decimal? = nil, wide: WideNumber? = nil, failure: RangeError? = nil, failureSign: Int = 0, vanishes: Bool = false) {
+        init(exact: Decimal? = nil, wide: WideNumber? = nil, failure: RangeError? = nil, failureSign: Int = 0, vanishes: Bool = false, unbounded: Bool = false) {
             self.exact = exact
             self.wide = wide
             self.failure = failure
             self.failureSign = failureSign
             self.vanishes = vanishes
+            self.unbounded = unbounded
         }
     }
 
@@ -59,9 +62,9 @@ struct MathValue {
         detail = double.isNormal ? MathValue(double).detail : Detail(wide: value, vanishes: vanishes)
     }
 
-    init(failure: RangeError, sign: Int) {
+    init(failure: RangeError, sign: Int, unbounded: Bool = false) {
         double = failure == .tooSmall ? 0 : sign < 0 ? -.infinity : .infinity
-        detail = Detail(failure: failure, failureSign: sign)
+        detail = Detail(failure: failure, failureSign: sign, unbounded: unbounded)
     }
 
     private init(double: Double, detail: Detail?) {
@@ -94,7 +97,7 @@ struct MathValue {
     private var scaled: WideNumber { wide ?? WideNumber(double) }
 
     var negated: MathValue {
-        MathValue(double: -double, detail: detail.map { Detail(exact: $0.exact.map { -$0 }, wide: $0.wide?.negated, failure: $0.failure, failureSign: -$0.failureSign, vanishes: $0.vanishes) })
+        MathValue(double: -double, detail: detail.map { Detail(exact: $0.exact.map { -$0 }, wide: $0.wide?.negated, failure: $0.failure, failureSign: -$0.failureSign, vanishes: $0.vanishes, unbounded: $0.unbounded) })
     }
 
     /// A hundredth of the value; an in-range value whose hundredth underflows is 0 unless `extended`.
@@ -107,6 +110,9 @@ struct MathValue {
     /// The sum; an out-of-range operand or result leaves only its direction.
     static func + (left: MathValue, right: MathValue) -> MathValue {
         let (lhs, rhs) = (left.addend, right.addend)
+        // a term too close to 0 to hold leaves an ordinary one as it is
+        if lhs.rangeError == .tooSmall, rhs.rangeError == nil, !rhs.isZero { return rhs }
+        if rhs.rangeError == .tooSmall, lhs.rangeError == nil, !lhs.isZero { return lhs }
         if let first = lhs.rangeError ?? rhs.rangeError {
             let large = lhs.rangeError == .tooLarge || rhs.rangeError == .tooLarge
             return MathValue(failure: large ? .tooLarge : first, sign: sumSign(lhs, rhs))
@@ -162,7 +168,7 @@ struct MathValue {
         if rhs.isZero { throw MathTool.EvalError.divisionByZero }
         if lhs.isZero { return lhs }
         // a modulus known to be past the Double range, or above a subnormal dividend, leaves the dividend as it is
-        if rhs.wide != nil, rhs.rangeError == .tooLarge, lhs.rangeError != .tooLarge { return lhs }
+        if rhs.wide != nil || rhs.detail?.unbounded == true, rhs.rangeError == .tooLarge, lhs.rangeError != .tooLarge { return lhs }
         if lhs.wide != nil, lhs.rangeError == nil, abs(lhs.double) < abs(rhs.double) { return lhs }
         if let error = lhs.rangeError ?? rhs.rangeError { return MathValue(failure: error, sign: lhs.sign) }
         if let left = lhs.exact, let right = rhs.exact, let rest = ExactDecimal.remainder(left, right) { return MathValue(exact: rest) }
@@ -193,7 +199,8 @@ struct MathValue {
         let base = scaled
         if base.mantissa < 0 { throw MathTool.EvalError.domain }
         if let result = base.raised(to: power.double) { return MathValue(wide: result) }
-        return MathValue(failure: power.double * base.log10Magnitude > 0 ? .tooLarge : .tooSmall, sign: 1)
+        let large = power.double * base.log10Magnitude > 0
+        return MathValue(failure: large ? .tooLarge : .tooSmall, sign: 1, unbounded: large)
     }
 
     private var isWhole: Bool { exact.map(ExactDecimal.isWhole) ?? (double == double.rounded()) }
@@ -211,7 +218,7 @@ struct MathValue {
         guard error == .tooLarge, power.sign != 0 else { return MathValue(failure: error, sign: 0) }
         if isZero || double == 1 { return self }
         let grows = (scaled.log10Magnitude > 0) == (power.sign > 0)
-        return MathValue(failure: grows ? .tooLarge : .tooSmall, sign: 0)
+        return MathValue(failure: grows ? .tooLarge : .tooSmall, sign: 0, unbounded: grows && sign > 0)
     }
 
     /// The value after floor, ceil or round on its exact digits, if known.
@@ -267,7 +274,7 @@ struct MathValue {
     /// e to the power `arg` when that leaves the normal Double range.
     static func exponential(_ arg: Double) -> MathValue {
         let magnitude = arg / M_LN10
-        guard abs(magnitude) < 1e15 else { return MathValue(failure: arg < 0 ? .tooSmall : .tooLarge, sign: 1) }
+        guard abs(magnitude) < 1e15 else { return MathValue(failure: arg < 0 ? .tooSmall : .tooLarge, sign: 1, unbounded: arg > 0) }
         let whole = floor(magnitude)
         return MathValue(wide: WideNumber(pow(10, magnitude - whole), exponent: Int(whole)))
     }

@@ -340,7 +340,7 @@ struct MathParser {
         let n = operand.double
         guard operand.rangeError == nil else { return try operand.outOfRangeFactorial() }
         guard n >= 0, n == n.rounded() else { throw MathTool.EvalError.domain }
-        guard n <= 3000 else { return MathValue(failure: .tooLarge, sign: 1) }
+        guard n <= 3000 else { return MathValue(failure: .tooLarge, sign: 1, unbounded: true) }
         if n < 2 { return MathValue(1) }
         if n <= 170 { return MathValue((2...Int(n)).reduce(1.0) { $0 * Double($1) }) }
         return MathValue(wide: (2...Int(n)).reduce(WideNumber(1)) { $0 * WideNumber(Double($1)) })
