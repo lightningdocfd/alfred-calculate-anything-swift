@@ -279,3 +279,27 @@ final class FractionTests: XCTestCase {
         XCTAssertEqual(firstSignedFraction("frac 1e99999")?.title, "Invalid input")
     }
 }
+
+extension FractionTests {
+    private func top(_ query: String) -> AlfredItem? { round2Run(query).first }
+
+    func testMixedNumberTimesThenSpacedDivision() {
+        XCTAssertEqual(top("1 1/2 x 2 / 3")?.title, "1")
+    }
+
+    func testExponentLeadingZeros() {
+        XCTAssertEqual(top("frac 1e00001")?.title, top("frac 1e1")?.title)
+    }
+
+    func testSpaceAfterPercentStaysModulo() {
+        XCTAssertEqual(top("5% 1 1/2")?.title, top("5%1 1/2")?.title)
+        XCTAssertEqual(top("5% 1/2 / 2/3")?.title, top("5%1/2 / 2/3")?.title)
+    }
+
+    func testOversizeOperandsThatCancelAreNotCalledTooLarge() {
+        let item = top("frac 1e20 / 1e20")
+        XCTAssertEqual(item?.title, "Invalid input")
+        XCTAssertEqual(item?.subtitle, "")
+        XCTAssertEqual(top("frac 1e20")?.subtitle, "Result is too large")
+    }
+}

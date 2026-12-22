@@ -93,8 +93,20 @@ struct FractionTool: Tool {
             }
             return Self.rows(result, toks, wantsDecimalInput, s, str)
         } catch Fail.zero { return [ToolSupport.divisionByZero(str)] }
-        catch Fail.overflow(let large) { return keyword ? [MathTool.outOfRange(str, large: large)] : nil }
+        catch Fail.overflow(let large) {
+            guard keyword else { return nil }
+            return [Self.contradicted(large, q, context) ? ToolSupport.invalidInput(str) : MathTool.outOfRange(str, large: large)]
+        }
         catch { return nil }
+    }
+
+    /// True when an operand overflowed but the whole expression is of ordinary size, as in "1e20 / 1e20".
+    private static func contradicted(_ large: Bool, _ query: String, _ context: Context) -> Bool {
+        var plain = context
+        plain.settings.decimalSeparator = "."
+        plain.settings.thousandsSeparator = ","
+        guard let raw = MathTool().result(for: query, context: plain)?.first?.arg, let value = Double(raw), value != 0 else { return false }
+        return large ? abs(value) < 9e18 : abs(value) > 1e-18
     }
 
     private static func rows(_ f: Frac, _ toks: [Tok], _ decimalInput: Bool, _ s: Settings, _ str: Strings) -> [AlfredItem] {
@@ -161,8 +173,9 @@ struct FractionTool: Tool {
             let start = j
             while j < c.count, c[j].isASCII, c[j].isNumber { j += 1 }
             guard j > start else { return nil }
-            if j - start > 4 { i = j; return n == 0 ? .dec(0, 1) : .overflow(large: !negative) }
-            guard let e = Int(String(c[start..<j])) else { return nil }
+            let magnitude = c[start..<j].drop { $0 == "0" }
+            if magnitude.count > 4 { i = j; return n == 0 ? .dec(0, 1) : .overflow(large: !negative) }
+            guard let e = magnitude.isEmpty ? 0 : Int(String(magnitude)) else { return nil }
             i = j
             if n == 0 { return .dec(0, 1) }
             let common = Frac.gcd(n, d)

@@ -34,21 +34,20 @@ struct FractionGrouping {
         while scanItem() {}
         guard items.contains(where: { $0.kind == .fraction || $0.kind == .mixed }) else { return nil }
         let divides = items.indices.contains(where: dividesFractions)
-        // a spaced division with one plain side reads left to right
+        // a spaced division with one plain side reads left to right, but a mixed number is always one value
         let groups = divides || !spacedDivision
-        guard multipliesWithX || (groups && (divides || items.contains { $0.kind == .mixed })) else { return nil }
+        guard multipliesWithX || divides || items.contains(where: { $0.kind == .mixed }) else { return nil }
         var out = ""
         for (i, item) in items.enumerated() {
             let isFraction = item.kind == .fraction || item.kind == .mixed
             // a fraction straight after another operand is not a product
             if isFraction, i > 0, endsOperand(items[i - 1].kind) { return nil }
             out += item.spaces
-            if groups, isFraction {
-                // "5%1/2" is modulo, while "5%(1/2)" would be a percent
-                if out.last == "%" { out.removeLast(); out += " % " }
+            if item.kind == .mixed || (groups && isFraction) {
+                // "5% 1/2" is modulo, while "5% (1/2)" would be a percent
+                let head = out.trimmingCharacters(in: .whitespaces)
+                if head.hasSuffix("%") { out = head.dropLast() + " % " }
                 out += "(" + item.text + ")"
-            } else if item.kind == .mixed {
-                return nil
             } else { out += item.text }
         }
         return out
