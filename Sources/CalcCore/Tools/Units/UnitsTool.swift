@@ -8,7 +8,8 @@ public struct UnitsTool: Tool {
     private static let stopWords: Set<String> = ["to", "in", "as", "="]
 
     public func evaluate(_ query: String, context: Context) async -> [AlfredItem]? {
-        await UnitsTable.$smallCalorie.withValue(context.settings.calorieUnit == .small) { await evaluateAnyCase(query, context: context) }
+        guard query.mayNameUnit else { return nil }
+        return await UnitsTable.$smallCalorie.withValue(context.settings.calorieUnit == .small) { await evaluateAnyCase(query, context: context) }
     }
 
     private func evaluateAnyCase(_ query: String, context: Context) async -> [AlfredItem]? {

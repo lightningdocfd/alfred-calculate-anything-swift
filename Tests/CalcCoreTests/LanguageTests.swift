@@ -14,7 +14,7 @@ final class LanguageTests: XCTestCase {
     private final class ResultBox: @unchecked Sendable { var value: [AlfredItem]? }
 
     func testEveryPackHasTheSameKeysAndPlaceholders() {
-        let en = Strings.decode(LanguagePacks.en)
+        let en = LanguagePacks.en
         for (code, json) in LanguagePacks.json {
             let pack = Strings.decode(json)
             XCTAssertEqual(Set(pack.keys), Set(en.keys), code)

@@ -11,6 +11,7 @@ public struct CryptoTool: Tool {
     public init() {}
 
     public func evaluate(_ query: String, context: Context) async -> [AlfredItem]? {
+        guard query.mayNameUnit else { return nil }
         if let variants = ConversionRows.kronaVariants(query, settings: context.settings) {
             return await ConversionRows.eachKrona(variants) { await evaluateResolved($0, context: context) }
         }
