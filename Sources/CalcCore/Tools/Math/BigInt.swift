@@ -165,6 +165,19 @@ struct BigInt: Sendable, Equatable {
         return (BigInt(limbs: quotient, isNegative: isNegative != divisor.isNegative), BigInt(limbs: rest, isNegative: isNegative))
     }
 
+    /// The square root of a perfect square, else nil.
+    var exactSquareRoot: BigInt? {
+        guard !isNegative, !isZero else { return isZero ? self : nil }
+        // Newton's steps from above fall to the root cut to a whole number
+        let half = (bitWidth + 1) / 2
+        var root = BigInt(limbs: Array(repeating: 0, count: half / 64) + [1 << (half % 64)])
+        while let quotient = divided(by: root)?.quotient, let total = root.plus(quotient),
+              let next = total.divided(by: BigInt(2))?.quotient, Self.isLess(next.limbs, root.limbs) {
+            root = next
+        }
+        return root.times(root) == self ? root : nil
+    }
+
     // MARK: digits without sign
 
     private static func trimmed(_ value: [UInt64]) -> [UInt64] {

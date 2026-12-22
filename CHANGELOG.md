@@ -2,6 +2,7 @@
 
 ### Unreleased
 
+- Fixed: a `%` modulus that only rounds to a whole number is no longer treated as that number (`2^100 % (7 + 1/3e16)` is 1.76), and the square root of a long perfect square is exact (`sqrt(2^200) - 2^100` is 0)
 - Fixed: `est`, `cst`, `mst` and `pst` follow daylight saving like `edt` and `ET`, including the `timezone` setting; in the repeated autumn hour they mean the standard-time occurrence
 - Fixed: tiny and huge values give answers where one exists (`2^(1e-400)` is 1, `5 % 10^400` is 5, `1e-400 + 1` is 1, `(1e308+1e308) - 1e308` is 1e+308, `sin(1e-320)` is 1e-320), very small typed numbers keep their digits, and otherwise the row says the value is too large or too small
 - Fixed: values outside the Double range keep about 37 digits and an error bound (`ln(exp(1234567.5))` is 1,234,567.5, `((1e400+1.23e388)-1e400)/1e386` is 123, `3001!/3000!` is 3,001, `5 % sqrt(9^9^9)` is 5, `1e400 - 1e400` is 0); a result whose digits would be lost is reported as out of range instead of a wrong number, also for `%` (`1e300 % pi`) and for sums that drop a term (`(1e300+pi)-1e300`)

@@ -80,16 +80,14 @@ struct MathValue: Sendable {
         if value.isInfinite {
             detail = Detail(failure: Failure(error: .tooLarge, sign: value < 0 ? -1 : 1, bound: nil))
         } else if value == value.rounded(), abs(value) < 9_007_199_254_740_992,
-                  Self.isWhole(value, number, precise) {
+                  Self.isWhole(value, number) {
             detail = Detail(exact: Decimal(Int(value)))
         } else { detail = number.map { Detail(number: $0) } }
     }
 
     /// True unless `number` shows that the whole Double `value` is only the nearest one to a number with decimals.
-    private static func isWhole(_ value: Double, _ number: WideNumber?, _ precise: WideNumber?) -> Bool {
-        guard let number else { return true }
-        let gap = number + WideNumber(-Decimal(Int(value)))
-        return gap.isNearZero || (precise == nil && abs(gap.double) < 1e-9)
+    private static func isWhole(_ value: Double, _ number: WideNumber?) -> Bool {
+        number.map { ($0 + WideNumber(-Decimal(Int(value)))).isNearZero } ?? true
     }
 
     init(exact value: Decimal) {
@@ -329,6 +327,7 @@ struct MathValue: Sendable {
         if exact == 1 { return self }
         if sign < 0, !power.mayBeWhole { throw MathTool.EvalError.domain }
         if failure != nil || power.failure != nil { return raisedOutOfReach(to: power) }
+        if power.exact == 1 / Decimal(2), let root = longRoot { return root }
         if let base = exact, let count = power.exact, let result = ExactDecimal.power(base, count) { return MathValue(exact: result) }
         if sign < 0 {
             let result = try negated.raised(to: power)
@@ -348,6 +347,12 @@ struct MathValue: Sendable {
         let base = number
         if base.isNearZero { return try rootOfNearZero(power) }
         return base.raised(to: power.number).map { MathValue(wide: $0) } ?? raisedOutOfReach(to: power)
+    }
+
+    /// The exact square root of a perfect square of 2^53 or more, else nil.
+    private var longRoot: MathValue? {
+        guard double >= 9_007_199_254_740_992, let whole, let root = whole.exactSquareRoot else { return nil }
+        return MathValue(whole: root)
     }
 
     /// A number that cannot be told from 0, to a power: near 0 for a positive one.
@@ -429,6 +434,7 @@ struct MathValue: Sendable {
         if failure != nil { return try failedResult(of: key) }
         if let whole = rounded(by: key) { return whole }
         if key == "abs" { return sign < 0 ? negated : self }
+        if key == "sqrt", let root = longRoot { return root }
         if ["sin", "cos", "tan"].contains(key), rangeError == nil, !isTiny, let result = try trigonometric(key, function) { return result }
         if isTracked { return try trackedResult(of: key, function) }
         let result = try function(double)
