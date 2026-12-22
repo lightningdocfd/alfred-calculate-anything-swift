@@ -1,6 +1,6 @@
 ---
-name: Currency conversion error
-about: If you have problems with currency conversion use this template
+name: Rates conversion error
+about: If you have problems with currency or crypto conversion use this template
 title: ''
 labels: ''
 assignees: ''
@@ -9,19 +9,27 @@ assignees: ''
 
 **Before you create an issue make sure to follow these steps so you can provide concise information**
 
-This workflow needs no API keys. Fiat rates come from Frankfurter, with the fawazahmed0 currency API as a fallback.
+This workflow needs no API keys. Currency rates come from Frankfurter, with the fawazahmed0 currency API as a fallback. Crypto prices come from CoinGecko, with Coinbase as a fallback.
 
 1.- **Did you refresh the rates?**
 Open Alfred and run the rates refresh keyword, or delete the cached rates in the workflow data folder, then try again.
 
 2.- **Can your Mac reach the service?**
-Open the Terminal.app and run:
+Open the Terminal.app and run the command for the rates that fail.
+
+Currency:
 
 ```
 curl "https://api.frankfurter.app/latest?from=USD"
 ```
 
-If it prints a JSON object with a `rates` list the service works. If not, the cause is your network, proxy or VPN and not the workflow; fix that and try again before creating an issue.
+Crypto:
+
+```
+curl "https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd"
+```
+
+If it prints a JSON object with a rate or price the service works. If not, the cause is your network, proxy or VPN and not the workflow; fix that and try again before creating an issue.
 
 **Describe the bug**
 A clear and concise description of what the bug is.
