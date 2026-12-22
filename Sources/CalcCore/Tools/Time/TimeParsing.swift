@@ -15,8 +15,12 @@ struct DateParser {
     let zone: TimeZone
     let now: Date
     var decimalSeparator: Character = "."
+    /// A repeated autumn time reads as its standard-time occurrence instead of the first.
+    var prefersStandard = false
 
-    init(zone: TimeZone, now: Date, decimalSeparator: Character = ".") { self.zone = zone; self.now = now; self.decimalSeparator = decimalSeparator }
+    init(zone: TimeZone, now: Date, decimalSeparator: Character = ".", prefersStandard: Bool = false) {
+        self.zone = zone; self.now = now; self.decimalSeparator = decimalSeparator; self.prefersStandard = prefersStandard
+    }
 
     func startOfDay(_ d: Date) -> Date { TimeCal.startOfDay(d, zone) }
 
@@ -79,8 +83,18 @@ struct DateParser {
     func makeDate(_ y: Int, _ mo: Int, _ d: Int, _ h: Int = 0, _ mi: Int = 0, _ s: Int = 0, in z: TimeZone? = nil) -> Date? {
         guard (1...12).contains(mo), abs(y) <= 200_000, (1...TimeCal.daysInMonth(y, mo)).contains(d),
               (0..<24).contains(h), (0..<60).contains(mi), (0..<60).contains(s) else { return nil }
-        let date = TimeCal.resolve(y, mo, d, h, mi, s, in: z ?? zone)
+        var date = TimeCal.resolve(y, mo, d, h, mi, s, in: z ?? zone)
+        // an ISO time without an offset passes this parser's own zone
+        if prefersStandard, z == nil || z == zone { date = standardOccurrence(of: date) }
         return TimeCal.inRange(date) ? date : nil
+    }
+
+    /// The standard-time instant with the same clock reading as a daylight `date`, if the hour repeats.
+    private func standardOccurrence(of date: Date) -> Date {
+        let later = date.addingTimeInterval(3600)
+        guard zone.isDaylightSavingTime(for: date), !zone.isDaylightSavingTime(for: later) else { return date }
+        let first = TimeCal.civil(date, zone), second = TimeCal.civil(later, zone)
+        return (first.d, first.h, first.mi) == (second.d, second.h, second.mi) ? later : date
     }
 
     func setClock(_ day: Date, _ clock: (Int, Int, Int)) -> Date? {

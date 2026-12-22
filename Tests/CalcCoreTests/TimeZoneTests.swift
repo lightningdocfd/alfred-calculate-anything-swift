@@ -511,3 +511,33 @@ final class TimeZoneTests: XCTestCase {
         XCTAssertEqual(zoneOf("Nope/Zone")?.options.invalidZone, "Nope/Zone")
     }
 }
+
+/// A typed standard abbreviation picks the standard-time reading of the repeated autumn hour.
+extension TimeZoneTests {
+    private func top(_ query: String, _ env: [String: String] = [:]) -> AlfredItem? {
+        round2Run(query, Settings(environment: env), now: Date(timeIntervalSince1970: 1_783_526_400)).first
+    }
+
+    func testStandardAbbreviationInRepeatedHour() {
+        for (zone, utc) in [("est", "06:30"), ("cst", "07:30"), ("mst", "08:30"), ("pst", "09:30")] {
+            XCTAssertEqual(top("2026-11-01 1:30am \(zone) to utc")?.title, "\(utc) UTC (Sun 1 Nov)", zone)
+        }
+        XCTAssertEqual(top("2026-07-01 1:30am est to utc")?.title, "05:30 UTC (Wed 1 Jul)")
+    }
+
+    func testSettingAppliesToDatesWithoutAnOffset() {
+        for query in ["time 2026-11-01 01:30", "time 2026-11-01 1:30am", "time 1.11.2026 1:30am"] {
+            let stamps = round2Run(query, Settings(environment: ["timezone": "EST"])).map(\.title)
+            XCTAssertTrue(stamps.contains("1793514600"), "\(query) \(stamps)")
+        }
+    }
+
+    func testStandardAbbreviationSettingActsLikeATypedOne() {
+        for zone in ["EST", "est", "PST"] {
+            for query in ["2026-11-01 1:30am to utc", "2026-07-01 3pm to utc"] {
+                let typed = query.replacingOccurrences(of: " to utc", with: " \(zone.lowercased()) to utc")
+                XCTAssertEqual(top(query, ["timezone": zone])?.title, top(typed)?.title, "\(zone) \(query)")
+            }
+        }
+    }
+}

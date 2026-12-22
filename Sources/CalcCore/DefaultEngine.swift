@@ -5,7 +5,12 @@ public enum DefaultEngine {
     public static func tools(settings: Settings = Settings()) -> [Tool] {
         var time = TimeOptions()
         if let id = settings.timezone, !["none", "default", "system", "auto"].contains(id.lowercased()) {
-            if let zone = TimeZone(identifier: id) ?? ZoneResolver.resolve(id)?.zone { time.zone = zone } else { time.invalidZone = id }
+            // "EST" is also a fixed-offset identifier, so a typed standard abbreviation is read first
+            let named = ZoneResolver.resolve(id)
+            if let named, named.standard {
+                time.zone = named.zone
+                time.prefersStandard = true
+            } else if let zone = TimeZone(identifier: id) ?? named?.zone { time.zone = zone } else { time.invalidZone = id }
         }
         if let format = settings.timeFormat { time.formats = [format] }
         return [TipTool(), VatTool(), PercentageTool(), DiscountTool(), InterestTool(), FractionTool(), PxEmRemTool(), DataStorageTool(), TimeTool(options: time), RadixTool(), UnitsTool(), CryptoTool(),

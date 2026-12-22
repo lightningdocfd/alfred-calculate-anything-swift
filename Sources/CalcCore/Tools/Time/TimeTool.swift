@@ -6,6 +6,8 @@ struct TimeOptions: Sendable {
     var formats: [String]
     /// The timezone setting when it names no known zone; results then carry a warning row.
     var invalidZone: String?
+    /// True when the timezone setting is a US standard abbreviation.
+    var prefersStandard = false
     /// The shipped format, replaced by the language pack's own long date format when a pack defines one.
     static let defaultFormat = "F jS, Y, g:i:s a"
     init(zone: TimeZone = .current, formats: [String] = [TimeOptions.defaultFormat]) {
@@ -44,7 +46,7 @@ struct TimeTool: Tool {
 
     private func run(_ query: String, context: Context) -> [AlfredItem]? {
         let now = Date(timeIntervalSince1970: context.now.timeIntervalSince1970.rounded(.down))
-        let x = Env(context: context, parser: DateParser(zone: options.zone, now: now, decimalSeparator: context.settings.decimalSeparator), zone: options.zone, now: now)
+        let x = Env(context: context, parser: DateParser(zone: options.zone, now: now, decimalSeparator: context.settings.decimalSeparator, prefersStandard: options.prefersStandard), zone: options.zone, now: now)
         let q0 = TimeLocale.normalize(ToolSupport.normalize(query), language: context.settings.language)
         let explicit = q0 == "time" || q0.hasPrefix("time ")
         guard q0.count <= Self.maxQueryLength else { return explicit ? [invalid(x)] : nil }
@@ -549,7 +551,7 @@ struct TimeTool: Tool {
         // "3pm in 5 days" is a date, not a zone conversion
         if x.parser.parseTerms(right, signed: false) != nil { return nil }
 
-        var srcZone = ResolvedZone(zone: x.zone)
+        var srcZone = ResolvedZone(zone: x.zone, standard: x.parser.prefersStandard)
         var instant = x.now
         var isNow = false
         var srcNote: String?
@@ -571,7 +573,7 @@ struct TimeTool: Tool {
                 }
                 if trailingDay.hasPrefix("on ") { trailingDay = String(trailingDay.dropFirst(3)) }
             }
-            let srcParser = DateParser(zone: srcZone.zone, now: x.now, decimalSeparator: x.parser.decimalSeparator)
+            let srcParser = DateParser(zone: srcZone.zone, now: x.now, decimalSeparator: x.parser.decimalSeparator, prefersStandard: srcZone.standard)
             var day = srcParser.startOfDay(x.now)
             let dayText = trailingDay.isEmpty ? g[0] : trailingDay
             if !dayText.isEmpty {

@@ -5,6 +5,8 @@ struct ResolvedZone {
     var zone: TimeZone
     var label: String?
     var note: String?
+    /// True for a typed US standard abbreviation, which reads a repeated autumn time as standard time.
+    var standard = false
 }
 
 /// Resolves abbreviations, IANA ids, UTC offsets, aliases and city names to time zones.
@@ -89,7 +91,7 @@ enum ZoneResolver {
         if let secs = abbreviations[upper], let z = TimeZone(secondsFromGMT: secs) {
             return ResolvedZone(zone: z, label: upper, note: notes[upper])
         }
-        if let id = usGeneric[upper], let z = TimeZone(identifier: id) { return ResolvedZone(zone: z, note: notes[upper]) }
+        if let id = usGeneric[upper], let z = TimeZone(identifier: id) { return ResolvedZone(zone: z, note: notes[upper], standard: true) }
         if let g = ToolSupport.match(#"(utc|gmt)\s*([+-])\s*([0-9]{1,2})(?::?([0-9]{2}))?"#, in: t),
            let h = Int(g[2]) {
             let m = Int(g[3]) ?? 0
