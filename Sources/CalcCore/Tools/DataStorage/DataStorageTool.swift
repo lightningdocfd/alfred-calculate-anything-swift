@@ -1,9 +1,9 @@
 import Foundation
 
 /// Converts between storage sizes: decimal SI (kB, MB, ...) and binary (KiB, MiB, ...), plus bits.
-public struct DataStorageTool: Tool {
-    public let name = "datastorage"
-    public init() {}
+struct DataStorageTool: Tool {
+    let name = "datastorage"
+    init() {}
 
     private struct Unit { let label: String; let bytes: Double }
 
@@ -46,7 +46,7 @@ public struct DataStorageTool: Tool {
         return units[key.lowercased()]
     }
 
-    public func evaluate(_ query: String, context: Context) async -> [AlfredItem]? {
+    func evaluate(_ query: String, context: Context) async -> [AlfredItem]? {
         let verdict = ScaleFormat.check(query)
         if verdict == .skip { return nil }
         let q = query.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")

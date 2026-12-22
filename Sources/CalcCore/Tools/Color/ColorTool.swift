@@ -1,14 +1,14 @@
 import Foundation
 
 /// Converts colours between hex, rgb, hsl, hsv, hwb, cmyk, lab, lch and xyz; also contrast ratio and lighten/darken.
-public struct ColorTool: Tool {
-    public let name = "color"
-    public init() {}
+struct ColorTool: Tool {
+    let name = "color"
+    init() {}
 
     static let spaceOrder = ["hex", "rgb", "hsl", "hsv", "hwb", "cmyk", "lab", "lch", "xyz"]
     static let targetWords = ["hex", "rgb", "rgba", "hsl", "hsla", "hsva", "hsba", "hsv", "hsb", "hwb", "cmyk", "lab", "lch", "xyz"]
 
-    public func evaluate(_ query: String, context: Context) async -> [AlfredItem]? {
+    func evaluate(_ query: String, context: Context) async -> [AlfredItem]? {
         let q = ToolSupport.normalize(query)
         guard !q.isEmpty else { return nil }
         if let items = contrast(q, context) { return items }

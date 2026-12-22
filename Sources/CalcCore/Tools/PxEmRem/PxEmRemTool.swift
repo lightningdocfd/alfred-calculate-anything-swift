@@ -1,13 +1,13 @@
 import Foundation
 
 /// Converts between px, em, rem and pt using a base font size (default from settings, or "base 20px").
-public struct PxEmRemTool: Tool {
-    public let name = "pxemrem"
-    public init() {}
+struct PxEmRemTool: Tool {
+    let name = "pxemrem"
+    init() {}
 
     private static let order = ["px", "em", "rem", "pt"]
 
-    public func evaluate(_ query: String, context: Context) async -> [AlfredItem]? {
+    func evaluate(_ query: String, context: Context) async -> [AlfredItem]? {
         let verdict = ScaleFormat.check(query)
         if verdict == .skip { return nil }
         let q = ToolSupport.normalize(query)

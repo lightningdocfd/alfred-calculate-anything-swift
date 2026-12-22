@@ -1,9 +1,9 @@
 import Foundation
 
 /// VAT amounts at the configured rate or one given in the query: "vat 100", "100 vat", "121 with vat", "100 + vat", "vat 100 at 21%", "100 vat 5".
-public struct VatTool: Tool {
-    public let name = "vat"
-    public init() {}
+struct VatTool: Tool {
+    let name = "vat"
+    init() {}
 
     private enum Mode { case all, plus, minus, inclusive, exclusive }
 
@@ -18,7 +18,7 @@ public struct VatTool: Tool {
         }
     }
 
-    public func evaluate(_ query: String, context: Context) async -> [AlfredItem]? {
+    func evaluate(_ query: String, context: Context) async -> [AlfredItem]? {
         let q = ToolSupport.normalize(query)
         var mode = Mode.all
         let n = "(\(ToolSupport.number))"

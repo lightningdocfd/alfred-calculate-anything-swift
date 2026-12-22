@@ -1,11 +1,11 @@
 import Foundation
 
 /// Percentage phrasings: "20% of 150", "150 + 20%", "20% off 150", "50 is what % of 200", "20 is 10% of what", "% change from 50 to 75".
-public struct PercentageTool: Tool {
-    public let name = "percentage"
-    public init() {}
+struct PercentageTool: Tool {
+    let name = "percentage"
+    init() {}
 
-    public func evaluate(_ query: String, context: Context) async -> [AlfredItem]? {
+    func evaluate(_ query: String, context: Context) async -> [AlfredItem]? {
         guard query.count <= 200 else { return nil }
         let q = ToolSupport.normalize(query).replacingOccurrences(of: #"(?<![a-z])percent(?:age)?(?![a-z])"#, with: "%", options: .regularExpression)
         guard q.contains("%") else { return nil }

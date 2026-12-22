@@ -1,8 +1,8 @@
 import Foundation
 
-public enum NumberFormat {
+enum NumberFormat {
     /// Formats with thousands grouping and up to `decimals` fraction digits, trailing zeros trimmed.
-    public static func display(_ value: Double, settings: Settings) -> String {
+    static func display(_ value: Double, settings: Settings) -> String {
         grouped(plain(value, decimals: settings.decimals), settings: settings)
     }
 
@@ -40,7 +40,7 @@ public enum NumberFormat {
     }
 
     /// Unformatted number rounded half away from zero, trailing zeros trimmed, "." decimal point.
-    public static func plain(_ value: Double, decimals: Int) -> String {
+    static func plain(_ value: Double, decimals: Int) -> String {
         var d = min(max(decimals, 0), 12)
         // no decimal places finer than the rounding error (half the gap between adjacent Doubles) at this magnitude
         if value.isFinite, value != 0 { d = min(d, max(0, Int(floor(log10(2.0) - log10(value.ulp))))) }
@@ -60,7 +60,7 @@ public enum NumberFormat {
     }
 
     /// Parses "1,234.56", "1.234,56", "1234.5" and "1,5": with both separators the last one is the decimal point; a lone one is a decimal point unless repeated or followed by exactly three digits where the setting says thousands (so with decimal_separator=",", 1.2345 is a decimal and only 1.234 reads as thousands). Malformed grouping returns nil.
-    public static func parse(_ text: String, settings: Settings) -> Double? {
+    static func parse(_ text: String, settings: Settings) -> Double? {
         var t = text.trimmingCharacters(in: .whitespaces)
         t.removeAll { $0 == " " }
         var exponent = ""
