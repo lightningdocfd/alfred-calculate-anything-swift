@@ -105,7 +105,10 @@ struct FractionTool: Tool {
         var plain = context
         plain.settings.decimalSeparator = "."
         plain.settings.thousandsSeparator = ","
-        guard let raw = MathTool().result(for: query, context: plain)?.first?.arg, let value = Double(raw), value != 0 else { return false }
+        // each fraction and mixed number is one value, as in the exact parser
+        let grouped = query.replacingOccurrences(of: #"(?<![\d.])(\d+) (\d+/\d+)(?![\d.])"#, with: "($1+$2)", options: .regularExpression)
+            .replacingOccurrences(of: #"(?<![\d.+])(\d+/\d+)(?![\d.])"#, with: "($1)", options: .regularExpression)
+        guard let raw = MathTool().result(for: grouped, context: plain)?.first?.arg, let value = Double(raw), value != 0 else { return false }
         return large ? abs(value) < 9e18 : abs(value) > 1e-18
     }
 

@@ -250,3 +250,13 @@ extension PercentageTests {
         XCTAssertEqual(round2Run("100% off 1e-330").first?.title, "0")
     }
 }
+
+extension PercentageTests {
+    func testDiscountIsComparedOnTypedDigits() {
+        for query in ["100.000000000000001% off 1e-330", "100.000000000000001% off 50", "101% off 1e-330"] {
+            XCTAssertEqual(round2Run(query).first?.title, "Invalid input", query)
+        }
+        XCTAssertEqual(round2Run("100% off 1e-330").first?.title, "0")
+        XCTAssertEqual(round2Run("99.9999999999999999% off 1e-300").first?.title, "1e-318")
+    }
+}

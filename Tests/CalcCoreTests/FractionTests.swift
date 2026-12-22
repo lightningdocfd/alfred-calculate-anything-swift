@@ -303,3 +303,19 @@ extension FractionTests {
         XCTAssertEqual(top("frac 1e20")?.subtitle, "Result is too large")
     }
 }
+
+extension FractionTests {
+    func testDivisionInAnotherTermLeavesFractionsWhole() {
+        for (query, expected) in [
+            ("6 / 3 + 1 1/2 % 2/3", "2.17"), ("6/3 + 1 1/2 % 2/3", "2.17"), ("1 1/2 % 2/3 - 6 / 3", "-1.83"), ("6 ÷ 3 + 1 1/2 % 2/3", "2.17"),
+            ("(6 / 3) + (1 1/2 % 2/3)", "2.17"), ("6 / 3 % 1/2 + 1 1/2 * sqrt(4)", "3"),
+        ] { XCTAssertEqual(round2Run(query).first?.title, expected, query) }
+    }
+
+    func testOverflowOfDividedFractionsKeepsItsSubtitle() {
+        for query in ["frac 1e19 / 1/100", "frac 1e19 / 1 1/100", "frac 1/100 * 1e25"] {
+            XCTAssertEqual(round2Run(query).first?.subtitle, "Result is too large", query)
+        }
+        XCTAssertFalse(round2Run("frac 1e20 / 1e20").first?.subtitle.contains("Result is") ?? true)
+    }
+}

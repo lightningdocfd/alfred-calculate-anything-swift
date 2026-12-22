@@ -44,9 +44,13 @@ struct PercentageTool: Tool {
         // P% off N
         if let g = ToolSupport.match("\(sn) ?% off \(sn)", in: q), let p = num(g[0]), let a = num(g[1]) {
             // a discount runs from 0% to 100%, as in the discount tool
-            guard p >= 0, p <= 100 else { return invalid }
-            if p == 100 { return plain(0) }
-            return scaled(g, "\(g[1]) - (\(g[0]))%") ?? plain(a - Self.percentOf(p, a))
+            let typed = NumberFormat.exactDecimal(g[0], settings: st)
+            guard p >= 0, p <= 100, typed.map({ $0 <= 100 }) ?? true else { return invalid }
+            if p == 100, typed.map({ $0 == 100 }) ?? true { return plain(0) }
+            let rest = "(\(g[1])) * (100 - (\(g[0]))) / 100"
+            // typed digits just below 100 that a Double rounds to 100
+            if p == 100 { return MathTool().result(for: rest, context: context) }
+            return scaled(g, rest) ?? plain(a - Self.percentOf(p, a))
         }
 
         // A is P% of what

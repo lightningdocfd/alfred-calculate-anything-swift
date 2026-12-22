@@ -34,8 +34,8 @@ struct FractionGrouping {
         while scanItem() {}
         guard items.contains(where: { $0.kind == .fraction || $0.kind == .mixed }) else { return nil }
         let divides = items.indices.contains(where: dividesFractions)
-        // a spaced division with one plain side reads left to right, but a mixed number is always one value
-        let groups = divides || !spacedDivision
+        // a term with a spaced division and one plain side reads left to right, but a mixed number is always one value
+        let leftToRight = divides || !spacedDivision ? [] : termsWithSpacedDivision()
         guard multipliesWithX || divides || items.contains(where: { $0.kind == .mixed }) else { return nil }
         var out = ""
         for (i, item) in items.enumerated() {
@@ -43,7 +43,7 @@ struct FractionGrouping {
             // a fraction straight after another operand is not a product
             if isFraction, i > 0, endsOperand(items[i - 1].kind) { return nil }
             out += item.spaces
-            if item.kind == .mixed || (groups && isFraction) {
+            if item.kind == .mixed || (isFraction && !leftToRight.contains(i)) {
                 // "5% 1/2" is modulo, while "5% (1/2)" would be a percent
                 let head = out.trimmingCharacters(in: .whitespaces)
                 if head.hasSuffix("%") { out = head.dropLast() + " % " }
@@ -51,6 +51,31 @@ struct FractionGrouping {
             } else { out += item.text }
         }
         return out
+    }
+
+    /// The items of every sum term, within its parentheses, that holds a spaced division.
+    private func termsWithSpacedDivision() -> Set<Int> {
+        var terms: [[Int]] = [[]], open = [0], divided: Set<Int> = []
+        for (i, item) in items.enumerated() {
+            if case .close = item.kind {
+                if open.count > 1 { open.removeLast() }
+                continue
+            }
+            if item.kind == .op, item.text == "+" || item.text == "-", i > 0, endsOperand(items[i - 1].kind) || items[i - 1].text == "%" {
+                terms.append([])
+                open[open.count - 1] = terms.count - 1
+                continue
+            }
+            let term = open[open.count - 1]
+            terms[term].append(i)
+            let spaced = item.text == "/" && !item.spaces.isEmpty && i + 1 < items.count && !items[i + 1].spaces.isEmpty
+            if item.kind == .op, spaced || item.text == "÷" { divided.insert(term) }
+            if item.kind == .open {
+                terms.append([])
+                open.append(terms.count - 1)
+            }
+        }
+        return Set(divided.flatMap { terms[$0] })
     }
 
     private func endsOperand(_ kind: Kind) -> Bool {
