@@ -59,7 +59,8 @@ struct WideNumber {
     func raised(to power: Double) -> WideNumber? {
         guard abs(power * log10Magnitude) < 1e15 else { return nil }
         let whole = floor(power)
-        guard abs(whole) <= 1e6 || (mantissa == 1 && abs(whole) < 1e15) else { return nil }
+        // past 1e6 only an exact power of ten with a whole exponent keeps its digits
+        guard abs(whole) <= 1e6 || (mantissa == 1 && power == whole && abs(whole) < 1e15) else { return nil }
         var result = WideNumber(1), factor = self, rest = Int(abs(whole))
         while rest > 0 {
             if rest & 1 == 1 { result = result * factor }

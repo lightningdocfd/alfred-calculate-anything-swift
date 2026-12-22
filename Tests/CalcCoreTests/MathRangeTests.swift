@@ -147,7 +147,7 @@ final class MathRangeTests: XCTestCase {
             ("5 % 10^(10^400)", "5"), ("-5 % -(10^(10^400))", "-5"), ("5 % exp(1e300)", "5"), ("5 % 3001!", "5"),
             ("5 % 10^(10^20)", "5")
         ])
-        for query in ["5 % (10^(10^400) - 10^(10^400))", "5 % ((1e308+1e308)-1e308-1e308)", "1e-400 + 0"] {
+        for query in ["5 % (10^(10^400) - 10^(10^400))", "1e-400 + 0"] {
             XCTAssertEqual(firstTiny(query)?.title, "Invalid input", query)
         }
     }
@@ -340,5 +340,53 @@ final class MathRangeTests: XCTestCase {
         let over = vat("vat 1e305", huge)
         XCTAssertEqual(over?.count, 1)
         XCTAssertEqual(over?.first?.valid, false)
+    }
+}
+
+/// Values that cannot be computed report a range error instead of a guess.
+extension MathRangeTests {
+    private func top(_ query: String) -> String? { round2Run(query).first?.title }
+
+    func testMeaninglessModulusIsAnError() {
+        for query in ["100000 % log(3001!)", "5 % sin(3001!)", "5 % cos(exp(1e20))", "1e300 % sqrt(1.001^1000001)"] {
+            XCTAssertEqual(top(query), "Invalid input", query)
+        }
+        for query in ["5 % (3001! * 1)", "5 % (1 * 3001!)", "5 % (3001! / 1)", "5 % abs(-3001!)", "5 % exp(3001!)", "5 % 3001!"] {
+            XCTAssertEqual(top(query), "5", query)
+        }
+    }
+
+    func testRootOfUnknownHugeValueIsNotGuessed() {
+        for query in ["(10^1e400)^1e-400", "exp(1e400)^1e-400"] { XCTAssertEqual(top(query), "Invalid input", query) }
+        for query in ["(-3001!)^(1e-400)", "(-exp(1e400))^1e-400"] {
+            let item = round2Run(query).first
+            XCTAssertEqual(item?.title, "Invalid input", query)
+            XCTAssertFalse(item?.subtitle.contains("Result is") ?? true, query)
+        }
+    }
+
+    func testHugeExponentialsKeepTheirDigits() {
+        var precise = Settings()
+        precise.decimals = 8
+        for query in ["exp(1e14)/exp(1e14-1)", "exp(1e10)/exp(1e10-1)"] {
+            XCTAssertEqual(round2Run(query, precise).first?.title, "2.71828183", query)
+        }
+        for query in ["exp(1e17)/exp(1e17-1)", "exp(1e10/3)/exp(1e10/3-1)", "10^(1e14+0.1) / 10^1e14"] {
+            XCTAssertEqual(top(query), "Invalid input", query)
+        }
+    }
+
+    func testTinyAndHugeSums() {
+        XCTAssertEqual(top("5e-324 + 2e-324"), "7e-324")
+        XCTAssertEqual(top("1e-324 + 3e-324"), "4e-324")
+        XCTAssertEqual(top("(1e308+1e308) - 1e308"), "1e+308")
+        XCTAssertEqual(top("1e400 - 1e400"), "Invalid input")
+        XCTAssertEqual(top("5 % ((1e308+1e308)-1e308-1e308)"), "Cannot divide by zero")
+    }
+
+    func testStrandedNumberAfterParentheses() {
+        XCTAssertNil(top("(2) 3"))
+        XCTAssertNil(top("(2+3) 5"))
+        XCTAssertEqual(top("(2)(3) 5"), "Invalid input")
     }
 }

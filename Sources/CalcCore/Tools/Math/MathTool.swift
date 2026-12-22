@@ -99,10 +99,21 @@ struct MathParser {
     ]
     private static let suffixes: [Character: Double] = ["k": 1e3, "K": 1e3, "M": 1e6, "B": 1e9, "T": 1e12]
 
-    /// True when the parse stopped at a bare number left over after a ")", as in "(2) (3) 0".
+    /// True when the parse stopped at a bare number left over after a ")", as in "(2) (3) 0"; a lone group and a number, as in "(555) 1234", is not one.
     var strandedNumber: Bool {
-        guard sawOperation, pos < chars.count, chars[..<pos].last(where: { !$0.isWhitespace }) == ")" else { return false }
+        guard sawOperation, pos < chars.count, chars[..<pos].last(where: { !$0.isWhitespace }) == ")", !isLoneGroup(chars[..<pos]) else { return false }
         return ToolSupport.match(ToolSupport.number, in: String(chars[pos...]).trimmingCharacters(in: .whitespaces)) != nil
+    }
+
+    /// True when `text` is a single parenthesized group.
+    private func isLoneGroup(_ text: ArraySlice<Character>) -> Bool {
+        let group = String(text).trimmingCharacters(in: .whitespaces)
+        var open = 0
+        for (index, c) in group.enumerated() {
+            if c == "(" { open += 1 } else if c == ")" { open -= 1 }
+            if open == 0 { return index == group.count - 1 && group.first == "(" }
+        }
+        return false
     }
 
     mutating func parseAll() throws -> MathValue {
@@ -317,7 +328,7 @@ struct MathParser {
         if key == "abs" { return arg < 0 ? operand.negated : operand }
         if ((key == "asin" || key == "acos") && abs(arg) > 1) || (key == "sqrt" && arg < 0) || ((key == "ln" || key == "log") && arg <= 0) { throw MathTool.EvalError.domain }
         let r = f(arg)
-        if key == "exp", !r.isNormal { return MathValue.exponential(arg) }
+        if key == "exp", !r.isNormal { return MathValue.exponential(operand) }
         return MathValue(try snapTrigNoise(key, arg, r))
     }
 
