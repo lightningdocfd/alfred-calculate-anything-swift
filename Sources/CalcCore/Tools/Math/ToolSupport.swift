@@ -21,7 +21,7 @@ enum ToolSupport {
 
     /// Rewrites "5 lakh", "1.5 crore" (lac, lakhs, crores) as plain numbers: "5 lakh usd" becomes "500000 usd".
     static func expandIndianMultipliers(_ query: String, settings: Settings) -> String {
-        guard let re = indianMultiplierRegex else { return query }
+        guard query.mayNameIndianMultiplier, let re = indianMultiplierRegex else { return query }
         var out = query
         let ns = query as NSString
         for m in re.matches(in: query, range: NSRange(location: 0, length: ns.length)).reversed() {

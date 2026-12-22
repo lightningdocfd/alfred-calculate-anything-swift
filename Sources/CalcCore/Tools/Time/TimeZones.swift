@@ -61,7 +61,7 @@ enum ZoneResolver {
         var index: [String: String] = [:]
         for id in TimeZone.knownTimeZoneIdentifiers.sorted() where regions.contains(where: { id.hasPrefix($0) }) {
             guard let last = id.split(separator: "/").last else { continue }
-            let city = String(last).replacingOccurrences(of: "_", with: " ").lowercased()
+            let city = String(last.map { $0 == "_" ? " " : $0 }).lowercased()
             if index[city] == nil { index[city] = id }
         }
         return index

@@ -38,7 +38,7 @@ public struct Engine {
             trimmed = trimmed.replacingOccurrences(of: "\u{2212}", with: "-").replacingOccurrences(of: "\u{2013}", with: "-")
         }
         guard !trimmed.isEmpty else { return AlfredOutput() }
-        let q = trimmed.mayNameIndianMultiplier ? ToolSupport.expandIndianMultipliers(trimmed, settings: context.settings) : trimmed
+        let q = ToolSupport.expandIndianMultipliers(trimmed, settings: context.settings)
         for tool in tools {
             if let items = await tool.evaluate(q, context: context) { return AlfredOutput(items: items) }
         }

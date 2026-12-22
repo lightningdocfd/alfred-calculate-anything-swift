@@ -1,9 +1,9 @@
 import Foundation
 
 /// Exact fraction arithmetic: "1/3 + 1/4", "1 1/2 * 3", "0.75 to fraction", "simplify 6/8".
-public struct FractionTool: Tool {
-    public let name = "fraction"
-    public init() {}
+struct FractionTool: Tool {
+    let name = "fraction"
+    init() {}
 
     struct Frac: Equatable {
         var n: Int, d: Int
@@ -46,7 +46,7 @@ public struct FractionTool: Tool {
     /// The overflow failure of a result of about `value`.
     private static func tooBig(_ value: Double) -> Fail { .overflow(large: abs(value) >= 1) }
 
-    public func evaluate(_ query: String, context: Context) async -> [AlfredItem]? {
+    func evaluate(_ query: String, context: Context) async -> [AlfredItem]? {
         let (rows, keyword, ofForm) = exactRows(query, context)
         if rows != nil || keyword { return rows }
         // whatever the exact parser cannot take goes to the math tool with its fractions grouped

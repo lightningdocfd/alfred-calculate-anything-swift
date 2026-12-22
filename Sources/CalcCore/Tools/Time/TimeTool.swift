@@ -1,23 +1,23 @@
 import Foundation
 
 /// Settings for the time tool: the zone dates are read and shown in, and the date pattern letters (j F, Y, g:i a) for result rows.
-public struct TimeOptions: Sendable {
-    public var zone: TimeZone
-    public var formats: [String]
+struct TimeOptions: Sendable {
+    var zone: TimeZone
+    var formats: [String]
     /// The timezone setting when it names no known zone; results then carry a warning row.
-    public var invalidZone: String?
+    var invalidZone: String?
     /// The shipped format, replaced by the language pack's own long date format when a pack defines one.
-    public static let defaultFormat = "F jS, Y, g:i:s a"
-    public init(zone: TimeZone = .current, formats: [String] = [TimeOptions.defaultFormat]) {
+    static let defaultFormat = "F jS, Y, g:i:s a"
+    init(zone: TimeZone = .current, formats: [String] = [TimeOptions.defaultFormat]) {
         self.zone = zone; self.formats = formats
     }
 }
 
 /// Dates and time zones: "next friday", "2024-01-05 + 30 days", "1700000000", "3pm EST in Tokyo", "time in paris".
-public struct TimeTool: Tool {
-    public let name = "time"
-    public let options: TimeOptions
-    public init(options: TimeOptions = TimeOptions()) { self.options = options }
+struct TimeTool: Tool {
+    let name = "time"
+    let options: TimeOptions
+    init(options: TimeOptions = TimeOptions()) { self.options = options }
 
     /// Longest query worth parsing; longer input is never a date and would only cost quadratic parsing time.
     private static let maxQueryLength = 200
@@ -33,7 +33,7 @@ public struct TimeTool: Tool {
         var strings: Strings { context.strings }
     }
 
-    public func evaluate(_ query: String, context: Context) async -> [AlfredItem]? {
+    func evaluate(_ query: String, context: Context) async -> [AlfredItem]? {
         guard let items = run(query, context: context) else { return nil }
         guard let bad = options.invalidZone else { return items }
         let warning = AlfredItem(title: ToolSupport.tr(context.strings, "zone_setting_invalid", "Invalid time zone setting"),

@@ -1,13 +1,13 @@
 import Foundation
 
 /// Safe arithmetic evaluator: + - * / ^ %, parentheses, implicit multiplication, hex literals, unary minus, common functions (trig in radians), pi/e and k/M/B/T suffixes.
-public struct MathTool: Tool {
-    public let name = "math"
-    public init() {}
+struct MathTool: Tool {
+    let name = "math"
+    init() {}
 
     enum EvalError: Error { case syntax, divisionByZero, domain }
 
-    public func evaluate(_ query: String, context: Context) async -> [AlfredItem]? { result(for: query, context: context) }
+    func evaluate(_ query: String, context: Context) async -> [AlfredItem]? { result(for: query, context: context) }
 
     /// The synchronous evaluation behind `evaluate`.
     func result(for query: String, context: Context) -> [AlfredItem]? {
