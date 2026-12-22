@@ -1,21 +1,25 @@
 name: CI
 on:
   push:
+    branches: [main]
   pull_request:
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   test:
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Toolchain
         run: swift --version
       - name: Build
         run: swift build
-      - name: Build release
-        run: swift build -c release
-      - name: Golden comparison (release binary)
-        run: CALC_BIN="$(swift build -c release --show-bin-path)/calc" zsh Tests/golden/compare.sh
       - name: Package workflow (ad-hoc signed, no notarization)
         run: zsh Packaging/build.sh
+      - name: Golden comparison (packaged binary)
+        run: |
+          unzip -oq Packaging/dist/CalculateAnything.alfredworkflow calc -d Packaging/dist/unpacked
+          CALC_BIN="$PWD/Packaging/dist/unpacked/calc" zsh Tests/golden/compare.sh
       - name: Test
         run: swift test
