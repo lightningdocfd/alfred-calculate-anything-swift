@@ -31,6 +31,11 @@ final class PendingMathMoreTests: XCTestCase {
         }
     }
 
+    func testTinyPowersOfZeroAndNegatives() {
+        assertTitle([("0^(1e-400)", "0"), ("(-8)^(1e-400)", "Invalid input")])
+        XCTAssertEqual(first("(-8)^(1e-400)")?.subtitle.contains("Result is"), false)
+    }
+
     func testPercentagesOfTinyNumbersKeepTheirDigits() {
         assertTitle([
             ("1e-323% of 1e308", "1e-17"), ("1e-400% of 1e308", "1e-94"), ("1e308 is 1e-320% of what", "Invalid input"),

@@ -179,7 +179,7 @@ struct MathValue {
             let large = (error == .tooLarge) != (power.sign < 0)
             return MathValue(failure: large ? .tooLarge : .tooSmall, sign: 0)
         }
-        if let error = power.rangeError { return raised(toOutOfRange: power, error) }
+        if let error = power.rangeError { return try raised(toOutOfRange: power, error) }
         if let base = exact, let count = power.exact, let result = ExactDecimal.power(base, count) { return MathValue(exact: result) }
         if sign < 0, power.isWhole {
             let result = try negated.raised(to: power)
@@ -200,9 +200,14 @@ struct MathValue {
     private var isOdd: Bool { exact.map(ExactDecimal.isOdd) ?? (fmod(double, 2) != 0) }
 
     /// This value to an out-of-range power; a huge power of known sign says which way the result goes.
-    private func raised(toOutOfRange power: MathValue, _ error: RangeError) -> MathValue {
+    private func raised(toOutOfRange power: MathValue, _ error: RangeError) throws -> MathValue {
         // a positive number to a power too close to 0 to hold rounds to 1
-        if error == .tooSmall, sign > 0 { return MathValue(typed: 1, exact: nil) }
+        if error == .tooSmall {
+            if isZero { return self }
+            if sign > 0 { return MathValue(typed: 1, exact: nil) }
+            // a known non-zero tiny power is never whole, so a negative base has no real result
+            if power.wide != nil { throw MathTool.EvalError.domain }
+        }
         guard error == .tooLarge, power.sign != 0 else { return MathValue(failure: error, sign: 0) }
         if isZero || double == 1 { return self }
         let grows = (scaled.log10Magnitude > 0) == (power.sign > 0)
