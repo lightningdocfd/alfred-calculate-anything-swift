@@ -98,7 +98,7 @@ Tests/golden/compare.sh      # exits non-zero on differences not in Tests/golden
 CALC_BIN="$(swift build -c release --show-bin-path)/calc" zsh Tests/golden/compare.sh   # the same against an already built binary
 ```
 
-CI (`.github/workflows/ci.yml`, macOS) builds debug and release, runs the golden comparison against the release binary, packages the workflow with `Packaging/build.sh` (ad-hoc signed, no notarization) and runs `swift test`; any failure fails the job.
+CI (`.github/workflows/ci.yml`, macOS) runs SwiftLint, builds, packages the workflow with `Packaging/build.sh` (ad-hoc signed, no notarization), runs the golden comparison against the packaged binary and runs `swift test`; any failure fails the job. It runs on pushes to `main` and on pull requests.
 
 The code is a `CalcCore` library (tools, rates, formatting), a thin `calc` executable and an XCTest target. A tool returns `nil` for queries that are not its own, and the engine takes the first answer in this order: tip, VAT, percentage, discount and tax, compound interest, fractions, px/em/rem, data storage, time, units, crypto, currency, colour, math. See [docs/PLAN.md](docs/PLAN.md) for the design notes, the progress log and the known gaps.
 

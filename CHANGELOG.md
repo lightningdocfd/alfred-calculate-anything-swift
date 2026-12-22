@@ -2,6 +2,13 @@
 
 ### Unreleased
 
+- Fixed: `est`, `cst`, `mst` and `pst` follow daylight saving like `edt` and `ET`, including the `timezone` setting; in the repeated autumn hour they mean the standard-time occurrence
+- Fixed: tiny and huge values give answers where one exists (`2^(1e-400)` is 1, `5 % 10^400` is 5, `1e-400 + 1` is 1, `(1e308+1e308) - 1e308` is 1e+308, `sin(1e-320)` is 1e-320), very small typed numbers keep their digits, and otherwise the row says the value is too large or too small
+- Fixed: a result whose digits would be lost is reported as out of range instead of a wrong number
+- Fixed: `100% off 1e-330` is 0; `1 1/2 x 2 / 3` is 1; `frac 1e00001` is 10; a space after `%` keeps modulo (`5% 1 1/2`)
+- Changed: `(a) (b) 0` forms such as `(2) (3) 0` show "Invalid input" instead of nothing
+- Changed: faster response per keystroke and a smaller download (built with `-Osize`)
+- Changed: CI tests the packaged binary and runs SwiftLint; tests are grouped by topic
 - Fixed: the package compiles with Swift toolchains older than 6.4, which lack the async `Result` initializer
 - Changed: the packaged binary is stripped of symbols before signing, for a smaller download
 - Changed: `Kib`, `Mib`, `Gib`, `Tib`, `Pib` and `Eib` in exactly that case are bits even with `size_b_unit=bytes` (`1 Gib to MiB` is 128 MiB, `1 Gib to Mib` is 1,024 Mibit); other spellings such as `gib` and `Gb` are unchanged
