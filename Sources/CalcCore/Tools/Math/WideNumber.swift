@@ -31,6 +31,13 @@ struct WideNumber {
         self.radius = shift == 0 || radius == 0 ? radius : max(radius * pow(10, -Double(shift)), Self.unit)
     }
 
+    /// A whole number, exact up to 126 bits and otherwise with about 30 digits.
+    init(_ value: BigInt) {
+        let (top, shift) = value.leading
+        let head = WideNumber(top, radius: shift == 0 ? 0 : 1)
+        self = shift == 0 ? head : head * (WideNumber(2).raised(to: WideNumber(Decimal(shift))) ?? WideNumber(0, radius: 1))
+    }
+
     /// A computed Double: its shortest digits, off by up to one unit in the last place.
     init(computed value: Double) {
         let parts = "\(value)".lowercased().split(separator: "e")
@@ -50,15 +57,6 @@ struct WideNumber {
     var isExact: Bool { radius == 0 }
     /// True when more digits are known than a Double holds.
     var isPrecise: Bool { relativeError < 1e-17 }
-    /// True when `double`, read as its shortest digits (a typed 1e300) or as its binary value (a power of two), is this number.
-    func isValue(of double: Double) -> Bool {
-        guard double.isFinite, double != 0 else { return false }
-        let shortest = WideNumber(computed: double)
-        if isExact, shortest.exponent == exponent, shortest.mantissa == mantissa { return true }
-        let parts = String(format: "%.36e", double).split(separator: "e")
-        guard isPrecise, parts.count == 2, let mantissa = Decimal(string: String(parts[0])), let exponent = Int(parts[1]) else { return false }
-        return (self + WideNumber(-mantissa, exponent: exponent)).isNearZero
-    }
     /// True when the number cannot be told from 0.
     var isNearZero: Bool { mantissa.isZero }
     var sign: Int { mantissa.isZero ? 0 : mantissa < 0 ? -1 : 1 }
@@ -99,7 +97,7 @@ struct WideNumber {
 
     /// True when this non-zero term is far below the last digit of the sum `total`.
     func isLost(in total: WideNumber) -> Bool {
-        !isNearZero && !total.isNearZero && exponent < total.exponent - 37
+        !isNearZero && !total.isNearZero && exponent < total.exponent - 33
     }
 
     static func + (lhs: WideNumber, rhs: WideNumber) -> WideNumber {
@@ -112,7 +110,7 @@ struct WideNumber {
         let shifted = Decimal(sign: small.mantissa.sign, exponent: gap, significand: small.mantissa.magnitude)
         let radius = big.radius + small.radius * pow(10, Double(gap))
         if let exact = ExactDecimal.sum(big.mantissa, shifted) { return WideNumber(exact, exponent: big.exponent, radius: radius) }
-        return WideNumber(big.mantissa + shifted, exponent: big.exponent, radius: radius + unit * 10)
+        return WideNumber(DecimalFunctions.sum(big.mantissa, shifted), exponent: big.exponent, radius: radius + unit * 10)
     }
 
     static func * (lhs: WideNumber, rhs: WideNumber) -> WideNumber {
@@ -124,7 +122,7 @@ struct WideNumber {
 
     /// The quotient by a number that is not near 0.
     static func / (lhs: WideNumber, rhs: WideNumber) -> WideNumber {
-        let quotient = lhs.mantissa / rhs.mantissa, size = abs(DecimalFunctions.double(quotient))
+        let quotient = DecimalFunctions.quotient(lhs.mantissa, rhs.mantissa.magnitude) * (rhs.sign < 0 ? -1 : 1), size = abs(DecimalFunctions.double(quotient))
         let isExact = ExactDecimal.product(quotient, rhs.mantissa) == lhs.mantissa
         let radius = (lhs.radius + size * rhs.radius) / (rhs.size - rhs.radius)
         return WideNumber(quotient, exponent: lhs.exponent - rhs.exponent, radius: isExact ? radius : radius + unit)
@@ -144,7 +142,7 @@ struct WideNumber {
 
     /// The base-ten logarithm of a positive number.
     var logarithm: WideNumber {
-        let value = DecimalFunctions.ln(mantissa) / DecimalFunctions.ln10 + Decimal(exponent)
+        let value = DecimalFunctions.sum(DecimalFunctions.quotient(DecimalFunctions.ln(mantissa), DecimalFunctions.ln10), Decimal(exponent), places: 37 - "\(abs(exponent))".count)
         if mantissa == 1, isExact { return WideNumber(Decimal(exponent)) }
         let error = -log1p(-relativeError) / M_LN10
         return WideNumber(value, radius: error + Self.unit * (10 + abs(Double(exponent))))
@@ -157,7 +155,7 @@ struct WideNumber {
         if whole > value { whole -= 1 }
         guard let exponent = Int("\(whole)") else { return nil }
         if value == whole, error == 0 { return WideNumber(1, exponent: exponent) }
-        let mantissa = DecimalFunctions.exp((value - whole) * DecimalFunctions.ln10)
+        let mantissa = DecimalFunctions.exp(DecimalFunctions.sum(value, -whole, places: 37 - "\(abs(exponent))".count) * DecimalFunctions.ln10)
         let relative = expm1(error * M_LN10) + unit * (100 + abs(Double(exponent)))
         return WideNumber(mantissa, exponent: exponent, radius: 10 * relative)
     }
@@ -186,9 +184,22 @@ struct WideNumber {
         return Self.powerOfTen(logarithm * WideNumber(value < 0 ? -fraction : fraction, radius: error)).map { result * $0 }
     }
 
+    /// The factorials computed so far; the lock makes it safe to share between threads.
+    private final class FactorialTable: @unchecked Sendable {
+        private let lock = NSLock()
+        private var table = [WideNumber(1), WideNumber(1)]
+
+        func value(_ n: Int) -> WideNumber {
+            lock.lock(); defer { lock.unlock() }
+            while table.count <= n { table.append(table[table.count - 1] * WideNumber(Decimal(table.count))) }
+            return table[n]
+        }
+    }
+    private static let factorials = FactorialTable()
+
     /// n! for a whole n of at least 0, or nil when it is too large to compute.
     static func factorial(_ n: Double) -> WideNumber? {
-        if n < 1000 { return n < 2 ? WideNumber(1) : (2...Int(n)).reduce(WideNumber(1)) { $0 * WideNumber(Decimal($1)) } }
+        if n < 1000 { return factorials.value(max(Int(n), 1)) }
         guard n <= 1e13 else { return nil }
         let count = Decimal(Int(n)), number = WideNumber(count)
         let logN = DecimalFunctions.ln(number.mantissa) + Decimal(number.exponent) * DecimalFunctions.ln10

@@ -65,7 +65,7 @@ final class MathRangeTests: XCTestCase {
         for (query, large) in [
             ("1/10^400", false), ("1e400", true), ("1e-400", false), ("1e400 * 2", true), ("1e200 * 1e200", true),
             ("1e-200 (1e-200)", false), ("1/(1/10^400)", true),
-            ("1e308 + 1e308", true), ("exp(1000)", true), ("exp(-1000)", false), ("171!", true), ("1e400 % 7", true),
+            ("1e308 + 1e308", true), ("exp(1000)", true), ("exp(-1000)", false), ("171!", true), ("3^100000 % 7", true),
             ("-1e400", true), ("2^1e300", true), ("0.5^1e300", false),
         ] {
             let item = round2Run(query).first
@@ -186,7 +186,7 @@ final class MathRangeTests: XCTestCase {
 
     func testModuloByHugeNumber() {
         assertTitleRanged([("5 % 10^400", "5"), ("-5 % 1e400", "-5"), ("5 % -(10^400)", "5")])
-        assertRange([("10^400 % 5", true), ("5 % 10^-400", false), ("5 % (exp(1000) - exp(1000))", true)])
+        assertRange([("10^40000 % 5", true), ("5 % 10^-400", false), ("5 % (exp(1000) - exp(1000))", true)])
         assertTitleRanged([("5 % (10^400 - 10^400)", "Cannot divide by zero")])
     }
 
@@ -417,7 +417,7 @@ extension MathRangeTests {
             ("1e400 - 1e400", "0"), ("exp(1000)/exp(999) - e", "0"),
         ])
         // the second term lies below the last digit kept
-        for query in ["((1e400+1)-1e400)/1", "((1e400+1e350)-1e400)/1e350", "((exp(1000)+1e380)-exp(1000))/1e380", "((sin(1)*1e400+1e380)-sin(1)*1e400)/1e380"] {
+        for query in ["((10^40000+1)-10^40000)/1", "((exp(1000)+1)-exp(1000))/1", "((exp(1000)+1e380)-exp(1000))/1e380", "((sin(1)*1e400+1e380)-sin(1)*1e400)/1e380"] {
             XCTAssertEqual(titleEdge(query), "Invalid input", query)
         }
     }
@@ -433,7 +433,7 @@ extension MathRangeTests {
     }
 
     func testDroppedTermIsNotReadAsZero() {
-        for query in ["(1e300+7)-1e300", "3^200 % 7", "1e300 % pi", "floor((3^1000000+1000!)-3^1000000)"] { XCTAssertEqual(titleEdge(query), "Invalid input", query) }
+        for query in ["(1e300+pi)-1e300", "3^100000 % 7", "1e300 % pi", "floor((3^1000000+1000!)-3^1000000)"] { XCTAssertEqual(titleEdge(query), "Invalid input", query) }
         check([
             ("20! + 3^0.5 - 20!", "1.73"), ("1e20 % 0.5^0.5", "0.12"), ("1e20 % 9.999e-320", "1e-320"), ("2^200 % 7", "4"), ("1e300 % 7", "1"),
             ("5 + 1e-400 - 5", "0"), ("pi + 3.7 % 1e-330", "3.14"), ("1e305*pi - 1e305*pi", "0"),

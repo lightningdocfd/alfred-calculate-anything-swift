@@ -35,7 +35,7 @@ enum MathRemainder {
     }
 
     /// value % modulus with all its digits, or nil when the scaled modulus does not fit 64 bits.
-    static func wideRemainder(_ value: Double, _ modulus: Double) -> WideNumber? {
+    private static func wideRemainder(_ value: Double, _ modulus: Double) -> WideNumber? {
         exactRemainder(abs(value), abs(modulus)).map { value < 0 ? $0.negated : $0 }
     }
 

@@ -350,6 +350,7 @@ struct MathParser {
     @inline(never)
     private mutating func hexLiteral() -> MathValue {
         pos += 2
+        let start = pos
         var exact: UInt64? = 0
         var approx = 0.0
         while pos < chars.count, chars[pos].isASCII, let d = chars[pos].hexDigitValue {
@@ -361,7 +362,7 @@ struct MathParser {
             }
             pos += 1
         }
-        return exact.map { MathValue(exact: Decimal($0)) } ?? MathValue(approx)
+        return exact.map { MathValue(exact: Decimal($0)) } ?? BigInt(hex: String(chars[start..<pos])).map { MathValue(whole: $0) } ?? MathValue(approx)
     }
 
     private mutating func numberLiteral() throws -> MathValue {
@@ -390,14 +391,25 @@ struct MathParser {
         let exact = NumberFormat.exactDecimal(text, settings: settings)
         let nonZero = digits.contains(where: { $0.isNumber && $0 != "0" })
         guard let exponent = scientificExponent() else {
-            return nonZero && !mantissa.isNormal ? MathValue(wide: WideNumber(digits: digits, exponent: 0)) : MathValue(typed: mantissa, exact: exact)
+            let number = exact == nil && nonZero ? WideNumber(digits: digits, exponent: 0) : nil
+            if let number, !mantissa.isNormal { return MathValue(wide: number) }
+            return MathValue(typed: mantissa, exact: exact, whole: number.flatMap { _ in Self.whole(digits, exponent: 0) }, number: number)
         }
         sawOperation = true
         // a value a normal Double cannot hold keeps its typed digits in scaled form
         if let scaled = NumberFormat.parse(text + "e\(exponent)", settings: settings), scaled.isNormal || !nonZero {
-            let whole = exact.flatMap { ExactDecimal.scaled($0, power: exponent) }
-            return MathValue(typed: scaled, exact: whole, number: whole == nil && nonZero ? WideNumber(digits: digits, exponent: exponent) : nil)
+            let decimal = exact.flatMap { ExactDecimal.scaled($0, power: exponent) }
+            let number = decimal == nil && nonZero ? WideNumber(digits: digits, exponent: exponent) : nil
+            return MathValue(typed: scaled, exact: decimal, whole: number.flatMap { _ in Self.whole(digits, exponent: exponent) }, number: number)
         }
-        return MathValue(wide: WideNumber(digits: digits, exponent: exponent))
+        return MathValue(wide: WideNumber(digits: digits, exponent: exponent), whole: Self.whole(digits, exponent: exponent))
+    }
+
+    /// Typed digits · 10^`exponent` when that is a whole number of a size that can be kept exactly.
+    private static func whole(_ digits: String, exponent: Int) -> BigInt? {
+        let parts = digits.split(separator: ".", omittingEmptySubsequences: false)
+        var places = parts.count == 2 ? String(parts[1]) : ""
+        while places.hasSuffix("0") { places.removeLast() }
+        return BigInt(digits: parts[0] + places, power: exponent - places.count)
     }
 }

@@ -20,19 +20,25 @@ struct MathValue: Sendable {
     private final class Detail: Sendable {
         /// The value of typed digits and of exact arithmetic on them.
         let exact: Decimal?
+        /// The value of a whole number made of whole numbers that a Decimal cannot hold.
+        let whole: BigInt?
         /// The value with its error bound.
         let number: WideNumber?
         let tracked: Bool
         let failure: Failure?
         /// True for an underflowed percent of an in-range number, which a sum counts as 0.
         let vanishes: Bool
+        /// True for a value near 0 whose size is not known, which on its own is not shown as 0.
+        let unsized: Bool
 
-        init(exact: Decimal? = nil, number: WideNumber? = nil, tracked: Bool = false, failure: Failure? = nil, vanishes: Bool = false) {
+        init(exact: Decimal? = nil, whole: BigInt? = nil, number: WideNumber? = nil, tracked: Bool = false, failure: Failure? = nil, vanishes: Bool = false, unsized: Bool = false) {
             self.exact = exact
+            self.whole = whole
             self.number = number
             self.tracked = tracked
             self.failure = failure
             self.vanishes = vanishes
+            self.unsized = unsized
         }
     }
 
@@ -44,14 +50,20 @@ struct MathValue: Sendable {
     private static let doubleLimit = 400.0
     /// Stands for a logarithm too large for a Double.
     private static let endless = 1e300
+    /// Rounding of ordinary numbers leaves 0 to ten decimals; a larger error is a value that is not known.
+    private static let noise = 5e-11
 
     var exact: Decimal? { detail?.exact }
+    /// The exact whole number, when every operand on the way was one.
+    private var whole: BigInt? { detail?.whole ?? exact.flatMap { BigInt(decimal: $0) } }
+    private var isLongWhole: Bool { detail?.whole != nil }
     /// The value with its error bound when a step has left the Double range.
     var wide: WideNumber? { isTracked ? detail?.number : nil }
     /// True when a step has left the normal Double range, so the Double alone does not say how reliable its digits are.
     var isTracked: Bool { detail?.tracked ?? false }
     private var failure: Failure? { detail?.failure }
     private var vanishes: Bool { detail?.vanishes ?? false }
+    private var isUnsized: Bool { detail?.unsized ?? false }
 
     /// A computed Double; whole numbers below 2^53 are exact.
     init(_ value: Double) { self.init(value, number: nil) }
@@ -68,9 +80,16 @@ struct MathValue: Sendable {
         if value.isInfinite {
             detail = Detail(failure: Failure(error: .tooLarge, sign: value < 0 ? -1 : 1, bound: nil))
         } else if value == value.rounded(), abs(value) < 9_007_199_254_740_992,
-                  precise.map({ ($0 + WideNumber(-Decimal(Int(value)))).isNearZero }) ?? true {
+                  Self.isWhole(value, number, precise) {
             detail = Detail(exact: Decimal(Int(value)))
         } else { detail = number.map { Detail(number: $0) } }
+    }
+
+    /// True unless `number` shows that the whole Double `value` is only the nearest one to a number with decimals.
+    private static func isWhole(_ value: Double, _ number: WideNumber?, _ precise: WideNumber?) -> Bool {
+        guard let number else { return true }
+        let gap = number + WideNumber(-Decimal(Int(value)))
+        return gap.isNearZero || (precise == nil && abs(gap.double) < 1e-9)
     }
 
     init(exact value: Decimal) {
@@ -78,20 +97,30 @@ struct MathValue: Sendable {
     }
 
     /// A typed number with the exact value of its digits, if they fit, else their wide form.
-    init(typed value: Double, exact: Decimal?, number: WideNumber? = nil) {
+    init(typed value: Double, exact: Decimal?, whole: BigInt? = nil, number: WideNumber? = nil) {
         double = value
-        detail = exact == nil && number == nil ? nil : Detail(exact: exact, number: number)
+        detail = exact == nil && number == nil ? nil : Detail(exact: exact, whole: exact == nil ? whole : nil, number: number)
     }
 
+    /// An exact whole number with an estimate of it; `tracked` when a step on the way left the Double range or dropped a term.
+    private init(whole value: BigInt, near estimate: WideNumber?, tracked: Bool = false) {
+        if let exact = value.decimal { self.init(exact: exact); return }
+        let number = estimate.flatMap { $0.relativeError < 1e-28 ? $0 : nil } ?? WideNumber(value)
+        self.init(double: number.double, detail: Detail(whole: value, number: number, tracked: tracked || !number.double.isFinite))
+    }
+
+    /// A typed whole number of any length.
+    init(whole value: BigInt) { self.init(whole: value, near: nil) }
+
     /// The result of a step outside the normal Double range.
-    init(wide value: WideNumber, vanishes: Bool = false) {
+    init(wide value: WideNumber, whole: BigInt? = nil, vanishes: Bool = false, unsized: Bool = false) {
         let nearest = value.double
         if value.isNearZero, value.isExact {
             self.init(0)
         } else if nearest.isNormal, let exact = value.exactDecimal {
             self.init(exact: exact)
         } else {
-            self.init(double: nearest, detail: Detail(number: value, tracked: true, vanishes: vanishes && !nearest.isNormal))
+            self.init(double: nearest, detail: Detail(whole: whole, number: value, tracked: true, vanishes: vanishes && !nearest.isNormal, unsized: unsized && value.isNearZero))
         }
     }
 
@@ -119,8 +148,9 @@ struct MathValue: Sendable {
     /// The range error of a value whose possible error, as a fraction of it, is above `tolerance`; Double rounding noise is allowed.
     func lostDigits(tolerance: Double) -> RangeError? {
         guard let wide else { return nil }
-        // rounding of ordinary numbers leaves 0 to ten decimals; a far smaller error means a tiny value of unknown size
-        if wide.isNearZero { return (1e-60...5e-11).contains(wide.absoluteError) ? nil : wide.absoluteError >= 1 ? .tooLarge : .tooSmall }
+        // an error far below rounding means a tiny value of unknown size
+        if isUnsized { return .tooSmall }
+        if wide.isNearZero { return (1e-60...Self.noise).contains(wide.absoluteError) ? nil : wide.absoluteError >= 1 ? .tooLarge : .tooSmall }
         guard wide.relativeError > max(1e-15, tolerance) else { return nil }
         return abs(double) >= 1 ? .tooLarge : .tooSmall
     }
@@ -151,8 +181,8 @@ struct MathValue: Sendable {
 
     var negated: MathValue {
         MathValue(double: -double, detail: detail.map { detail in
-            Detail(exact: detail.exact.map { -$0 }, number: detail.number?.negated, tracked: detail.tracked,
-                   failure: detail.failure.map { Failure(error: $0.error, sign: -$0.sign, bound: $0.bound) }, vanishes: detail.vanishes)
+            Detail(exact: detail.exact.map { -$0 }, whole: detail.whole?.negated, number: detail.number?.negated, tracked: detail.tracked,
+                   failure: detail.failure.map { Failure(error: $0.error, sign: -$0.sign, bound: $0.bound) }, vanishes: detail.vanishes, unsized: detail.unsized)
         })
     }
 
@@ -174,8 +204,14 @@ struct MathValue: Sendable {
         let total = lhs.number + rhs.number, direct = lhs.double + rhs.double
         // a sum that drops a whole term is tracked too, so that taking the other term away again does not give 0
         let absorbs = lhs.number.isLost(in: total) || rhs.number.isLost(in: total)
-        if !lhs.isTracked, !rhs.isTracked, !absorbs, direct.isFinite { return MathValue(direct, number: total) }
-        return MathValue(wide: total)
+        let tracked = lhs.isTracked || rhs.isTracked || absorbs
+        if let left = lhs.whole, let right = rhs.whole, let sum = left.plus(right) { return MathValue(whole: sum, near: total, tracked: tracked) }
+        // cancellation that leaves digits only the wide number has, though too few to rely on
+        let cancels = !total.isNearZero && total.relativeError >= 1e-9 && abs(direct - total.double) > 8 * total.absoluteError
+        // two different long numbers whose difference lies below their last digit
+        let hides = total.isNearZero && total.absoluteError >= noise && lhs.number.isPrecise && rhs.number.isPrecise && lhs.number.mantissa != -rhs.number.mantissa
+        if !tracked, !cancels, !hides, direct.isFinite { return MathValue(direct, number: total) }
+        return MathValue(wide: total, unsized: lhs.isUnsized || rhs.isUnsized)
     }
 
     /// The sum when an operand could not be computed: the operand known to be larger decides.
@@ -204,6 +240,11 @@ struct MathValue: Sendable {
         return bound + (failure.error == .tooLarge ? 1 : -1) * number.log10Magnitude - 1
     }
 
+    /// True when `value` is only known to be small and scaling it down to `result` would make it look like 0.
+    private static func hidesError(of value: MathValue, in result: WideNumber) -> Bool {
+        value.isUnsized || (value.number.isNearZero && value.number.absoluteError >= noise && result.absoluteError < noise)
+    }
+
     static func * (lhs: MathValue, rhs: MathValue) -> MathValue {
         if lhs.isZero || rhs.isZero { return MathValue(0) }
         if let error = lhs.failure?.error ?? rhs.failure?.error {
@@ -211,8 +252,9 @@ struct MathValue: Sendable {
         }
         if let left = lhs.exact, let right = rhs.exact, let product = ExactDecimal.product(left, right) { return MathValue(exact: product) }
         let product = lhs.number * rhs.number, direct = lhs.double * rhs.double
+        if let left = lhs.whole, let right = rhs.whole, let exact = left.times(right) { return MathValue(whole: exact, near: product, tracked: lhs.isTracked || rhs.isTracked) }
         if !lhs.isTracked, !rhs.isTracked, direct.isNormal { return MathValue(direct, number: product) }
-        return MathValue(wide: product, vanishes: lhs.vanishes || rhs.vanishes)
+        return MathValue(wide: product, vanishes: lhs.vanishes || rhs.vanishes, unsized: hidesError(of: lhs, in: product) || hidesError(of: rhs, in: product))
     }
 
     static func / (lhs: MathValue, rhs: MathValue) throws -> MathValue {
@@ -227,8 +269,11 @@ struct MathValue: Sendable {
         if lhs.failure != nil { return lhs * MathValue(wide: WideNumber(1) / divisor) }
         if let left = lhs.exact, let right = rhs.exact, let quotient = ExactDecimal.quotient(left, right) { return MathValue(exact: quotient) }
         let quotient = lhs.number / divisor, direct = lhs.double / rhs.double
+        if lhs.isLongWhole, let left = lhs.whole, let right = rhs.whole, let exact = left.divided(by: right), exact.remainder.isZero {
+            return MathValue(whole: exact.quotient, near: quotient, tracked: lhs.isTracked || rhs.isTracked)
+        }
         if !lhs.isTracked, !rhs.isTracked, direct.isNormal { return MathValue(direct, number: quotient) }
-        return MathValue(wide: quotient, vanishes: lhs.vanishes)
+        return MathValue(wide: quotient, vanishes: lhs.vanishes, unsized: hidesError(of: lhs, in: quotient))
     }
 
     static func % (lhs: MathValue, rhs: MathValue) throws -> MathValue {
@@ -241,21 +286,37 @@ struct MathValue: Sendable {
         if lhs.failure != nil || rhs.failure != nil { return unknown }
         if let left = lhs.exact, let right = rhs.exact, let rest = ExactDecimal.remainder(left, right) { return MathValue(exact: rest) }
         if lhs.number.isSmaller(than: rhs.number) { return lhs }
+        if let rest = exactRemainder(lhs, rhs) { return rest }
         let rest = lhs.number.remainder(rhs.number)
-        if !lhs.isTracked, !rhs.isTracked, let rest {
+        // an error that is not small next to the modulus leaves a remainder near 0 or the modulus unknown
+        let isClose = rest.map { $0.absoluteError < 1e-7 * abs(rhs.double) } ?? false
+        if !lhs.isTracked, !rhs.isTracked, let rest, isClose, rest.absoluteError < 1e-4 {
             let precise = lhs.number.isPrecise && rhs.number.isPrecise
             return precise ? MathValue(rest.double, number: rest) : MathValue(MathRemainder.remainder(lhs.double, rhs.double), number: rest)
         }
-        if rest == nil {
-            // a quotient of any length is exact on Doubles that are the operands themselves
-            if rhs.number.isExact, rhs.number.isValue(of: rhs.double), lhs.number.isValue(of: lhs.double) {
-                return MathRemainder.wideRemainder(lhs.double, rhs.double).map { MathValue(wide: $0) } ?? MathValue(MathRemainder.remainder(lhs.double, rhs.double))
-            }
-            // typed digits past 38 are still a whole number
-            if rhs.exact == 1, lhs.detail == nil { return MathValue(0) }
+        if let rest, !rest.isNearZero || isClose { return MathValue(wide: rest) }
+        // a remainder with lost digits is still smaller than the modulus, which a tiny modulus would pass off as 0
+        let range = WideNumber(0, exponent: rhs.number.exponent, radius: 10)
+        return MathValue(wide: range, unsized: range.absoluteError < noise)
+    }
+
+    /// The remainder of two numbers whose every digit is known, or nil when one is not or they are too long.
+    private static func exactRemainder(_ lhs: MathValue, _ rhs: MathValue) -> MathValue? {
+        /// The value as a whole number of units of a power of ten.
+        func units(_ value: MathValue) -> (count: BigInt, power: Int)? {
+            if let whole = value.whole { return (whole, 0) }
+            let number = value.number
+            guard number.isExact else { return nil }
+            return BigInt(decimal: Decimal(sign: number.mantissa.sign, exponent: 0, significand: Decimal(sign: .plus, exponent: -number.mantissa.exponent, significand: number.mantissa.magnitude)))
+                .map { ($0, number.exponent + number.mantissa.exponent) }
         }
-        // a remainder with lost digits is still smaller than the modulus
-        return MathValue(wide: rest ?? WideNumber(0, exponent: rhs.number.exponent, radius: 10))
+        guard rhs.rangeError != .tooSmall, let top = units(lhs), let bottom = units(rhs) else { return nil }
+        let low = min(top.power, bottom.power, 0)
+        func scaled(_ side: (count: BigInt, power: Int)) -> BigInt? { side.power == low ? side.count : BigInt(10).power(side.power - low).flatMap(side.count.times) }
+        guard let dividend = scaled(top), let divisor = scaled(bottom), let rest = dividend.divided(by: divisor)?.remainder else { return nil }
+        if low == 0 { return MathValue(whole: rest) }
+        let size = WideNumber(rest)
+        return MathValue(wide: WideNumber(size.mantissa, exponent: size.exponent + low, radius: size.radius))
     }
 
     /// This value to the power `power`; NaN is a domain error and 0 to a negative power divides by zero.
@@ -272,8 +333,11 @@ struct MathValue: Sendable {
         if sign < 0 {
             let result = try negated.raised(to: power)
             // the parity of a whole power beyond 2^53 is known only from its exact digits
-            guard power.exact != nil || abs(power.double) < 9e15 else { return result.failure.map { MathValue(failure: $0.error, sign: 0) } ?? MathValue(failure: .tooLarge, sign: 0) }
+            guard power.exact != nil || power.isLongWhole || abs(power.double) < 9e15 else { return result.failure.map { MathValue(failure: $0.error, sign: 0) } ?? MathValue(failure: .tooLarge, sign: 0) }
             return power.isOdd ? result.negated : result
+        }
+        if let base = whole, let count = power.exact, count > 0, count < 1_000_000, ExactDecimal.isWhole(count), let result = base.power(Int(DecimalFunctions.double(count))) {
+            return MathValue(whole: result, near: number.raised(to: power.number), tracked: isTracked)
         }
         if !isTracked, !power.isTracked {
             let direct = pow(double, power.double)
@@ -290,11 +354,11 @@ struct MathValue: Sendable {
     private func rootOfNearZero(_ power: MathValue) throws -> MathValue {
         guard power.sign > 0, let wide else { return MathValue(failure: .tooLarge, sign: 0) }
         let limit = pow(wide.absoluteError, power.double)
-        return limit.isFinite ? MathValue(wide: WideNumber(0, radius: max(limit, .leastNormalMagnitude))) : MathValue(failure: .tooLarge, sign: 0)
+        return limit.isFinite ? MathValue(wide: WideNumber(0, radius: max(limit, .leastNormalMagnitude)), unsized: isUnsized) : MathValue(failure: .tooLarge, sign: 0)
     }
 
-    private var isWhole: Bool { exact.map(ExactDecimal.isWhole) ?? (rangeError != .tooSmall && double == double.rounded()) }
-    private var isOdd: Bool { exact.map(ExactDecimal.isOdd) ?? (fmod(double, 2) != 0) }
+    private var isWhole: Bool { isLongWhole || (exact.map(ExactDecimal.isWhole) ?? (rangeError != .tooSmall && double == double.rounded())) }
+    private var isOdd: Bool { exact.map(ExactDecimal.isOdd) ?? detail?.whole?.isOdd ?? (fmod(double, 2) != 0) }
     /// False for a value known not to be whole.
     private var mayBeWhole: Bool { failure.map { $0.error == .tooLarge || $0.sign == 0 } ?? isWhole }
 
@@ -332,7 +396,9 @@ struct MathValue: Sendable {
     /// The value after floor, ceil or round on its exact digits, if known; a computed value that may be whole counts as whole.
     func rounded(by function: String) -> MathValue? {
         if let exact { return ExactDecimal.rounded(exact, by: function).map { MathValue(exact: $0) } }
-        guard ["floor", "ceil", "round"].contains(function), let wide, !isTiny, double.isFinite else { return nil }
+        guard ["floor", "ceil", "round"].contains(function) else { return nil }
+        if isLongWhole { return self }
+        guard let wide, !isTiny, double.isFinite else { return nil }
         let nearest = double.rounded(), error = wide.absoluteError
         if abs(double) >= 9e15 { return self }
         guard error < 1e15 else { return MathValue(failure: .tooLarge, sign: 0) }
@@ -350,6 +416,7 @@ struct MathValue: Sendable {
         if let wide, wide.absoluteError > 1e-9 { return MathValue(failure: .tooLarge, sign: 0) }
         // log10(n!) is above n from 25 on
         guard let result = WideNumber.factorial(double) else { return MathValue(failure: .tooLarge, sign: 1, bound: min(double, Self.endless)) }
+        if let whole = BigInt.factorial(Int(min(double, 1e6))) { return MathValue(whole: whole, near: result) }
         guard double <= 170 else { return MathValue(wide: result) }
         return MathValue(double < 2 ? 1 : (2...Int(double)).reduce(1.0) { $0 * Double($1) }, number: result)
     }
@@ -362,6 +429,7 @@ struct MathValue: Sendable {
         if failure != nil { return try failedResult(of: key) }
         if let whole = rounded(by: key) { return whole }
         if key == "abs" { return sign < 0 ? negated : self }
+        if ["sin", "cos", "tan"].contains(key), rangeError == nil, !isTiny, let result = try trigonometric(key, function) { return result }
         if isTracked { return try trackedResult(of: key, function) }
         let result = try function(double)
         if key == "exp" {
@@ -371,6 +439,21 @@ struct MathValue: Sendable {
         }
         if !isZero, ["sqrt", "log", "ln"].contains(key), let wide = try trackedResult(of: key, function).wideForm { return MathValue(result, number: wide) }
         return MathValue(result, number: exact == nil ? spread(of: key, around: result, function) : nil)
+    }
+
+    /// sin, cos or tan where the Double is not close enough to the value: at the remainder by a full turn, or too large when that has lost its digits.
+    ///
+    /// Nil when the Double serves.
+    private func trigonometric(_ key: String, _ function: (Double) throws -> Double) throws -> MathValue? {
+        let gap = double.ulp / 2 + number.absoluteError
+        if gap < 1e-10 { return nil }
+        if let whole, whole == BigInt(double: double) { return MathValue(try function(double)) }
+        let turn = WideNumber(DecimalFunctions.pi, radius: 1e-36) * WideNumber(2)
+        guard let angle = number.remainder(turn), angle.absoluteError < 1e-3 else { return MathValue(failure: .tooLarge, sign: 0) }
+        let result = try function(angle.double)
+        let error = (angle.absoluteError + 1e-15) * (key == "tan" ? 1 + result * result : 1)
+        if error < 1e-10 { return MathValue(result) }
+        return error < 1e-3 ? MathValue(wide: WideNumber(computed: result) + WideNumber(0, radius: error)) : MathValue(failure: .tooLarge, sign: 0)
     }
 
     /// `key` applied to a value that has left the Double range on the way.
