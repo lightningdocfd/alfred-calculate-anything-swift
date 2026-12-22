@@ -97,9 +97,9 @@ final class TimeTests: XCTestCase {
         XCTAssertEqual(titles("12:00 san francisco to mumbai"), ["01:30 IST (Tue 24 Nov)"])
     }
 
-    func testFixedAbbreviationDoesNotFollowDST() {
-        // EST is a fixed -05:00 even in July, unlike America/New_York
-        XCTAssertEqual(titles("2024-07-01 12:00 est to utc"), ["17:00 UTC (Mon 1 Jul)"])
+    func testGenericUSAbbreviationFollowsDST() {
+        // EST means Eastern Time, so July is UTC-04:00
+        XCTAssertEqual(titles("2024-07-01 12:00 est to utc"), ["16:00 UTC (Mon 1 Jul)"])
         XCTAssertEqual(titles("2024-07-01 12:00 new york to utc"), ["16:00 UTC (Mon 1 Jul)"])
     }
 

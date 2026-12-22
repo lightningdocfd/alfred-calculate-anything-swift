@@ -86,7 +86,7 @@ extension RatesService {
 
     // MARK: Locking
 
-    /// Runs `body` under an advisory flock on a lockfile in the data directory; nil when it is not acquired within `lockWait`.
+    /// Runs `body` under an flock on a data-directory lockfile, polling because flock has no timeout; nil after `lockWait`.
     func withLock<T>(_ name: String, _ body: () -> T) -> T? {
         try? FileManager.default.createDirectory(at: dataDir, withIntermediateDirectories: true)
         let fd = open(dataDir.appendingPathComponent(name).path, O_CREAT | O_RDWR | O_CLOEXEC, 0o644)

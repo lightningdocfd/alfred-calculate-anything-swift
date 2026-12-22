@@ -11,17 +11,21 @@ struct ResolvedZone {
 enum ZoneResolver {
     /// Fixed-offset abbreviations (seconds from UTC); the offset does not change with the season.
     static let abbreviations: [String: Int] = [
-        "EST": -18000, "EDT": -14400, "CST": -21600, "CDT": -18000, "MST": -25200, "MDT": -21600,
-        "PST": -28800, "PDT": -25200, "AKST": -32400, "AKDT": -28800, "HST": -36000,
+        "EDT": -14400, "CDT": -18000, "MDT": -21600, "PDT": -25200, "AKST": -32400, "AKDT": -28800, "HST": -36000,
         "UTC": 0, "GMT": 0, "Z": 0, "WET": 0, "WEST": 3600, "BST": 3600, "CET": 3600, "CEST": 7200,
         "EET": 7200, "EEST": 10800, "MSK": 10800, "SAST": 7200, "GST": 14400, "PKT": 18000, "IST": 19800,
         "WIB": 25200, "ICT": 25200, "SGT": 28800, "HKT": 28800, "AWST": 28800, "JST": 32400, "KST": 32400,
         "ACST": 34200, "ACDT": 37800, "AEST": 36000, "AEDT": 39600, "NZST": 43200, "NZDT": 46800,
     ]
 
+    /// US abbreviations people use for local time in either season, mapped to DST-aware zones.
+    private static let usGeneric: [String: String] = [
+        "EST": "America/New_York", "CST": "America/Chicago", "MST": "America/Denver", "PST": "America/Los_Angeles",
+    ]
+
     private static let notes: [String: String] = [
         "IST": "IST read as India Standard Time (UTC+05:30); Irish and Israel time differ",
-        "CST": "CST read as US Central Standard Time (UTC-06:00); China and Cuba differ",
+        "CST": "CST read as US Central Time; China and Cuba differ",
         "BST": "BST read as British Summer Time (UTC+01:00)",
         "GST": "GST read as Gulf Standard Time (UTC+04:00)",
     ]
@@ -85,6 +89,7 @@ enum ZoneResolver {
         if let secs = abbreviations[upper], let z = TimeZone(secondsFromGMT: secs) {
             return ResolvedZone(zone: z, label: upper, note: notes[upper])
         }
+        if let id = usGeneric[upper], let z = TimeZone(identifier: id) { return ResolvedZone(zone: z, note: notes[upper]) }
         if let g = ToolSupport.match(#"(utc|gmt)\s*([+-])\s*([0-9]{1,2})(?::?([0-9]{2}))?"#, in: t),
            let h = Int(g[2]) {
             let m = Int(g[3]) ?? 0
