@@ -1,7 +1,8 @@
 # Changelog
 
-### Unreleased
+### 5.0.4
 
+- Changed: the workflow diagram is grouped and colored by category, and the author is lightningdocfd
 - Fixed: a `%` modulus that only rounds to a whole number is no longer treated as that number (`2^100 % (7 + 1/3e16)` is 1.76), and the square root of a long perfect square is exact (`sqrt(2^200) - 2^100` is 0)
 - Fixed: `est`, `cst`, `mst` and `pst` follow daylight saving like `edt` and `ET`, including the `timezone` setting; in the repeated autumn hour they mean the standard-time occurrence
 - Fixed: tiny and huge values give answers where one exists (`2^(1e-400)` is 1, `5 % 10^400` is 5, `1e-400 + 1` is 1, `(1e308+1e308) - 1e308` is 1e+308, `sin(1e-320)` is 1e-320), very small typed numbers keep their digits, and otherwise the row says the value is too large or too small
