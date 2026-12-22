@@ -30,12 +30,16 @@ struct MathTool: Tool {
         if let error = result.rangeError { return [Self.outOfRange(context.strings, large: error == .tooLarge)] }
         let value = result.double
         guard value.isFinite else { return [Self.nonFinite(value, context.strings)] }
+        let scientific = ToolSupport.usesScientific(value, context.settings)
+        // the last of the ten digits of scientific form, or of the decimals shown
+        let tolerance = scientific ? 5e-11 : 0.5 * pow(10, -Double(ToolSupport.displaySettings([value], context.settings).decimals)) / abs(value)
+        if let error = result.lostDigits(tolerance: tolerance) { return [Self.outOfRange(context.strings, large: error == .tooLarge)] }
         if let hex = Self.exactHexSum(query) {
             let shown = ToolSupport.show(NSDecimalNumber(decimal: hex).doubleValue, context.settings)
             return [.value(title: shown, copy: shown, raw: NSDecimalNumber(decimal: hex).stringValue, strings: context.strings)]
         }
         var shown = ToolSupport.show(value, context.settings)
-        var raw = ToolSupport.rawValue(value, context.settings)
+        var raw = ToolSupport.rawValue(result.reliable, context.settings)
         // a subnormal Double has lost digits that the scaled form keeps
         if let wide = result.wide, value.isSubnormal {
             let text = wide.scientific(digits: 9)
@@ -43,7 +47,6 @@ struct MathTool: Tool {
             raw = wide.scientific(digits: 15)
         }
         // digits a Double cannot hold come from the exact value; the raw copy turns plain only when scientific form would drop some
-        let scientific = ToolSupport.usesScientific(value, context.settings)
         if let exact = result.exact, abs(value) < 1e38, abs(value) >= 1e13 || (!scientific && ExactDecimal.exceedsDouble(exact, value)) {
             if !scientific { shown = NumberFormat.display(exact: exact, settings: ToolSupport.displaySettings([value], context.settings)) }
             if Decimal(string: raw) != exact { raw = NumberFormat.plain(exact: exact) }
@@ -200,7 +203,7 @@ struct MathParser {
         guard base == nil ? percentThenOperator() : Self.percentFollows(chars, at: pos) else { return value }
         pos += 1; sawOperation = true
         if let base, percentEndsTerm() { return Self.percentage(value, of: base) }
-        if value.rangeError == nil, value.wide == nil { lastPercent = (pos, value.double) }
+        if value.rangeError == nil, !value.isTracked { lastPercent = (pos, value.double) }
         // before * or / a tiny N keeps its value; before + or - it is 0
         return value.percent(extended: !percentEndsTerm())
     }
@@ -208,8 +211,8 @@ struct MathParser {
     /// `value` percent of `base`; one that underflows is 0, so it leaves a sum unchanged.
     private static func percentage(_ value: MathValue, of base: MathValue) -> MathValue {
         let direct = value.double / 100 * base.double
-        let plain = value.rangeError == nil && base.rangeError == nil && value.wide == nil && base.wide == nil
-        return plain && direct.isFinite ? MathValue(direct) : value.percent() * base
+        let plain = value.rangeError == nil && base.rangeError == nil && !value.isTracked && !base.isTracked
+        return plain && direct.isFinite ? MathValue(direct, number: (value.percent() * base).wideForm) : value.percent() * base
     }
 
     /// A product/quotient chain; with `percentOf` set (right of + or -), a leading "N%" means N percent of that base.
@@ -240,7 +243,7 @@ struct MathParser {
                chars[percent.end..<operatorPos].allSatisfy(\.isWhitespace) {
                 // N% * M multiplies before dividing by 100 so a tiny N survives
                 let direct = percent.raw * r.double / 100
-                if direct.isFinite, direct != 0 { return MathValue(direct) }
+                if !r.isTracked, direct.isNormal { return MathValue(direct, number: (v * r).wideForm) }
             }
             return v * r
         case "/", "÷": return try v / r
@@ -271,7 +274,7 @@ struct MathParser {
         var base = try atom()
         while pos < chars.count, peek() == "!", !(pos + 1 < chars.count && chars[pos + 1] == "=") {
             pos += 1; sawOperation = true
-            base = try Self.factorial(base)
+            base = try base.factorial()
         }
         // "20%^2": a percent sign directly before a power applies to the base
         base = percentBeforePower(base)
@@ -304,8 +307,8 @@ struct MathParser {
             var word = ""
             while pos < chars.count, chars[pos].isLetter { word.append(chars[pos]); pos += 1 }
             let key = word.lowercased()
-            if key == "pi" || word == "π" { return MathValue(Double.pi) }
-            if key == "e" { return MathValue(M_E) }
+            if key == "pi" || word == "π" { return .pi }
+            if key == "e" { return .e }
             guard let f = Self.functions[key], peek() == "(" else { throw MathTool.EvalError.syntax }
             pos += 1
             let wasInExponent = inExponent
@@ -322,14 +325,12 @@ struct MathParser {
     /// The function `f` named `key` at `operand`.
     @inline(never)
     private static func apply(_ key: String, _ f: (Double) -> Double, to operand: MathValue) throws -> MathValue {
-        if operand.rangeError != nil || operand.isTiny { return try operand.outOfRangeResult(of: key) }
         let arg = operand.double
-        if let whole = operand.rounded(by: key) { return whole }
-        if key == "abs" { return arg < 0 ? operand.negated : operand }
-        if ((key == "asin" || key == "acos") && abs(arg) > 1) || (key == "sqrt" && arg < 0) || ((key == "ln" || key == "log") && arg <= 0) { throw MathTool.EvalError.domain }
-        let r = f(arg)
-        if key == "exp", !r.isNormal { return MathValue.exponential(operand) }
-        return MathValue(try snapTrigNoise(key, arg, r))
+        if operand.rangeError == nil {
+            if (key == "asin" || key == "acos") && abs(arg) > 1 { throw MathTool.EvalError.domain }
+            if !operand.isTracked, (key == "sqrt" && arg < 0) || ((key == "ln" || key == "log") && arg <= 0) { throw MathTool.EvalError.domain }
+        }
+        return try operand.applying(key) { try snapTrigNoise(key, $0, f($0)) }
     }
 
     /// Consumes an exponent like e3, E-2 or e+5 right after a number; leaves `2e` and `2exp(` alone.
@@ -343,18 +344,6 @@ struct MathParser {
         guard i > start, i - start <= 4, !(i < chars.count && chars[i].isLetter), let n = Int(String(chars[start..<i])) else { return nil }
         pos = i
         return sign * n
-    }
-
-    /// n! for a whole n of 0 or more; anything else is a domain error.
-    @inline(never)
-    private static func factorial(_ operand: MathValue) throws -> MathValue {
-        let n = operand.double
-        guard operand.rangeError == nil else { return try operand.outOfRangeFactorial() }
-        guard n >= 0, n == n.rounded() else { throw MathTool.EvalError.domain }
-        guard n <= 3000 else { return MathValue(failure: .tooLarge, sign: 1, unbounded: true) }
-        if n < 2 { return MathValue(1) }
-        if n <= 170 { return MathValue((2...Int(n)).reduce(1.0) { $0 * Double($1) }) }
-        return MathValue(wide: (2...Int(n)).reduce(WideNumber(1)) { $0 * WideNumber(Double($1)) })
     }
 
     /// 0x-prefixed hex digits (ASCII only) as a number.
@@ -406,7 +395,8 @@ struct MathParser {
         sawOperation = true
         // a value a normal Double cannot hold keeps its typed digits in scaled form
         if let scaled = NumberFormat.parse(text + "e\(exponent)", settings: settings), scaled.isNormal || !nonZero {
-            return MathValue(typed: scaled, exact: exact.flatMap { ExactDecimal.scaled($0, power: exponent) })
+            let whole = exact.flatMap { ExactDecimal.scaled($0, power: exponent) }
+            return MathValue(typed: scaled, exact: whole, number: whole == nil && nonZero ? WideNumber(digits: digits, exponent: exponent) : nil)
         }
         return MathValue(wide: WideNumber(digits: digits, exponent: exponent))
     }

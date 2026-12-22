@@ -186,7 +186,8 @@ final class MathRangeTests: XCTestCase {
 
     func testModuloByHugeNumber() {
         assertTitleRanged([("5 % 10^400", "5"), ("-5 % 1e400", "-5"), ("5 % -(10^400)", "5")])
-        assertRange([("10^400 % 5", true), ("5 % 10^-400", false), ("5 % (10^400 - 10^400)", true)])
+        assertRange([("10^400 % 5", true), ("5 % 10^-400", false), ("5 % (exp(1000) - exp(1000))", true)])
+        assertTitleRanged([("5 % (10^400 - 10^400)", "Cannot divide by zero")])
     }
 
     func testImplicitProductUnderflowIsTooSmall() {
@@ -322,7 +323,7 @@ final class MathRangeTests: XCTestCase {
         XCTAssertEqual(itemDepth("1 / (1e308+1e308)")?.title, "5e-309")
         XCTAssertEqual(itemDepth("1e308+1e308")?.subtitle, "Result is too large")
         XCTAssertEqual(itemDepth("-1e308-1e308")?.subtitle, "Result is too large")
-        XCTAssertEqual(itemDepth("(1e308+1e308)-(1e308+1e308)")?.title, "Invalid input")
+        XCTAssertEqual(itemDepth("(1e308+1e308)-(1e308+1e308)")?.title, "0")
     }
 
     func testNonFiniteAndHugeValues() {
@@ -348,7 +349,7 @@ extension MathRangeTests {
     private func top(_ query: String) -> String? { round2Run(query).first?.title }
 
     func testMeaninglessModulusIsAnError() {
-        for query in ["100000 % log(3001!)", "5 % sin(3001!)", "5 % cos(exp(1e20))", "1e300 % sqrt(1.001^1000001)"] {
+        for query in ["5 % sin(3001!)", "5 % cos(exp(1e20))", "1e300 % sqrt(1.001^1000001)"] {
             XCTAssertEqual(top(query), "Invalid input", query)
         }
         for query in ["5 % (3001! * 1)", "5 % (1 * 3001!)", "5 % (3001! / 1)", "5 % abs(-3001!)", "5 % exp(3001!)", "5 % 3001!"] {
@@ -371,7 +372,9 @@ extension MathRangeTests {
         for query in ["exp(1e14)/exp(1e14-1)", "exp(1e10)/exp(1e10-1)"] {
             XCTAssertEqual(round2Run(query, precise).first?.title, "2.71828183", query)
         }
-        for query in ["exp(1e17)/exp(1e17-1)", "exp(1e10/3)/exp(1e10/3-1)", "10^(1e14+0.1) / 10^1e14"] {
+        XCTAssertEqual(round2Run("exp(1e10/3)/exp(1e10/3-1)", precise).first?.title, "2.71828183")
+        XCTAssertEqual(round2Run("10^(1e14+0.1) / 10^1e14", precise).first?.title, "1.25892541")
+        for query in ["exp(1e17)/exp(1e17-1)", "exp(1e14*sin(1))/exp(1e14*sin(1)-1)"] {
             XCTAssertEqual(top(query), "Invalid input", query)
         }
     }
@@ -380,7 +383,7 @@ extension MathRangeTests {
         XCTAssertEqual(top("5e-324 + 2e-324"), "7e-324")
         XCTAssertEqual(top("1e-324 + 3e-324"), "4e-324")
         XCTAssertEqual(top("(1e308+1e308) - 1e308"), "1e+308")
-        XCTAssertEqual(top("1e400 - 1e400"), "Invalid input")
+        XCTAssertEqual(top("1e400 - 1e400"), "0")
         XCTAssertEqual(top("5 % ((1e308+1e308)-1e308-1e308)"), "Cannot divide by zero")
     }
 
@@ -388,5 +391,52 @@ extension MathRangeTests {
         XCTAssertNil(top("(2) 3"))
         XCTAssertNil(top("(2+3) 5"))
         XCTAssertEqual(top("(2)(3) 5"), "Invalid input")
+    }
+}
+
+/// Steps outside the Double range keep about 37 digits and an error bound; digits past the bound are never shown.
+extension MathRangeTests {
+    func testLogarithmsAndRatiosPastAMillionDigits() {
+        check([
+            ("ln(exp(1234567.5))", "1,234,567.5"), ("log(10^2000000.5)", "2,000,000.5"), ("exp(1e6+0.5)/exp(1e6)", "1.65"),
+            ("10^1000001.5/10^1000001", "3.16"), ("3001!/3000!", "3,001"), ("log(3001!)", "9,134.1"), ("100000 % log(3001!)", "8,659.05"),
+        ])
+    }
+
+    func testModulusOfKnownSize() {
+        check([
+            ("5 % sqrt(3001!)", "5"), ("5 % sqrt(9^9^9)", "5"), ("5 % (1.0008^1000001)", "5"), ("5 % sqrt(9^9^9^9)", "5"),
+            ("5.5 % exp(3001!/10^12000)", "0.5"), ("5.5 % exp(1/3001!)", "0.5"),
+        ])
+        for query in ["5 % (9^9^9^9 / 9^9^9^9)", "5 % exp(9^9^9^9 / 9^9^9^9)", "5 % (9^9^9^9 - 9^9^9^9)"] { XCTAssertEqual(titleEdge(query), "Invalid input", query) }
+    }
+
+    func testCancellingHugeSums() {
+        check([
+            ("((1e400+1.23e388)-1e400)/1e386", "123"), ("(1e400 + 1e389 - 1e400)/1e383", "1,000,000"), ("((2^1100+2^1062)-2^1100)/2^1062", "1"),
+            ("1e400 - 1e400", "0"), ("exp(1000)/exp(999) - e", "0"),
+        ])
+        // the second term lies below the last digit kept
+        for query in ["((1e400+1)-1e400)/1", "((1e400+1e350)-1e400)/1e350", "((exp(1000)+1e380)-exp(1000))/1e380", "((sin(1)*1e400+1e380)-sin(1)*1e400)/1e380"] {
+            XCTAssertEqual(titleEdge(query), "Invalid input", query)
+        }
+    }
+
+    func testRawCopyHasOnlyReliableDigits() {
+        let raw = round2Run("exp(1e4*sin(1))/exp(1e4*sin(1)-1)").first?.mods?.cmd?.arg
+        XCTAssertEqual(raw.flatMap(Double.init) ?? 0, M_E, accuracy: 1e-9)
+        XCTAssertLessThan(raw?.count ?? 99, 15)
+    }
+
+    func testFactorialsOfLargeNumbers() {
+        check([("1e12!/(1e12-1)!", "1,000,000,000,000"), ("log(1e6!)", "5,565,708.92"), ("1001!/1000!", "1,001"), ("30! % 7", "0")])
+    }
+
+    func testDroppedTermIsNotReadAsZero() {
+        for query in ["(1e300+7)-1e300", "3^200 % 7", "1e300 % pi", "floor((3^1000000+1000!)-3^1000000)"] { XCTAssertEqual(titleEdge(query), "Invalid input", query) }
+        check([
+            ("20! + 3^0.5 - 20!", "1.73"), ("1e20 % 0.5^0.5", "0.12"), ("1e20 % 9.999e-320", "1e-320"), ("2^200 % 7", "4"), ("1e300 % 7", "1"),
+            ("5 + 1e-400 - 5", "0"), ("pi + 3.7 % 1e-330", "3.14"), ("1e305*pi - 1e305*pi", "0"),
+        ])
     }
 }

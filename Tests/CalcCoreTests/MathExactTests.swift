@@ -282,3 +282,9 @@ final class MathExactTests: XCTestCase {
         XCTAssertEqual(item("10/3")?.title, "3.33")
     }
 }
+
+extension MathExactTests {
+    func testLastPlaceOfOrdinaryResultsIsKept() {
+        XCTAssertEqual(round2Run("(1,234.5 - 12345678901234567) / 344.01").first?.title, "-35,887,558,214,102.3")
+    }
+}

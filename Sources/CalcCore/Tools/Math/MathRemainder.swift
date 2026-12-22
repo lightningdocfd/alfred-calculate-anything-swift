@@ -12,7 +12,7 @@ enum MathRemainder {
     /// value % modulus on each operand's exact reading, so 0.3 % 0.1 is 0, 1e23 % 3 is 1 and 2^64 % 0.7 is 0.6.
     static func remainder(_ value: Double, _ modulus: Double) -> Double {
         if value == 0 || abs(value) < abs(modulus) { return value }
-        if let exact = exactRemainder(abs(value), abs(modulus)) { return value < 0 ? -exact : exact }
+        if let exact = wideRemainder(value, modulus)?.double { return exact }
         // a modulus past 64 bits: Decimal on the shortest digits for a moderate quotient, else the float remainder
         let rem = value.truncatingRemainder(dividingBy: modulus)
         let limit = Decimal(sign: .plus, exponent: 27, significand: 1)
@@ -34,10 +34,15 @@ enum MathRemainder {
         return decimalDigits(number).map { Exact(significand: $0.0, power: $0.1) }
     }
 
+    /// value % modulus with all its digits, or nil when the scaled modulus does not fit 64 bits.
+    static func wideRemainder(_ value: Double, _ modulus: Double) -> WideNumber? {
+        exactRemainder(abs(value), abs(modulus)).map { value < 0 ? $0.negated : $0 }
+    }
+
     /// dividend % divisor for positive operands, or nil when the scaled modulus does not fit 64 bits.
-    private static func exactRemainder(_ dividend: Double, _ divisor: Double) -> Double? {
+    private static func exactRemainder(_ dividend: Double, _ divisor: Double) -> WideNumber? {
         guard let top = exactReading(dividend), let bottom = exactReading(divisor) else { return nil }
-        if top.shift > 0, bottom.shift > 0 { return dividend.truncatingRemainder(dividingBy: divisor) }
+        if top.shift > 0, bottom.shift > 0 { return WideNumber(computed: dividend.truncatingRemainder(dividingBy: divisor)) }
         guard bottom.shift == 0, bottom.significand > 0 else { return nil }
         // both sides over the smaller power of ten: (top · 10^k) mod (bottom · 10^j), scaled back by that power
         let low = min(top.power, bottom.power)
@@ -61,7 +66,7 @@ enum MathRemainder {
             return result
         }
         let scaled = mulMod(mulMod(top.significand % modulus, powMod(2, top.shift)), powMod(10, top.power - low))
-        return Double("\(scaled)e\(low)")
+        return WideNumber(Decimal(scaled), exponent: low)
     }
 
     /// Positive finite `number` as significand and power of ten from its shortest digits ("1.5e-07" is (15, -8)).
