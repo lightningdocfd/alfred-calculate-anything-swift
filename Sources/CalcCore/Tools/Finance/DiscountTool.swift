@@ -6,6 +6,7 @@ struct DiscountTool: Tool {
     init() {}
 
     func evaluate(_ query: String, context: Context) async -> [AlfredItem]? {
+        guard query.mayContain("%", "tax", "was", "old", "cost", "cogs", "price", "sell", "sale", "mark", "margin") else { return nil }
         guard query.count <= 200 else { return nil }
         let q = Self.clean(query)
         let s = context.settings, str = context.strings
@@ -38,7 +39,8 @@ struct DiscountTool: Tool {
             if g[3].isEmpty, g[1].isEmpty { return nil }   // plain "20% off 80" belongs to the percentage tool
             guard ok(d1, d2, price), d1 <= 100, d2 <= 100, taxRate.map({ ok($0) && $0 <= 1_000 }) ?? true else { return bad }
             let sale = price * (1 - d1 / 100) * (1 - d2 / 100)
-            let off = (1 - sale / (price == 0 ? 1 : price)) * 100
+            // combined from the rates, so it is the same at every price
+            let off = d1 + d2 * (1 - d1 / 100)
             var items = [money("Sale price", d2 > 0 ? "\(ToolSupport.plainLocal(d1, decimals: 4, s))% then \(ToolSupport.plainLocal(d2, decimals: 4, s))% off \(ToolSupport.fmt(price, s)), \(ToolSupport.plainLocal(off, decimals: 2, s))% off in all" : "\(ToolSupport.plainLocal(d1, decimals: 4, s))% off \(ToolSupport.fmt(price, s))", sale),
                          money("You save", "Original price minus sale price", price - sale)]
             if let t = taxRate {

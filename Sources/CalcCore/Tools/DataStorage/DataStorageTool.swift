@@ -47,6 +47,7 @@ struct DataStorageTool: Tool {
     }
 
     func evaluate(_ query: String, context: Context) async -> [AlfredItem]? {
+        guard query.mayNameUnit else { return nil }
         let verdict = ScaleFormat.check(query)
         if verdict == .skip { return nil }
         let q = query.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")

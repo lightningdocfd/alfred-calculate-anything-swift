@@ -403,7 +403,7 @@ final class UnitsTests: XCTestCase {
     func testFahrenheitSweepHasNoTinyNoise() {
         for degrees in -50...400 {
             for query in ["\(degrees) f to c", "\(degrees) c to f", "\(degrees) f to k", "\(degrees) c to k"] {
-                let shown = firstPrefixed(query) ?? ""
+                guard let shown = miscBlockingEvaluate(UnitsTool(), query, Settings())?.first?.title else { return XCTFail("\(query) has no result") }
                 XCTAssertFalse(shown.contains("e-"), "\(query) -> \(shown)")
             }
         }

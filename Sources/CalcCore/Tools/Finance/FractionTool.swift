@@ -47,6 +47,7 @@ struct FractionTool: Tool {
     private static func tooBig(_ value: Double) -> Fail { .overflow(large: abs(value) >= 1) }
 
     func evaluate(_ query: String, context: Context) async -> [AlfredItem]? {
+        guard query.mayContain("/", "frac", "simplify", "reduce") else { return nil }
         let (rows, keyword, ofForm) = exactRows(query, context)
         if rows != nil || keyword { return rows }
         // whatever the exact parser cannot take goes to the math tool with its fractions grouped

@@ -64,7 +64,7 @@ enum NumberFormat {
         var t = text.trimmingCharacters(in: .whitespaces)
         t.removeAll { $0 == " " }
         var exponent = ""
-        if let r = t.range(of: #"(?<=[0-9.,])[eE][-+]?[0-9]+$"#, options: .regularExpression) {
+        if t.utf8.contains(where: { $0 | 0x20 == UInt8(ascii: "e") }), let r = t.range(of: #"(?<=[0-9.,])[eE][-+]?[0-9]+$"#, options: .regularExpression) {
             exponent = "e" + t[r].dropFirst().replacingOccurrences(of: "+", with: "")
             t = String(t[..<r.lowerBound])
         }

@@ -1474,7 +1474,7 @@
 				<key>runningsubtext</key>
 				<string></string>
 				<key>script</key>
-				<string>case "$1" in [0-9.(a-zA-Z]*) ./calc -- "-$1" ;; *) echo '{"items":[]}' ;; esac</string>
+				<string>case "$1" in [0-9.\(a-zA-Z]*) ./calc -- "-$1" ;; *) echo '{"items":[]}' ;; esac</string>
 				<key>scriptargtype</key>
 				<integer>1</integer>
 				<key>scriptfile</key>
@@ -1641,8 +1641,7 @@
 				<key>escaping</key>
 				<integer>102</integer>
 				<key>script</key>
-				<string>rm -f "${alfred_workflow_data:-./.data}"/rates-*.json
-echo "Cache cleared"</string>
+				<string>d="${alfred_workflow_data:-./.data}"; rm -f "$d/rates-fiat.json" "$d/rates-crypto.json" &amp;&amp; echo "Cache cleared" || echo "Could not clear the cache"</string>
 				<key>scriptargtype</key>
 				<integer>1</integer>
 				<key>scriptfile</key>
@@ -1667,7 +1666,7 @@ echo "Cache cleared"</string>
 				<key>removeextension</key>
 				<false/>
 				<key>text</key>
-				<string>Rates cache cleared</string>
+				<string>{query}</string>
 				<key>title</key>
 				<string>Calculate Anything</string>
 			</dict>
@@ -6518,7 +6517,7 @@ Source and docs: see the repository README.</string>
 	<key>variablesdontexport</key>
 	<array/>
 	<key>version</key>
-	<string>5.0.4</string>
+	<string>5.0.5</string>
 	<key>webaddress</key>
 	<string>https://github.com/lightningdocfd/alfred-calculate-anything-swift</string>
 </dict>

@@ -8,6 +8,7 @@ struct PxEmRemTool: Tool {
     private static let order = ["px", "em", "rem", "pt"]
 
     func evaluate(_ query: String, context: Context) async -> [AlfredItem]? {
+        guard query.mayContain("px", "em", "pt") else { return nil }
         let verdict = ScaleFormat.check(query)
         if verdict == .skip { return nil }
         let q = ToolSupport.normalize(query)

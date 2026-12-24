@@ -4,12 +4,20 @@ set -euo pipefail
 # Builds the universal calc binary and zips it with info.plist and assets into an .alfredworkflow.
 ROOT="${0:A:h:h}"
 cd "${ROOT}"
-DIST="${ROOT}/Packaging/dist"
-STAGE="${DIST}/stage"
-OUT="${DIST}/CalculateAnything.alfredworkflow"
+FINAL="${ROOT}/Packaging/dist"
 SIGN_ID="${SIGN_IDENTITY:--}"
 
-rm -rf "${DIST}"
+# Everything is built in a temporary folder that replaces dist only on success.
+WORK="$(mktemp -d "${ROOT}/Packaging/dist.tmp.XXXXXX")"
+cleanup() {
+  [[ ! -d "${WORK}/old" || -e "${FINAL}" ]] || mv "${WORK}/old" "${FINAL}"
+  rm -rf "${WORK}"
+}
+trap cleanup EXIT
+trap 'exit 130' INT TERM HUP
+DIST="${WORK}/dist"
+STAGE="${DIST}/stage"
+OUT="${DIST}/CalculateAnything.alfredworkflow"
 mkdir -p "${STAGE}"
 
 swift build -c release --arch arm64 --arch x86_64 --scratch-path "${ROOT}/.build-pkg"
@@ -29,12 +37,6 @@ cp "${ROOT}/icon.png" "${STAGE}/icon.png"
 # Per-object icons named after the object UID.
 for png in "${ROOT}"/[0-9A-F]*-*-*-*-*.png(N); do cp "${png}" "${STAGE}/"; done
 
-# Copy only the files the plist readme references.
-for ref in ${(f)"$(grep -o '\./assets/[A-Za-z0-9_./-]*' "${ROOT}/info.plist" | sort -u)"}; do
-  mkdir -p "${STAGE}/${ref:h}"
-  cp "${ROOT}/${ref}" "${STAGE}/${ref}"
-done
-
 if [[ "${SIGN_ID}" == "-" ]]; then
   codesign -s - --force "${STAGE}/calc"
 else
@@ -42,6 +44,7 @@ else
 fi
 codesign -dv "${STAGE}/calc" 2>&1 | grep -E 'Signature|Identifier' || true
 
+BIN_SIZE="$(stat -f %z "${STAGE}/calc")"
 (cd "${STAGE}" && zip -qry "${OUT}" .)
 rm -rf "${STAGE}"
 
@@ -51,9 +54,19 @@ if [[ -n "${NOTARY_PROFILE:-}" ]]; then
   # the workflow is already a zip; notarytool only needs a .zip name, so submit a byte-for-byte copy
   NOTARY_ZIP="${DIST}/notary-submit.zip"
   cp "${OUT}" "${NOTARY_ZIP}"
-  xcrun notarytool submit "${NOTARY_ZIP}" --keychain-profile "${NOTARY_PROFILE}" --wait
+  NOTARY_LOG="$(xcrun notarytool submit "${NOTARY_ZIP}" --keychain-profile "${NOTARY_PROFILE}" --wait)"
+  print -r -- "${NOTARY_LOG}"
+  [[ "${NOTARY_LOG}" == *"status: Accepted"* ]] || { print -u2 "notarization was not accepted"; exit 1; }
   rm -f "${NOTARY_ZIP}"
   # stapler cannot attach a ticket to a bare binary or zip, so Gatekeeper checks the ticket online.
 fi
-print "size: $(du -h "${BIN}" | cut -f1) binary, $(du -h "${OUT}" | cut -f1) zip"
-print "sha256: $(shasum -a 256 "${OUT}")"
+# Read before publishing, so a failure keeps the previous package.
+ZIP_SIZE="$(stat -f %z "${OUT}")"
+CHECKSUM="$(shasum -a 256 "${OUT}")"
+# A single rename replaces the previous archive.
+mkdir -p "${FINAL}"
+[[ ! -d "${FINAL}/CalculateAnything.alfredworkflow" ]] || { print -u2 "a folder is in the way of the archive"; exit 1; }
+mv -f "${OUT}" "${FINAL}/CalculateAnything.alfredworkflow"
+OUT="${FINAL}/CalculateAnything.alfredworkflow"
+print "size: ${BIN_SIZE} bytes stripped binary, ${ZIP_SIZE} bytes zip"
+print "sha256: ${CHECKSUM%% *}  ${OUT}"

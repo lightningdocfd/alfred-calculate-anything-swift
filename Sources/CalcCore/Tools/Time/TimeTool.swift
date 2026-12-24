@@ -36,6 +36,7 @@ struct TimeTool: Tool {
     }
 
     func evaluate(_ query: String, context: Context) async -> [AlfredItem]? {
+        guard query.mayBeTime else { return nil }
         guard let items = run(query, context: context) else { return nil }
         guard let bad = options.invalidZone else { return items }
         let warning = AlfredItem(title: ToolSupport.tr(context.strings, "zone_setting_invalid", "Invalid time zone setting"),
@@ -599,8 +600,8 @@ struct TimeTool: Tool {
             instant = p.date
             srcNote = wallNote(p, x)
         } else {
-            let zonesOnly = Self.targetNames(right).allSatisfy { ZoneResolver.resolve($0) != nil }
-            return zonesOnly && Self.impossibleDatePart(left, slashes: true) ? [invalid(x)] : nil
+            let zonesOnly = { Self.targetNames(right).allSatisfy { ZoneResolver.resolve($0) != nil } }
+            return Self.impossibleDatePart(left, slashes: true) && zonesOnly() ? [invalid(x)] : nil
         }
         return convert(instant: instant, src: srcZone, isNow: isNow, targets: right, explicit: q0.hasPrefix("time "), srcNote: srcNote, x)
     }

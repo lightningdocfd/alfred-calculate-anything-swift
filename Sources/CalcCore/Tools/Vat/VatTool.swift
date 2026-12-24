@@ -19,6 +19,7 @@ struct VatTool: Tool {
     }
 
     func evaluate(_ query: String, context: Context) async -> [AlfredItem]? {
+        guard query.mayContain("vat") else { return nil }
         let q = ToolSupport.normalize(query)
         var mode = Mode.all
         let n = "(\(ToolSupport.number))"

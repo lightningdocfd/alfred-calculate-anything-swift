@@ -199,6 +199,22 @@ final class RatesCacheTests: XCTestCase {
         XCTAssertEqual(lockSeen, [true])
     }
 
+    func testStaleCacheLaunchesBackgroundRefresh() async throws {
+        let n = Net2(), c = Clock2(), l = Count2()
+        try await seed(n, c, #""EUR":0.9"#)
+        _ = try await make(n, c, launcher: { l.n += 1 }).fiatRates()
+        XCTAssertEqual(l.n, 0, "a fresh cache needs no refresh")
+        c.t += 7 * 3600
+        let table = try await make(n, c, launcher: { l.n += 1 }).fiatRates()
+        XCTAssertEqual(l.n, 1)
+        XCTAssertEqual(table.rates["EUR"], 0.9)
+    }
+
+    func testExecutablePathNamesTheRunningProgram() throws {
+        let path = try XCTUnwrap(RatesService.executablePath())
+        XCTAssertEqual(URL(fileURLWithPath: path).resolvingSymlinksInPath(), Bundle.main.executableURL?.resolvingSymlinksInPath())
+    }
+
     func testFailedSpawnDoesNotRecordAttempt() async throws {
         let n = Net2(), c = Clock2(), l = Count2()
         try await seed(n, c, #""EUR":0.9"#)

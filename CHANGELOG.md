@@ -1,5 +1,15 @@
 # Changelog
 
+### 5.0.5
+
+- Fixed: the `-` keyword (`-2+3`) failed with a shell syntax error
+- Fixed: stacked discounts report the combined percentage from the discounts themselves, so `20% then 10% off 0` says 28% instead of 100%, and halfway values such as `1% then 6.5%` round up to 7.44% at every price
+- Fixed: a failed packaging build keeps the previous package
+- Fixed: `_caclear` and its notification report a failure when the cache cannot be removed
+- Changed: faster response per keystroke, by skipping tools that cannot match a query
+- Changed: CI also lists the packaged archive and verifies the signature of its `calc`, and can be run manually
+- Changed: corrected the README and issue templates; removed the old fork plan
+
 ### 5.0.4
 
 - Changed: the workflow diagram is grouped and colored by category, and the author is lightningdocfd

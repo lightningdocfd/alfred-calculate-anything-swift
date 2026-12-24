@@ -3,6 +3,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -17,13 +18,18 @@ jobs:
         run: |
           command -v swiftlint >/dev/null || brew install swiftlint
           swiftlint --strict
-      - name: Build
-        run: swift build
       - name: Package workflow (ad-hoc signed, no notarization)
         run: zsh Packaging/build.sh
-      - name: Golden comparison (packaged binary)
+      - name: Check archive and golden comparison (packaged binary)
         run: |
-          unzip -oq Packaging/dist/CalculateAnything.alfredworkflow calc -d Packaging/dist/unpacked
+          unzip -l Packaging/dist/CalculateAnything.alfredworkflow
+          unzip -oq Packaging/dist/CalculateAnything.alfredworkflow -d Packaging/dist/unpacked
+          test -x Packaging/dist/unpacked/calc
+          test -f Packaging/dist/unpacked/icon.png
+          shopt -s nullglob
+          for png in [0-9A-F]*-*-*-*-*.png; do test -f "Packaging/dist/unpacked/$png"; done
+          plutil -lint Packaging/dist/unpacked/info.plist
+          codesign --verify --strict --verbose=2 Packaging/dist/unpacked/calc
           CALC_BIN="$PWD/Packaging/dist/unpacked/calc" zsh Tests/golden/compare.sh
       - name: Test
         run: swift test

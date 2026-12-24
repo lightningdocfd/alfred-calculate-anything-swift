@@ -151,10 +151,18 @@ extension RatesService {
     /// Spawns this binary with `--refresh`; nil under tests and inside the refresher itself, where refreshes run in-process.
     public static func defaultLauncher() -> (@Sendable () -> Void)? {
         let args = CommandLine.arguments
-        guard let exe = Bundle.main.executablePath ?? args.first, !args.contains("--refresh"),
+        guard let exe = executablePath() ?? args.first, !args.contains("--refresh"),
               ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil,
               !exe.contains("xctest") else { return nil }
         return { if !spawnDetached(exe) { noteSpawnFailure() } }
+    }
+
+    /// This program's path; `Bundle.main` gives the same but takes about half a millisecond to load.
+    static func executablePath() -> String? {
+        var size = UInt32(MAXPATHLEN)
+        var buffer = [CChar](repeating: 0, count: Int(size))
+        guard _NSGetExecutablePath(&buffer, &size) == 0 else { return nil }
+        return String(bytes: buffer.prefix { $0 != 0 }.map(UInt8.init(bitPattern:)), encoding: .utf8)
     }
 
     /// posix_spawn into a new session with stdio on /dev/null so Alfred killing the parent leaves the refresh running.

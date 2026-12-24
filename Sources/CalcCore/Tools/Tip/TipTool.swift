@@ -9,6 +9,7 @@ struct TipTool: Tool {
     private static let maxPeople = 1_000
 
     func evaluate(_ query: String, context: Context) async -> [AlfredItem]? {
+        guard query.mayContain("tip") else { return nil }
         guard let parsed = Self.parse(ToolSupport.normalize(query), context.settings) else { return nil }
         let str = context.strings
         guard let bill = parsed.bill, bill.isFinite, bill >= 0, bill <= 1e12,

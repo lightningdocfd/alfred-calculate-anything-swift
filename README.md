@@ -4,7 +4,7 @@ A fork of [biati-digital/alfred-calculate-anything](https://github.com/biati-dig
 
 This is a personal project, shared as is: use it, change it and pass it on as you like (MIT). There is no support promise, but issues and pull requests are welcome.
 
-**Download:** [CalculateAnything-5.0.4.alfredworkflow](https://github.com/lightningdocfd/alfred-calculate-anything-swift/releases/latest) from the latest release, then see [Install](#install).
+**Download:** [CalculateAnything-5.0.5.alfredworkflow](https://github.com/lightningdocfd/alfred-calculate-anything-swift/releases/latest) from the latest release, then see [Install](#install).
 
 Select text in any app and use the Universal Action **Convert with Calculate Anything** to convert it. Enter copies the formatted value, Cmd+Enter copies the raw number, and Alt+Enter copies the value with its unit.
 
@@ -34,13 +34,14 @@ Select text in any app and use the Universal Action **Convert with Calculate Any
 | Fractions | `1/3 + 1/4`, `1 1/2 * 3`, `3/4 of 80`, `0.75 to fraction`, `frac 6/8`, `(1/2 + 1/3) * 6` (needs two fractions, a mixed number or the `frac` keyword; `10/4` stays plain division, a spaced division such as `1/2 / 1/4` or `2 1/2 / 1 1/4` divides the two fractions or mixed numbers (2), `frac 1e-5` is 1/100000 (a number beyond exact 64-bit fractions, `frac 1e-20`, is invalid input), ` x ` multiplies next to a fraction (`1/2 x 3` is 1.5), fractions stay grouped next to any other arithmetic (`1/2 / 1/4 + 1,000` is 1,002, `1/2 / 1/4 + sqrt(4)` is 4), while unspaced `1/2/1/4` is read left to right by the math tool (0.125)) |
 | Interest | `1000 at 5% for 10 years`, `invest 5000 at 4.5% for 30 years monthly adding 200 per month`, `1000 at 5% for 6 months continuously` (annual compounding unless stated) |
 | Pricing | `80 plus 8% tax`, `108 incl 8% tax`, `20% + 10% off 100`, `20% off 80 plus 8% tax`, `was 80 now 60` (price change), `cost 60 markup 50%`, `cost 60 margin 40%`, `price 100 margin 40%`, `cost 60 price 100`, `price 100 margin 100%` (a cost of 0) |
+| Radix | `255 to hex`, `0xff to dec`, `ff hex to bin` |
 | Colour | `#ff8800`, `rgb(255,136,0)`, `hsl(32,100%,50%)`, `contrast white vs black`, `lighten #336699 20%`, `darken red 10%` |
 
 **Implicit multiplication.** A number glued to a constant or function with no space (`2pi`, `2sin(0)`; a glued `e` such as `3e` is left alone as an unfinished exponent, so write `3 e` or `3*e`) binds tighter than `/` and `*`, so `1/2pi` is `1/(2*pi)` and `2pi / 2pi` is 1. A space or a parenthesis keeps strict left-to-right order: `6/2 pi` and `6/2(1+2)` are both read as `(6/2) * ...`.
 
 ## Install
 
-1. Download `CalculateAnything-5.0.4.alfredworkflow` from the [latest release](https://github.com/lightningdocfd/alfred-calculate-anything-swift/releases/latest), or build it yourself (it needs the Swift 6.0 toolchain or later (Xcode 16 or its command line tools); the package builds in Swift 6 language mode):
+1. Download `CalculateAnything-5.0.5.alfredworkflow` from the [latest release](https://github.com/lightningdocfd/alfred-calculate-anything-swift/releases/latest), or build it yourself. Building the package needs full Xcode (16 or later, for the Swift 6.0 toolchain); the Command Line Tools alone cannot produce the universal binary. If `xcode-select -p` points at the Command Line Tools, switch to Xcode first.
 
    ```sh
    zsh Packaging/build.sh
@@ -62,7 +63,7 @@ Rates are stored in the workflow's data folder (`alfred_workflow_data`). Outside
 
 ## Keywords
 
-Alfred only runs a workflow for a typed query when a keyword matches. A query that starts with a digit, `.` or `-` always works. For anything else the workflow defines these keywords, which are typed as part of the query: `calc` (or `=`) plus any text, `conv` (units, currency or crypto) and `cur` (currency), which take the plain query (`conv 10 km to mi`), `#`, `(`, `%`, `vat`, `tip`, `frac`, `invest`, `cost`, `price`, `tax`, `was`, `time`, `what`, `days`, `contrast`, `lighten`, `darken`, `rgb`, `hsl`, `hsv`, `hwb`, `cmyk`, `lab`, `lch`, `xyz`, and the functions `sqrt`, `abs`, `round`, `floor`, `ceil`, `ln`, `log`, `sin`, `cos`, `tan`, `exp`. Anything else needs the `calc` prefix, for example `calc 100 usd to eur`. `_caclear` clears the rates cache and `_carefresh` refreshes it.
+Alfred only runs a workflow for a typed query when a keyword matches. A query that starts with a digit, `.` or `-` always works. For anything else the workflow defines these keywords, which are typed as part of the query: `calc` (or `=`) plus any text, `conv` (units, currency or crypto) and `cur` (currency), which take the plain query (`conv 10 km to mi`), `#`, `(`, `%`, `vat`, `tip`, `frac`, `invest`, `cost`, `price`, `tax`, `was`, `time`, `what`, `days`, `contrast`, `lighten`, `darken`, `rgb`, `rgba`, `hsl`, `hsla`, `hsv`, `hsva`, `hwb`, `cmyk`, `lab`, `lch`, `xyz`, and the functions `sqrt`, `abs`, `round`, `floor`, `ceil`, `ln`, `log`, `sin`, `cos`, `tan`, `exp`. Anything else needs the `calc` prefix, for example `calc 100 usd to eur`. `_caclear` clears the rates cache and `_carefresh` refreshes it.
 
 ## Configuration
 
@@ -74,7 +75,7 @@ Open the workflow's configuration panel in Alfred. The same names work as enviro
 | `decimal_separator` | `.` | `.` or `,` for typed input and output. Mixed input such as `1.234,56` is detected automatically. |
 | `number_grouping` | `western` | `western` (1,234,567) or `indian` (12,34,567) digit grouping in results. |
 | `decimals` | `2` | Decimal places, 0 to 12; a value outside that range is clamped to it. Rounding is half away from zero. |
-| `base_currency` | `USD` | Target for a bare amount such as `120 euros`. An unknown code falls back to `USD` without a warning. |
+| `base_currency` | `USD` | Targets for a bare amount such as `120 euros`: one fiat code, or several separated by commas, spaces or semicolons (`USD,GBP`). The source currency and unknown codes are skipped without a warning; if nothing is left, `USD` is used (`EUR` for a dollar amount when no code is valid, `EUR`, `GBP` and `JPY` when only `USD` is set). |
 | `currency_cache_hours` | `6` | How long fiat rates are reused before a refresh. |
 | `crypto_cache_minutes` | `5` | Environment variable only; how long crypto rates are reused. |
 | `base_pixels` | `16` | Pixels per em/rem; a zero or negative setting uses 16. A `base` typed in the query must be positive (`1em to px base 0` is invalid input). |
@@ -86,9 +87,11 @@ Open the workflow's configuration panel in Alfred. The same names work as enviro
 
 ## Languages
 
-English, Spanish and Swedish packs for the result text are built into the binary (`Sources/CalcCore/LanguagePacks.swift`). Only the interface text is translated. The newer tools are English-only: the fraction, interest, pricing (cost, price, plus-tax) and tip results, the ISO week-number row and the daylight-saving notes are English in every language; unit names, currency names, the percentage-change title and the "Total days" rows are English. Month and weekday names are localized for `es_ES` and `sv_SE`. To add a language, add a pack there with the same keys; a test checks that every pack has the same keys and placeholders as English.
+English, Spanish and Swedish packs for the result text are built into the binary (`Sources/CalcCore/LanguagePacks.swift`). Only the interface text is translated. The newer tools are English-only: the fraction, interest, pricing (discount, cost, price, plus-tax) and tip results, the calendar row labels (weekday, day of year, week number), the business-days subtitle, the time-zone warnings and the daylight-saving notes are English in every language, as are unit names, unit-type labels and currency names. Month and weekday names are localized for `es_ES` and `sv_SE`. To add a language, add a pack there with the same keys; a test checks that every pack has the same keys and placeholders as English.
 
 ## Develop
+
+The tests need full Xcode, which provides XCTest. With only the Command Line Tools, `swift build -c release` still builds a `calc` for Apple silicon.
 
 ```sh
 swift build
@@ -98,9 +101,9 @@ Tests/golden/compare.sh      # exits non-zero on differences not in Tests/golden
 CALC_BIN="$(swift build -c release --show-bin-path)/calc" zsh Tests/golden/compare.sh   # the same against an already built binary
 ```
 
-CI (`.github/workflows/ci.yml`, macOS) runs SwiftLint, builds, packages the workflow with `Packaging/build.sh` (ad-hoc signed, no notarization), runs the golden comparison against the packaged binary and runs `swift test`; any failure fails the job. It runs on pushes to `main` and on pull requests.
+CI (`.github/workflows/ci.yml`, macOS) runs SwiftLint, packages the workflow with `Packaging/build.sh` (ad-hoc signed, no notarization), lists the archive and verifies the signature of its `calc`, runs the golden comparison against that binary and runs `swift test`; any failure fails the job. It runs on pushes to `main`, on pull requests and on manual dispatch.
 
-The code is a `CalcCore` library (tools, rates, formatting), a thin `calc` executable and an XCTest target. A tool returns `nil` for queries that are not its own, and the engine takes the first answer in this order: tip, VAT, percentage, discount and tax, compound interest, fractions, px/em/rem, data storage, time, units, crypto, currency, colour, math. See [docs/PLAN.md](docs/PLAN.md) for the design notes, the progress log and the known gaps.
+The code is a `CalcCore` library (tools, rates, formatting), a thin `calc` executable and an XCTest target. A tool returns `nil` for queries that are not its own, and the engine takes the first answer in this order: tip, VAT, percentage, discount and tax, compound interest, fractions, px/em/rem, data storage, time, radix, units, crypto, currency, colour, math.
 
 The golden corpus in `Tests/golden/` holds outputs recorded from the upstream workflow; every difference from them was reviewed as an intended fix or addition.
 

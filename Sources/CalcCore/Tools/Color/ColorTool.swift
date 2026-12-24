@@ -9,6 +9,7 @@ struct ColorTool: Tool {
     static let targetWords = ["hex", "rgb", "rgba", "hsl", "hsla", "hsva", "hsba", "hsv", "hsb", "hwb", "cmyk", "lab", "lch", "xyz"]
 
     func evaluate(_ query: String, context: Context) async -> [AlfredItem]? {
+        guard query.mayNameUnit || query.mayContain("#") else { return nil }
         let q = ToolSupport.normalize(query)
         guard !q.isEmpty else { return nil }
         if let items = contrast(q, context) { return items }

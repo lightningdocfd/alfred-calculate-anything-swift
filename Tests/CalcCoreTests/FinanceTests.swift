@@ -61,6 +61,15 @@ final class TipTests: XCTestCase {
 
 /// VAT, tips, interest and margins.
 final class FinanceTests: XCTestCase {
+    func testStackedDiscountOnZeroPriceShowsCombinedRate() {
+        let sub = miscBlockingEvaluate(DiscountTool(), "20% then 10% off 0", Settings())?.first?.subtitle
+        XCTAssertEqual(sub, "20% then 10% off 0, 28% off in all")
+        let halfway = miscBlockingEvaluate(DiscountTool(), "1% then 6.5% off 0", Settings())?.first?.subtitle
+        XCTAssertEqual(halfway, "1% then 6.5% off 0, 7.44% off in all")
+        let priced = miscBlockingEvaluate(DiscountTool(), "1% then 6.5% off 100", Settings())?.first?.subtitle
+        XCTAssertEqual(priced, "1% then 6.5% off 100, 7.44% off in all")
+    }
+
     private func i(_ q: String) -> [String]? { titlesFinance(InterestTool(), q) }
     private func runEngine(_ q: String, _ s: Settings = Settings()) -> [AlfredItem] {
         final class Box: @unchecked Sendable { var value: [AlfredItem] = [] }

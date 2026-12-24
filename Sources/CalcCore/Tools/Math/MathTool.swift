@@ -12,9 +12,9 @@ struct MathTool: Tool {
     /// The synchronous evaluation behind `evaluate`.
     func result(for query: String, context: Context) -> [AlfredItem]? {
         // "15% of 80 + 1": a percent followed by "of" multiplies; a lone "15% of 80" is the percentage tool's
-        if query.range(of: #"^\s*[-+]?[0-9.,]+\s*%\s*of\s+[-+]?[0-9.,]+\s*$"#, options: [.regularExpression, .caseInsensitive]) != nil { return nil }
-        let text = ToolSupport.expandIndianMultipliers(query, settings: context.settings)
-            .replacingOccurrences(of: #"(?<=[0-9.)])(\s*%)\s*of\s+"#, with: "$1 * ", options: [.regularExpression, .caseInsensitive])
+        if query.mayContain("of"), query.range(of: #"^\s*[-+]?[0-9.,]+\s*%\s*of\s+[-+]?[0-9.,]+\s*$"#, options: [.regularExpression, .caseInsensitive]) != nil { return nil }
+        var text = ToolSupport.expandIndianMultipliers(query, settings: context.settings)
+        if text.mayContain("of") { text = text.replacingOccurrences(of: #"(?<=[0-9.)])(\s*%)\s*of\s+"#, with: "$1 * ", options: [.regularExpression, .caseInsensitive]) }
         var parser = MathParser(Array(text), settings: context.settings)
         let result: MathValue
         do {
@@ -69,7 +69,7 @@ struct MathTool: Tool {
     /// The exact integer when the whole query is hex literals joined by + or - ("0x20000000000000 + 0x1"), else nil.
     static func exactHexSum(_ query: String) -> Decimal? {
         let pattern = #"^\s*0[xX][0-9a-fA-F]{1,16}(?:\s*[-+]\s*0[xX][0-9a-fA-F]{1,16})+\s*$"#
-        guard query.range(of: pattern, options: .regularExpression) != nil else { return nil }
+        guard query.mayContain("0x"), query.range(of: pattern, options: .regularExpression) != nil else { return nil }
         var total = Decimal(), sign = Decimal(1)
         let scanner = String(query.filter { !$0.isWhitespace })
         for token in scanner.split(omittingEmptySubsequences: false, whereSeparator: { $0 == "+" || $0 == "-" }) {

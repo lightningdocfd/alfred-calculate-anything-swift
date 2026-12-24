@@ -178,7 +178,41 @@ final class EngineTests: XCTestCase {
             let type = try XCTUnwrap(head.range(of: "<key>argumenttype</key>", options: .backwards))
             XCTAssertTrue(head[type.upperBound...].contains("<integer>1</integer>"), word)
         }
-        XCTAssertTrue(text.contains("case \"$1\" in [0-9.(a-zA-Z]*) ./calc -- \"-$1\""))
+    }
+
+    /// Runs every script filter in /bin/bash with a stub `calc` that echoes the query it was given.
+    func testScriptFiltersRunInBash() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent()
+        let data = try Data(contentsOf: root.appendingPathComponent("info.plist"))
+        let plist = try XCTUnwrap(PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any])
+        let objects = try XCTUnwrap(plist["objects"] as? [[String: Any]])
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let stub = dir.appendingPathComponent("calc")
+        try "#!/bin/sh\nprintf '%s' \"$2\"\n".write(to: stub, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: stub.path)
+
+        var ran: [String: String] = [:]
+        for object in objects where (object["type"] as? String)?.hasSuffix("scriptfilter") == true {
+            let config = try XCTUnwrap(object["config"] as? [String: Any])
+            let script = try XCTUnwrap(config["script"] as? String)
+            let keyword = config["keyword"] as? String ?? ""
+            let process = Process(), pipe = Pipe()
+            process.executableURL = URL(fileURLWithPath: "/bin/bash")
+            process.arguments = ["-c", script, "bash", "2+3"]
+            process.currentDirectoryURL = dir
+            process.standardOutput = pipe
+            try process.run()
+            let output = pipe.fileHandleForReading.readDataToEndOfFile()
+            process.waitUntilExit()
+            XCTAssertEqual(process.terminationStatus, 0, "\(keyword): \(script)")
+            ran[keyword] = String(data: output, encoding: .utf8)
+        }
+        XCTAssertGreaterThan(ran.count, 40)
+        XCTAssertEqual(ran["-"], "-2+3")
+        XCTAssertEqual(ran["."], "0.2+3")
     }
 
     func testDepthCapHoldsOnCooperativeThread() {

@@ -10,7 +10,7 @@ assignees: ''
 If you have a problem with the workflow please answer the following questions. Please note that the workflow is only compatible with Alfred 5.
 
 **Are you using the latest version of the workflow?**
-Before creating an issue make sure you are using the latest version, you can find the latest version in the [releases page](https://github.com/jheaton141/alfred-calculate-anything-swift/releases/latest)
+Before creating an issue make sure you are using the latest version, you can find the latest version in the [releases page](https://github.com/lightningdocfd/alfred-calculate-anything-swift/releases/latest)
 
 **Describe the bug**
 A clear and concise description of what the bug is.
@@ -30,8 +30,8 @@ A clear and concise description of what you expected to happen.
 Please enable debug (see image) open Alfred and type the conversion that it's not working, you will see that the debug window is populated with a lot of text, please paste that text in here.
 
 **System information:**
- - OS: [e.g. Mac OS 10.15.15]
- - Alfred Version [e.g. 4]
+ - OS: [e.g. macOS 14.5; 12 or later]
+ - Alfred Version [e.g. 5.5]
 
 **Additional context**
 Add any other context about the problem here.

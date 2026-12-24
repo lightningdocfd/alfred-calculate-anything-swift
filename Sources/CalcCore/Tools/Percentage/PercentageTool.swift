@@ -6,6 +6,7 @@ struct PercentageTool: Tool {
     init() {}
 
     func evaluate(_ query: String, context: Context) async -> [AlfredItem]? {
+        guard query.mayContain("%", "percent") else { return nil }
         guard query.count <= 200 else { return nil }
         let q = ToolSupport.normalize(query).replacingOccurrences(of: #"(?<![a-z])percent(?:age)?(?![a-z])"#, with: "%", options: .regularExpression)
         guard q.contains("%") else { return nil }

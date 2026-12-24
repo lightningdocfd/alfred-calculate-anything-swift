@@ -57,23 +57,23 @@ enum ZoneResolver {
         "cape town": "Africa/Johannesburg", "korea seoul": "Asia/Seoul",
     ]
 
-    /// Lowercased last path component (underscores as spaces) -> identifier, for city names.
-    private static let cityIndex: [String: String] = {
-        let regions = ["Africa/", "America/", "Asia/", "Atlantic/", "Australia/", "Europe/", "Indian/", "Pacific/"]
-        var index: [String: String] = [:]
-        for id in TimeZone.knownTimeZoneIdentifiers.sorted() where regions.contains(where: { id.hasPrefix($0) }) {
-            guard let last = id.split(separator: "/").last else { continue }
-            let city = String(last.map { $0 == "_" ? " " : $0 }).lowercased()
-            if index[city] == nil { index[city] = id }
-        }
-        return index
-    }()
+    private static let cityRegions = ["Africa/", "America/", "Asia/", "Atlantic/", "Australia/", "Europe/", "Indian/", "Pacific/"]
+    private static let knownIds = TimeZone.knownTimeZoneIdentifiers.sorted()
 
-    private static let idIndex: [String: String] = {
-        var m: [String: String] = [:]
-        for id in TimeZone.knownTimeZoneIdentifiers { m[id.lowercased()] = id }
-        return m
-    }()
+    /// The identifier equal to `name` in any letter case; a scan is cheaper than an index for the few lookups one query makes.
+    private static func identifier(named name: String) -> String? {
+        knownIds.last { $0.utf8.count == name.utf8.count && $0.lowercased() == name }
+    }
+
+    /// The first identifier whose last path component is `city`, with underscores read as spaces.
+    private static func identifier(city: String) -> String? {
+        let name = city.replacingOccurrences(of: " ", with: "_"), length = name.utf8.count
+        guard !city.contains("_"), !city.contains("/") else { return nil }
+        return knownIds.first { id in
+            guard id.utf8.count > length, id.utf8.dropLast(length).last == UInt8(ascii: "/"), id.suffix(length).lowercased() == name else { return false }
+            return cityRegions.contains { id.hasPrefix($0) }
+        }
+    }
 
     static func resolve(_ raw: String) -> ResolvedZone? {
         var t = raw.lowercased().folding(options: .diacriticInsensitive, locale: nil).split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
@@ -102,14 +102,14 @@ enum ZoneResolver {
             return ResolvedZone(zone: z, label: label, note: nil)
         }
         if let id = aliases[t], let z = TimeZone(identifier: id) { return ResolvedZone(zone: z) }
-        if let id = idIndex[t.replacingOccurrences(of: " ", with: "_")], let z = TimeZone(identifier: id) { return ResolvedZone(zone: z) }
+        if let id = identifier(named: t.replacingOccurrences(of: " ", with: "_")), let z = TimeZone(identifier: id) { return ResolvedZone(zone: z) }
         if t.contains("/"), !t.contains(" ") {
             let cased = t.split(separator: "/").map { $0.split(separator: "_").map { $0.prefix(1).uppercased() + $0.dropFirst() }.joined(separator: "_") }.joined(separator: "/")
             if let z = TimeZone(identifier: cased) { return ResolvedZone(zone: z) }
             // Etc/UTC, Etc/GMT+5: the zone part of an Etc id is upper case
             if cased.hasPrefix("Etc/"), let z = TimeZone(identifier: "Etc/" + cased.dropFirst(4).uppercased()) { return ResolvedZone(zone: z) }
         }
-        if let id = cityIndex[t], let z = TimeZone(identifier: id) { return ResolvedZone(zone: z) }
+        if let id = identifier(city: t), let z = TimeZone(identifier: id) { return ResolvedZone(zone: z) }
         return nil
     }
 

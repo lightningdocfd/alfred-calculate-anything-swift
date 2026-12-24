@@ -19,6 +19,7 @@ struct RadixTool: Tool {
     private static let pattern = "(?:" + word + #"\s+)?([+-]?[0-9a-z_.]+(?:(?<=e)[+-][0-9]+)?)(?:\s+"# + word + #")?\s+(?:to|in|as|into)\s+"# + word
 
     func evaluate(_ query: String, context: Context) async -> [AlfredItem]? {
+        guard query.mayContain("bin", "oct", "dec", "hex") else { return nil }
         guard let m = ToolSupport.match(Self.pattern, in: ToolSupport.normalize(query)), m.count == 4,
               let target = Self.bases[m[3]] else { return nil }
         var token = m[1]

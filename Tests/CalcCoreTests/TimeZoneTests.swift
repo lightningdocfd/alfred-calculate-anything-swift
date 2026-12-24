@@ -498,17 +498,25 @@ final class TimeZoneTests: XCTestCase {
         XCTAssertNil(runNote("hello", invalid: "Nope/Zone"), "unclaimed queries stay unclaimed")
     }
 
-    func testEngineAcceptsAliasesAndFlagsGarbage() async {
-        func zoneOf(_ id: String) -> TimeTool? {
+    func testSlashNameIsNotACity() {
+        XCTAssertNil(ZoneResolver.resolve("indiana/knox"))
+        XCTAssertEqual(ZoneResolver.resolve("knox")?.zone.identifier, "America/Indiana/Knox")
+        XCTAssertEqual(ZoneResolver.resolve("america/indiana/knox")?.zone.identifier, "America/Indiana/Knox")
+        XCTAssertEqual(time("time in indiana/knox")?.first?.title, "Unknown time zone")
+    }
+
+    func testEngineAcceptsAliasesAndFlagsGarbage() throws {
+        func zoneOf(_ id: String) throws -> TimeTool {
             var s = Settings(); s.timezone = id
-            return DefaultEngine.tools(settings: s).compactMap { $0 as? TimeTool }.first
+            let tool = try XCTUnwrap(DefaultEngine.tools(settings: s).compactMap { $0 as? DeferredTimeTool }.first)
+            return TimeTool(options: DefaultEngine.timeOptions(settings: tool.settings))
         }
-        XCTAssertEqual(zoneOf("Asia/Tokyo")?.options.zone.identifier, "Asia/Tokyo")
-        XCTAssertEqual(zoneOf("London")?.options.zone.identifier, "Europe/London")
-        XCTAssertNil(zoneOf("London")?.options.invalidZone)
-        XCTAssertNil(zoneOf("none")?.options.invalidZone, "the workflow popup stores none when no zone is picked")
-        XCTAssertEqual(zoneOf("none")?.options.zone, TimeOptions().zone)
-        XCTAssertEqual(zoneOf("Nope/Zone")?.options.invalidZone, "Nope/Zone")
+        XCTAssertEqual(try zoneOf("Asia/Tokyo").options.zone.identifier, "Asia/Tokyo")
+        XCTAssertEqual(try zoneOf("London").options.zone.identifier, "Europe/London")
+        XCTAssertNil(try zoneOf("London").options.invalidZone)
+        XCTAssertNil(try zoneOf("none").options.invalidZone, "the workflow popup stores none when no zone is picked")
+        XCTAssertEqual(try zoneOf("none").options.zone, TimeOptions().zone)
+        XCTAssertEqual(try zoneOf("Nope/Zone").options.invalidZone, "Nope/Zone")
     }
 }
 

@@ -15,3 +15,4 @@ workflow/
 # Local data
 .data/
 .remember/
+Packaging/dist.tmp.*/

@@ -20,7 +20,7 @@ Open the Terminal.app and run the command for the rates that fail.
 Currency:
 
 ```
-curl "https://api.frankfurter.app/latest?from=USD"
+curl "https://api.frankfurter.dev/v1/latest?base=USD"
 ```
 
 Crypto:
@@ -29,7 +29,7 @@ Crypto:
 curl "https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd"
 ```
 
-If it prints a JSON object with a rate or price the service works. If not, the cause is your network, proxy or VPN and not the workflow; fix that and try again before creating an issue.
+A JSON object with a rate or price means that service works. Any other reply can come from the service itself (outage, rate limit, redirect) as well as from your network, proxy or VPN. The workflow has fallback sources and cached rates, so include the output in your issue.
 
 **Describe the bug**
 A clear and concise description of what the bug is.
@@ -49,8 +49,8 @@ A clear and concise description of what you expected to happen.
 Please enable debug (see image) open Alfred and type the conversion that it's not working, you will see that the debug window is populated with a lot of text, please paste that text in here.
 
 **System information:**
- - OS: [e.g. Mac OS 10.15.15]
- - Alfred Version [e.g. 4]
+ - OS: [e.g. macOS 14.5; 12 or later]
+ - Alfred Version [e.g. 5.5]
 
 **Additional context**
 Add any other context about the problem here.
