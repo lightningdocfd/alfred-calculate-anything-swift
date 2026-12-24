@@ -10,7 +10,7 @@ Select text in any app and use the Universal Action **Convert with Calculate Any
 
 ## What changed from upstream
 
-- **No runtime to install.** One universal (Apple silicon and Intel) `calc` binary, under 2 MB.
+- **No runtime to install.** One `calc` binary for Apple silicon, about 1 MB. Intel Macs are not supported from 5.0.5; [5.0.4](https://github.com/lightningdocfd/alfred-calculate-anything-swift/releases/tag/v5.0.4) is the last release that runs on them.
 - **No API keys.** Fiat rates come from [Frankfurter](https://frankfurter.dev) and [fawazahmed0/currency-api](https://github.com/fawazahmed0/exchange-api). Crypto prices come from CoinGecko, with Coinbase spot as the fallback.
 - **Works offline.** Rates are cached on disk. If every source is down, the last cached rates are shown and labelled as stale.
 - **Fixed upstream bugs:** Fahrenheit to Celsius and Celsius to Kelvin, the UK gallon, millilitres to ounces, VAT rounding, a stray extra row for feet and inches, and doubled spaces in time units.
@@ -41,14 +41,14 @@ Select text in any app and use the Universal Action **Convert with Calculate Any
 
 ## Install
 
-1. Download `CalculateAnything-5.0.5.alfredworkflow` from the [latest release](https://github.com/lightningdocfd/alfred-calculate-anything-swift/releases/latest), or build it yourself. Building the package needs full Xcode (16 or later, for the Swift 6.0 toolchain); the Command Line Tools alone cannot produce the universal binary. If `xcode-select -p` points at the Command Line Tools, switch to Xcode first.
+1. Download `CalculateAnything-5.0.5.alfredworkflow` from the [latest release](https://github.com/lightningdocfd/alfred-calculate-anything-swift/releases/latest), or build it yourself. Building the package needs the Swift 6.0 toolchain or later, from Xcode 16 or its Command Line Tools.
 
    ```sh
    zsh Packaging/build.sh
    ```
 
    The result is `Packaging/dist/CalculateAnything.alfredworkflow`.
-2. Double-click it to import it into Alfred. Alfred 5 with the Powerpack is required. Importing over an earlier version of this fork offers an Update that keeps your settings.
+2. Double-click it to import it into Alfred. An Apple silicon Mac and Alfred 5 with the Powerpack are required. Importing over an earlier version of this fork offers an Update that keeps your settings.
 3. The release is ad-hoc signed, not notarized by Apple. A package downloaded in a browser is quarantined by macOS, and the binary will not run until you clear that once, for this workflow's folder only (its bundle id is `com.calculateanything.swift`):
 
    ```sh
@@ -91,7 +91,7 @@ English, Spanish and Swedish packs for the result text are built into the binary
 
 ## Develop
 
-The tests need full Xcode, which provides XCTest. With only the Command Line Tools, `swift build -c release` still builds a `calc` for Apple silicon.
+The tests need full Xcode, which provides XCTest. The Command Line Tools alone can build and package, but not run the tests.
 
 ```sh
 swift build

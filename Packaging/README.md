@@ -1,6 +1,6 @@
 # Packaging
 
-`build.sh` builds the universal `calc` binary and produces `dist/CalculateAnything.alfredworkflow`.
+`build.sh` builds the Apple silicon (arm64) `calc` binary and produces `dist/CalculateAnything.alfredworkflow`.
 
 ## Build
 
@@ -8,7 +8,7 @@
 Packaging/build.sh
 ```
 
-It runs `swift build -c release --arch arm64 --arch x86_64`, checks `lipo -info`, stages `calc`, `info.plist`, the icons, strips and ad-hoc signs the binary, zips it and prints the stripped binary and zip sizes and the sha256. It builds in a temporary folder (`Packaging/dist.tmp.*`) and replaces `dist` only on success, so a failed build keeps the previous package. The root `info.plist` is the workflow definition; every script filter runs `./calc -- "<query>"` (text after `--` is never read as a flag, so typing `--refresh` only searches) and it has no API-key settings.
+It runs `swift build -c release --arch arm64`, checks `lipo -archs`, stages `calc`, `info.plist`, the icons, strips and ad-hoc signs the binary, zips it and prints the stripped binary and zip sizes and the sha256. It builds in a temporary folder (`Packaging/dist.tmp.*`) and replaces the archive in `dist` only on success, so a failed build keeps the previous package. The root `info.plist` is the workflow definition; every script filter runs `./calc -- "<query>"` (text after `--` is never read as a flag, so typing `--refresh` only searches) and it has no API-key settings.
 
 ## Developer ID signing and notarization
 
@@ -27,4 +27,4 @@ xattr -dr com.apple.quarantine "$HOME/Library/Application Support/Alfred/Alfred.
 
 Replace `user.workflow.XXXX` with this workflow's folder name (Alfred: right-click the workflow, "Open in Finder"), or right-click the workflow folder in Alfred, "Open in Terminal", and run `xattr -dr com.apple.quarantine .`. A Developer ID signed and notarized build does not need this.
 
-Building needs full Xcode 16 or later (Swift 6.0 toolchain). The Command Line Tools alone cannot link the x86_64 half of the universal binary.
+Building needs the Swift 6.0 toolchain or later (Xcode 16 or its Command Line Tools). The tests need full Xcode.

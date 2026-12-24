@@ -2,6 +2,7 @@
 
 ### 5.0.5
 
+- Changed: Apple silicon only, which roughly halves the download; 5.0.4 is the last release for Intel Macs
 - Fixed: the `-` keyword (`-2+3`) failed with a shell syntax error
 - Fixed: stacked discounts report the combined percentage from the discounts themselves, so `20% then 10% off 0` says 28% instead of 100%, and halfway values such as `1% then 6.5%` round up to 7.44% at every price
 - Fixed: a failed packaging build keeps the previous package

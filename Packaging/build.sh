@@ -1,7 +1,7 @@
 #!/usr/bin/env zsh
 set -euo pipefail
 
-# Builds the universal calc binary and zips it with info.plist and assets into an .alfredworkflow.
+# Builds the Apple silicon calc binary and zips it with info.plist and assets into an .alfredworkflow.
 ROOT="${0:A:h:h}"
 cd "${ROOT}"
 FINAL="${ROOT}/Packaging/dist"
@@ -20,13 +20,13 @@ STAGE="${DIST}/stage"
 OUT="${DIST}/CalculateAnything.alfredworkflow"
 mkdir -p "${STAGE}"
 
-swift build -c release --arch arm64 --arch x86_64 --scratch-path "${ROOT}/.build-pkg"
-BIN="$(swift build -c release --arch arm64 --arch x86_64 --scratch-path "${ROOT}/.build-pkg" --show-bin-path)/calc"
+swift build -c release --arch arm64 --scratch-path "${ROOT}/.build-pkg"
+BIN="$(swift build -c release --arch arm64 --scratch-path "${ROOT}/.build-pkg" --show-bin-path)/calc"
 
-# Fail unless both architectures are present.
-INFO="$(lipo -info "${BIN}")"
-print -r -- "${INFO}"
-[[ "${INFO}" == *arm64* && "${INFO}" == *x86_64* ]] || { print -u2 "binary is not universal"; exit 1; }
+# Fail unless the binary is Apple silicon only.
+ARCHS="$(lipo -archs "${BIN}")"
+print -r -- "${ARCHS}"
+[[ "${ARCHS}" == "arm64" ]] || { print -u2 "binary is not arm64"; exit 1; }
 
 cp "${BIN}" "${STAGE}/calc"
 # Symbols are removed before signing, which stripping would otherwise invalidate.
