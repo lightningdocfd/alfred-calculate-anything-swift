@@ -71,6 +71,14 @@ struct PercentageTool: Tool {
             }
         }
 
+        // what % is A of B, what % of B is A
+        if let g = ToolSupport.match("what ?% (?:is )?\(sn) of \(sn) ?\\??", in: q), let a = num(g[0]), let b = num(g[1]) {
+            return isWhatPercent(a, b, context)
+        }
+        if let g = ToolSupport.match("what ?% of \(sn) is \(sn) ?\\??", in: q), let b = num(g[0]), let a = num(g[1]) {
+            return isWhatPercent(a, b, context)
+        }
+
         // A is what % of B
         let what = "(?:is what ?(?:%|percent)(?: of)?|as an? ?(?:%|percent)(?: of)?)"
         if let g = ToolSupport.match("\(sn) ?\(what) ?\(sn)", in: q), let a = num(g[0]), let b = num(g[1]) {

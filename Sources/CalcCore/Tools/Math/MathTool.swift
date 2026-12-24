@@ -1,6 +1,6 @@
 import Foundation
 
-/// Safe arithmetic evaluator: + - * / ^ %, parentheses, implicit multiplication, hex literals, unary minus, common functions (trig in radians), pi/e and k/M/B/T suffixes.
+/// Safe arithmetic evaluator: + - * / ^ %, " x ", "√", space-grouped thousands, parentheses, implicit multiplication, hex literals, unary minus, common functions (trig in radians), pi/e and k/M/B/T suffixes.
 struct MathTool: Tool {
     let name = "math"
     init() {}
@@ -13,7 +13,7 @@ struct MathTool: Tool {
     func result(for query: String, context: Context) -> [AlfredItem]? {
         // "15% of 80 + 1": a percent followed by "of" multiplies; a lone "15% of 80" is the percentage tool's
         if query.mayContain("of"), query.range(of: #"^\s*[-+]?[0-9.,]+\s*%\s*of\s+[-+]?[0-9.,]+\s*$"#, options: [.regularExpression, .caseInsensitive]) != nil { return nil }
-        var text = ToolSupport.expandIndianMultipliers(query, settings: context.settings)
+        var text = Self.joinThousands(ToolSupport.expandIndianMultipliers(query, settings: context.settings))
         if text.mayContain("of") { text = text.replacingOccurrences(of: #"(?<=[0-9.)])(\s*%)\s*of\s+"#, with: "$1 * ", options: [.regularExpression, .caseInsensitive]) }
         var parser = MathParser(Array(text), settings: context.settings)
         let result: MathValue
@@ -52,6 +52,20 @@ struct MathTool: Tool {
             if Decimal(string: raw) != exact { raw = NumberFormat.plain(exact: exact) }
         }
         return [.value(title: shown, copy: shown, raw: raw, strings: context.strings)]
+    }
+
+    /// "1 000 000" as "1000000" (plain or non-breaking spaces). Text shaped like a phone number or date ("555 123-4567", "12/24 100", "(800) 123 456") is left alone.
+    static func joinThousands(_ query: String) -> String {
+        let spaces = "[ \u{00A0}\u{202F}]"
+        guard query.range(of: "[0-9]\(spaces)[0-9]{3}", options: .regularExpression) != nil,
+              query.range(of: "[0-9]-[0-9]|/[0-9]+\(spaces)[0-9]{3}|\\)\(spaces)*[0-9]{1,3}\(spaces)[0-9]{3}", options: .regularExpression) == nil,
+              let group = try? NSRegularExpression(pattern: "(?<![\\w.,])[1-9][0-9]{0,2}(?:\(spaces)[0-9]{3})+(?![0-9])") else { return query }
+        var out = query
+        for m in group.matches(in: query, range: NSRange(query.startIndex..., in: query)).reversed() {
+            guard let r = Range(m.range, in: out) else { continue }
+            out.replaceSubrange(r, with: out[r].filter(\.isNumber))
+        }
+        return out
     }
 
     /// "Invalid input" with a subtitle saying the result is too large or too small to represent.
@@ -159,7 +173,12 @@ struct MathParser {
         }
         // "20% (5)" with the % glued to a number literal multiplies; "20 % (5)" and "(100)%(7)" are modulo
         if n == "(" { return pos > 0 && (chars[pos - 1].isNumber || chars[pos - 1] == ".") }
-        return !(n.isNumber || n == "." || n == "," || n == "π" || n.isLetter)
+        return isTimesWord(chars, at: i) || !(n.isNumber || n == "." || n == "," || n == "π" || n == "√" || n.isLetter)
+    }
+
+    /// True when the "x" at `i` stands alone between spaces, meaning times.
+    private static func isTimesWord(_ chars: [Character], at i: Int) -> Bool {
+        i > 0 && i + 1 < chars.count && (chars[i] == "x" || chars[i] == "X") && chars[i - 1].isWhitespace && chars[i + 1].isWhitespace
     }
 
     /// True when the leading "N%" at `pos` is followed by a binary operator: "20% + 100" means 0.2 + 100.
@@ -167,14 +186,14 @@ struct MathParser {
         guard Self.percentFollows(chars, at: pos) else { return false }
         var i = pos + 1
         while i < chars.count, chars[i].isWhitespace { i += 1 }
-        return i < chars.count && "+-*/×÷()%".contains(chars[i])
+        return i < chars.count && ("+-*/×÷()%".contains(chars[i]) || Self.isTimesWord(chars, at: i))
     }
 
     /// True when nothing multiplicative follows the "%" just consumed: "100 + 20%" is 20% of 100, "100 + 20% * 50" is 0.2 * 50.
     private func percentEndsTerm() -> Bool {
         var i = pos
         while i < chars.count, chars[i].isWhitespace { i += 1 }
-        return i >= chars.count || !"*/×÷%(".contains(chars[i])
+        return i >= chars.count || !("*/×÷%(".contains(chars[i]) || Self.isTimesWord(chars, at: i))
     }
 
     /// sin(pi), cos(pi/2), tan(pi): float noise at a non-zero root is zero, and tan(pi/2) is a domain error, for arguments below 1e9.
@@ -219,6 +238,10 @@ struct MathParser {
     private mutating func term(percentOf base: MathValue? = nil) throws -> MathValue {
         var v = percentSuffix(try unary(), base: base)
         while let c = peek() {
+            if Self.isTimesWord(chars, at: pos) {
+                v = try applyOperator("×", to: v)
+                continue
+            }
             if startsImplicitOperand(c) {
                 sawOperation = true
                 v = v * (try unary())
@@ -255,7 +278,7 @@ struct MathParser {
     private func startsImplicitOperand(_ c: Character) -> Bool {
         // a bare "e" glued to a number ("2e") stays unclaimed rather than reading as 2 * e
         if c == "e" || c == "E", !(pos + 1 < chars.count && chars[pos + 1].isLetter), pos > 0, !chars[pos - 1].isWhitespace, chars[pos - 1] != ")" { return false }
-        return c == "(" || c == "π" || c.isLetter
+        return c == "(" || c == "π" || c == "√" || c.isLetter
     }
 
     private mutating func unary() throws -> MathValue {
@@ -303,6 +326,7 @@ struct MathParser {
         }
         if c == "0", pos + 2 < chars.count, chars[pos + 1] == "x" || chars[pos + 1] == "X", chars[pos + 2].isASCII, chars[pos + 2].isHexDigit { return hexLiteral() }
         if c.isNumber || c == "." || c == "," { return try numberLiteral() }
+        if c == "√" { return try squareRoot() }
         if c.isLetter || c == "π" {
             var word = ""
             while pos < chars.count, chars[pos].isLetter { word.append(chars[pos]); pos += 1 }
@@ -320,6 +344,13 @@ struct MathParser {
             return try Self.apply(key, f, to: arg)
         }
         throw MathTool.EvalError.syntax
+    }
+
+    /// "√" and the operand after it: "√16", "√(9+7)".
+    @inline(never)
+    private mutating func squareRoot() throws -> MathValue {
+        pos += 1; sawOperation = true
+        return try Self.apply("sqrt", { $0.squareRoot() }, to: try unary())
     }
 
     /// The function `f` named `key` at `operand`.
@@ -372,7 +403,7 @@ struct MathParser {
             v = v * MathValue(mult); pos += 1; sawOperation = true
         }
         // a constant or function glued to the number ("2pi", "2sin(0)") binds tighter than * and /, but is not part of an exponent
-        if !inExponent, pos < chars.count, !chars[pos].isWhitespace, chars[pos].isLetter || chars[pos] == "π", startsImplicitOperand(chars[pos]) {
+        if !inExponent, pos < chars.count, !chars[pos].isWhitespace, chars[pos].isLetter || chars[pos] == "π" || chars[pos] == "√", startsImplicitOperand(chars[pos]) {
             sawOperation = true
             v = v * (try power())
         }

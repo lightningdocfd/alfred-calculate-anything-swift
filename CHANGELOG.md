@@ -1,5 +1,11 @@
 # Changelog
 
+### 5.0.6
+
+- New: a spaced `x` multiplies (`2 x 3`), digits grouped by spaces are one number in arithmetic (`1 000 + 1`), `√16` works (with a `√` keyword), a lone `0x1F`, `0b1010` or `0o17` shows its decimal value, and `what percent is 5 of 20` is answered. Text shaped like a phone number or date (`555 123-4567`) is not joined
+- Fixed: `1 000/4` is 250, not the mixed number 1 and 000/4
+- Changed: the workflow diagram reads left to right, in labelled columns with one copy step each
+
 ### 5.0.5
 
 - Changed: Apple silicon only, which roughly halves the download; 5.0.4 is the last release for Intel Macs

@@ -125,7 +125,7 @@ final class FractionTests: XCTestCase {
             ("1/2 x 3 + 1", "2.5"), ("1/2 x 3 + 1e20", "1e+20"), ("1/2 x 3", "1.5"), ("3 x 1/2", "1.5"), ("1/2 X 3 + 1", "2.5"), ("1/2 x 1/3", "1/6"),
             ("1/2 x 1,000", "500"), ("1/2 x 1/3 / 2", "0.08"), ("6 / 1/2 x 3", "9"), ("1/2 x 0x1F", "15.5"), ("0x1F + 1", "32"),
         ])
-        for query in ["2 x 3", "1/2 x 3 x", "1/2 x 3 cm", "1/2x3"] { XCTAssertTrue(round2Run(query).isEmpty, query) }
+        for query in ["1/2 x 3 x", "1/2 x 3 cm", "1/2x3"] { XCTAssertTrue(round2Run(query).isEmpty, query) }
     }
 
     func testGroupingLeavesTighterOperatorsAlone() {

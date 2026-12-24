@@ -48,6 +48,8 @@ struct FractionTool: Tool {
 
     func evaluate(_ query: String, context: Context) async -> [AlfredItem]? {
         guard query.mayContain("/", "frac", "simplify", "reduce") else { return nil }
+        // "1 000/4" is a space-grouped thousand, not a mixed number: leave it to the math tool
+        if query.range(of: #"\d 0\d\d/"#, options: .regularExpression) != nil { return nil }
         let (rows, keyword, ofForm) = exactRows(query, context)
         if rows != nil || keyword { return rows }
         // whatever the exact parser cannot take goes to the math tool with its fractions grouped

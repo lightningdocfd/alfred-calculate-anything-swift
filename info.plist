@@ -12,7 +12,7 @@
 		<array>
 			<dict>
 				<key>destinationuid</key>
-				<string>B63009C8-B767-4E15-AE84-47497244473F</string>
+				<string>ABA18E77-71E3-494A-8735-A60799F419B9</string>
 				<key>modifiers</key>
 				<integer>0</integer>
 				<key>modifiersubtext</key>
@@ -25,7 +25,7 @@
 		<array>
 			<dict>
 				<key>destinationuid</key>
-				<string>5EDDDDAF-7233-461A-AEA4-161072725093</string>
+				<string>4B4D6429-16D7-5566-BA0A-4335F9D036EF</string>
 				<key>modifiers</key>
 				<integer>0</integer>
 				<key>modifiersubtext</key>
@@ -38,7 +38,7 @@
 		<array>
 			<dict>
 				<key>destinationuid</key>
-				<string>B63009C8-B767-4E15-AE84-47497244473F</string>
+				<string>ABA18E77-71E3-494A-8735-A60799F419B9</string>
 				<key>modifiers</key>
 				<integer>0</integer>
 				<key>modifiersubtext</key>
@@ -51,7 +51,7 @@
 		<array>
 			<dict>
 				<key>destinationuid</key>
-				<string>8676A1E1-3F61-4E92-B537-224FB46881BB</string>
+				<string>604FACFA-9834-5909-93BD-212923023D9D</string>
 				<key>modifiers</key>
 				<integer>0</integer>
 				<key>modifiersubtext</key>
@@ -64,7 +64,7 @@
 		<array>
 			<dict>
 				<key>destinationuid</key>
-				<string>E32C2B3A-6CD5-4BAF-8BAB-953A1F64C5DC</string>
+				<string>258E7753-86C2-56CC-A2F5-6F4704831CC6</string>
 				<key>modifiers</key>
 				<integer>0</integer>
 				<key>modifiersubtext</key>
@@ -77,7 +77,7 @@
 		<array>
 			<dict>
 				<key>destinationuid</key>
-				<string>489F2BB1-7C4B-46B2-AB84-B894ACC88BFF</string>
+				<string>8E210F47-CD97-5313-B679-24A09AE06CF6</string>
 				<key>modifiers</key>
 				<integer>0</integer>
 				<key>modifiersubtext</key>
@@ -90,7 +90,7 @@
 		<array>
 			<dict>
 				<key>destinationuid</key>
-				<string>3A5C13D5-9946-4460-8A12-F0F888D8C1B2</string>
+				<string>C719B12E-0FF6-5621-9D47-82F62CAAD8A3</string>
 				<key>modifiers</key>
 				<integer>0</integer>
 				<key>modifiersubtext</key>
@@ -103,20 +103,7 @@
 		<array>
 			<dict>
 				<key>destinationuid</key>
-				<string>5EDDDDAF-7233-461A-AEA4-161072725093</string>
-				<key>modifiers</key>
-				<integer>0</integer>
-				<key>modifiersubtext</key>
-				<string></string>
-				<key>vitoclose</key>
-				<false/>
-			</dict>
-		</array>
-		<key>167D193F-A3E6-4021-9DEE-4994747FADFE</key>
-		<array>
-			<dict>
-				<key>destinationuid</key>
-				<string>ABA18E77-71E3-494A-8735-A60799F419B9</string>
+				<string>4B4D6429-16D7-5566-BA0A-4335F9D036EF</string>
 				<key>modifiers</key>
 				<integer>0</integer>
 				<key>modifiersubtext</key>
@@ -129,7 +116,7 @@
 		<array>
 			<dict>
 				<key>destinationuid</key>
-				<string>8676A1E1-3F61-4E92-B537-224FB46881BB</string>
+				<string>604FACFA-9834-5909-93BD-212923023D9D</string>
 				<key>modifiers</key>
 				<integer>0</integer>
 				<key>modifiersubtext</key>
@@ -142,7 +129,7 @@
 		<array>
 			<dict>
 				<key>destinationuid</key>
-				<string>5EDDDDAF-7233-461A-AEA4-161072725093</string>
+				<string>4B4D6429-16D7-5566-BA0A-4335F9D036EF</string>
 				<key>modifiers</key>
 				<integer>0</integer>
 				<key>modifiersubtext</key>
@@ -155,7 +142,7 @@
 		<array>
 			<dict>
 				<key>destinationuid</key>
-				<string>E32C2B3A-6CD5-4BAF-8BAB-953A1F64C5DC</string>
+				<string>258E7753-86C2-56CC-A2F5-6F4704831CC6</string>
 				<key>modifiers</key>
 				<integer>0</integer>
 				<key>modifiersubtext</key>
@@ -168,7 +155,7 @@
 		<array>
 			<dict>
 				<key>destinationuid</key>
-				<string>E32C2B3A-6CD5-4BAF-8BAB-953A1F64C5DC</string>
+				<string>258E7753-86C2-56CC-A2F5-6F4704831CC6</string>
 				<key>modifiers</key>
 				<integer>0</integer>
 				<key>modifiersubtext</key>
@@ -194,7 +181,7 @@
 		<array>
 			<dict>
 				<key>destinationuid</key>
-				<string>3A5C13D5-9946-4460-8A12-F0F888D8C1B2</string>
+				<string>C719B12E-0FF6-5621-9D47-82F62CAAD8A3</string>
 				<key>modifiers</key>
 				<integer>0</integer>
 				<key>modifiersubtext</key>
@@ -207,7 +194,7 @@
 		<array>
 			<dict>
 				<key>destinationuid</key>
-				<string>B63009C8-B767-4E15-AE84-47497244473F</string>
+				<string>ABA18E77-71E3-494A-8735-A60799F419B9</string>
 				<key>modifiers</key>
 				<integer>0</integer>
 				<key>modifiersubtext</key>
@@ -220,7 +207,7 @@
 		<array>
 			<dict>
 				<key>destinationuid</key>
-				<string>DDC74ECE-9DC1-5850-94D6-45EB4C70AA09</string>
+				<string>9B9AE306-1E28-5A1D-B017-120E7BFB405B</string>
 				<key>modifiers</key>
 				<integer>0</integer>
 				<key>modifiersubtext</key>
@@ -233,7 +220,7 @@
 		<array>
 			<dict>
 				<key>destinationuid</key>
-				<string>B63009C8-B767-4E15-AE84-47497244473F</string>
+				<string>ABA18E77-71E3-494A-8735-A60799F419B9</string>
 				<key>modifiers</key>
 				<integer>0</integer>
 				<key>modifiersubtext</key>
@@ -246,7 +233,7 @@
 		<array>
 			<dict>
 				<key>destinationuid</key>
-				<string>5EDDDDAF-7233-461A-AEA4-161072725093</string>
+				<string>4B4D6429-16D7-5566-BA0A-4335F9D036EF</string>
 				<key>modifiers</key>
 				<integer>0</integer>
 				<key>modifiersubtext</key>
@@ -259,20 +246,7 @@
 		<array>
 			<dict>
 				<key>destinationuid</key>
-				<string>E32C2B3A-6CD5-4BAF-8BAB-953A1F64C5DC</string>
-				<key>modifiers</key>
-				<integer>0</integer>
-				<key>modifiersubtext</key>
-				<string></string>
-				<key>vitoclose</key>
-				<false/>
-			</dict>
-		</array>
-		<key>3A5C13D5-9946-4460-8A12-F0F888D8C1B2</key>
-		<array>
-			<dict>
-				<key>destinationuid</key>
-				<string>ABA18E77-71E3-494A-8735-A60799F419B9</string>
+				<string>258E7753-86C2-56CC-A2F5-6F4704831CC6</string>
 				<key>modifiers</key>
 				<integer>0</integer>
 				<key>modifiersubtext</key>
@@ -285,7 +259,7 @@
 		<array>
 			<dict>
 				<key>destinationuid</key>
-				<string>5EDDDDAF-7233-461A-AEA4-161072725093</string>
+				<string>4B4D6429-16D7-5566-BA0A-4335F9D036EF</string>
 				<key>modifiers</key>
 				<integer>0</integer>
 				<key>modifiersubtext</key>
@@ -298,7 +272,7 @@
 		<array>
 			<dict>
 				<key>destinationuid</key>
-				<string>E32C2B3A-6CD5-4BAF-8BAB-953A1F64C5DC</string>
+				<string>258E7753-86C2-56CC-A2F5-6F4704831CC6</string>
 				<key>modifiers</key>
 				<integer>0</integer>
 				<key>modifiersubtext</key>
@@ -311,20 +285,7 @@
 		<array>
 			<dict>
 				<key>destinationuid</key>
-				<string>167D193F-A3E6-4021-9DEE-4994747FADFE</string>
-				<key>modifiers</key>
-				<integer>0</integer>
-				<key>modifiersubtext</key>
-				<string></string>
-				<key>vitoclose</key>
-				<false/>
-			</dict>
-		</array>
-		<key>489F2BB1-7C4B-46B2-AB84-B894ACC88BFF</key>
-		<array>
-			<dict>
-				<key>destinationuid</key>
-				<string>ABA18E77-71E3-494A-8735-A60799F419B9</string>
+				<string>1952EB2F-8803-5C83-B644-751D3DD45BB8</string>
 				<key>modifiers</key>
 				<integer>0</integer>
 				<key>modifiersubtext</key>
@@ -337,20 +298,7 @@
 		<array>
 			<dict>
 				<key>destinationuid</key>
-				<string>E32C2B3A-6CD5-4BAF-8BAB-953A1F64C5DC</string>
-				<key>modifiers</key>
-				<integer>0</integer>
-				<key>modifiersubtext</key>
-				<string></string>
-				<key>vitoclose</key>
-				<false/>
-			</dict>
-		</array>
-		<key>5EDDDDAF-7233-461A-AEA4-161072725093</key>
-		<array>
-			<dict>
-				<key>destinationuid</key>
-				<string>ABA18E77-71E3-494A-8735-A60799F419B9</string>
+				<string>258E7753-86C2-56CC-A2F5-6F4704831CC6</string>
 				<key>modifiers</key>
 				<integer>0</integer>
 				<key>modifiersubtext</key>
@@ -363,7 +311,7 @@
 		<array>
 			<dict>
 				<key>destinationuid</key>
-				<string>489F2BB1-7C4B-46B2-AB84-B894ACC88BFF</string>
+				<string>8E210F47-CD97-5313-B679-24A09AE06CF6</string>
 				<key>modifiers</key>
 				<integer>0</integer>
 				<key>modifiersubtext</key>
@@ -376,7 +324,7 @@
 		<array>
 			<dict>
 				<key>destinationuid</key>
-				<string>489F2BB1-7C4B-46B2-AB84-B894ACC88BFF</string>
+				<string>8E210F47-CD97-5313-B679-24A09AE06CF6</string>
 				<key>modifiers</key>
 				<integer>0</integer>
 				<key>modifiersubtext</key>
@@ -389,7 +337,7 @@
 		<array>
 			<dict>
 				<key>destinationuid</key>
-				<string>489F2BB1-7C4B-46B2-AB84-B894ACC88BFF</string>
+				<string>8E210F47-CD97-5313-B679-24A09AE06CF6</string>
 				<key>modifiers</key>
 				<integer>0</integer>
 				<key>modifiersubtext</key>
@@ -402,7 +350,7 @@
 		<array>
 			<dict>
 				<key>destinationuid</key>
-				<string>B63009C8-B767-4E15-AE84-47497244473F</string>
+				<string>ABA18E77-71E3-494A-8735-A60799F419B9</string>
 				<key>modifiers</key>
 				<integer>0</integer>
 				<key>modifiersubtext</key>
@@ -415,7 +363,7 @@
 		<array>
 			<dict>
 				<key>destinationuid</key>
-				<string>B63009C8-B767-4E15-AE84-47497244473F</string>
+				<string>ABA18E77-71E3-494A-8735-A60799F419B9</string>
 				<key>modifiers</key>
 				<integer>0</integer>
 				<key>modifiersubtext</key>
@@ -428,7 +376,7 @@
 		<array>
 			<dict>
 				<key>destinationuid</key>
-				<string>167D193F-A3E6-4021-9DEE-4994747FADFE</string>
+				<string>1952EB2F-8803-5C83-B644-751D3DD45BB8</string>
 				<key>modifiers</key>
 				<integer>0</integer>
 				<key>modifiersubtext</key>
@@ -454,7 +402,7 @@
 		<array>
 			<dict>
 				<key>destinationuid</key>
-				<string>489F2BB1-7C4B-46B2-AB84-B894ACC88BFF</string>
+				<string>8E210F47-CD97-5313-B679-24A09AE06CF6</string>
 				<key>modifiers</key>
 				<integer>0</integer>
 				<key>modifiersubtext</key>
@@ -467,7 +415,7 @@
 		<array>
 			<dict>
 				<key>destinationuid</key>
-				<string>3A5C13D5-9946-4460-8A12-F0F888D8C1B2</string>
+				<string>C719B12E-0FF6-5621-9D47-82F62CAAD8A3</string>
 				<key>modifiers</key>
 				<integer>0</integer>
 				<key>modifiersubtext</key>
@@ -480,7 +428,7 @@
 		<array>
 			<dict>
 				<key>destinationuid</key>
-				<string>B63009C8-B767-4E15-AE84-47497244473F</string>
+				<string>ABA18E77-71E3-494A-8735-A60799F419B9</string>
 				<key>modifiers</key>
 				<integer>0</integer>
 				<key>modifiersubtext</key>
@@ -493,20 +441,7 @@
 		<array>
 			<dict>
 				<key>destinationuid</key>
-				<string>8676A1E1-3F61-4E92-B537-224FB46881BB</string>
-				<key>modifiers</key>
-				<integer>0</integer>
-				<key>modifiersubtext</key>
-				<string></string>
-				<key>vitoclose</key>
-				<false/>
-			</dict>
-		</array>
-		<key>8676A1E1-3F61-4E92-B537-224FB46881BB</key>
-		<array>
-			<dict>
-				<key>destinationuid</key>
-				<string>ABA18E77-71E3-494A-8735-A60799F419B9</string>
+				<string>604FACFA-9834-5909-93BD-212923023D9D</string>
 				<key>modifiers</key>
 				<integer>0</integer>
 				<key>modifiersubtext</key>
@@ -532,7 +467,7 @@
 		<array>
 			<dict>
 				<key>destinationuid</key>
-				<string>B63009C8-B767-4E15-AE84-47497244473F</string>
+				<string>ABA18E77-71E3-494A-8735-A60799F419B9</string>
 				<key>modifiers</key>
 				<integer>0</integer>
 				<key>modifiersubtext</key>
@@ -545,7 +480,7 @@
 		<array>
 			<dict>
 				<key>destinationuid</key>
-				<string>B63009C8-B767-4E15-AE84-47497244473F</string>
+				<string>ABA18E77-71E3-494A-8735-A60799F419B9</string>
 				<key>modifiers</key>
 				<integer>0</integer>
 				<key>modifiersubtext</key>
@@ -558,7 +493,7 @@
 		<array>
 			<dict>
 				<key>destinationuid</key>
-				<string>5EDDDDAF-7233-461A-AEA4-161072725093</string>
+				<string>4B4D6429-16D7-5566-BA0A-4335F9D036EF</string>
 				<key>modifiers</key>
 				<integer>0</integer>
 				<key>modifiersubtext</key>
@@ -571,7 +506,7 @@
 		<array>
 			<dict>
 				<key>destinationuid</key>
-				<string>489F2BB1-7C4B-46B2-AB84-B894ACC88BFF</string>
+				<string>8E210F47-CD97-5313-B679-24A09AE06CF6</string>
 				<key>modifiers</key>
 				<integer>0</integer>
 				<key>modifiersubtext</key>
@@ -584,7 +519,7 @@
 		<array>
 			<dict>
 				<key>destinationuid</key>
-				<string>B63009C8-B767-4E15-AE84-47497244473F</string>
+				<string>ABA18E77-71E3-494A-8735-A60799F419B9</string>
 				<key>modifiers</key>
 				<integer>0</integer>
 				<key>modifiersubtext</key>
@@ -597,7 +532,7 @@
 		<array>
 			<dict>
 				<key>destinationuid</key>
-				<string>8676A1E1-3F61-4E92-B537-224FB46881BB</string>
+				<string>604FACFA-9834-5909-93BD-212923023D9D</string>
 				<key>modifiers</key>
 				<integer>0</integer>
 				<key>modifiersubtext</key>
@@ -606,13 +541,11 @@
 				<false/>
 			</dict>
 		</array>
-		<key>ABA18E77-71E3-494A-8735-A60799F419B9</key>
-		<array/>
 		<key>ABA77C35-41D6-4091-86B4-F2B5ED516F6D</key>
 		<array>
 			<dict>
 				<key>destinationuid</key>
-				<string>E32C2B3A-6CD5-4BAF-8BAB-953A1F64C5DC</string>
+				<string>258E7753-86C2-56CC-A2F5-6F4704831CC6</string>
 				<key>modifiers</key>
 				<integer>0</integer>
 				<key>modifiersubtext</key>
@@ -625,7 +558,7 @@
 		<array>
 			<dict>
 				<key>destinationuid</key>
-				<string>E32C2B3A-6CD5-4BAF-8BAB-953A1F64C5DC</string>
+				<string>258E7753-86C2-56CC-A2F5-6F4704831CC6</string>
 				<key>modifiers</key>
 				<integer>0</integer>
 				<key>modifiersubtext</key>
@@ -638,7 +571,7 @@
 		<array>
 			<dict>
 				<key>destinationuid</key>
-				<string>489F2BB1-7C4B-46B2-AB84-B894ACC88BFF</string>
+				<string>8E210F47-CD97-5313-B679-24A09AE06CF6</string>
 				<key>modifiers</key>
 				<integer>0</integer>
 				<key>modifiersubtext</key>
@@ -651,7 +584,7 @@
 		<array>
 			<dict>
 				<key>destinationuid</key>
-				<string>489F2BB1-7C4B-46B2-AB84-B894ACC88BFF</string>
+				<string>8E210F47-CD97-5313-B679-24A09AE06CF6</string>
 				<key>modifiers</key>
 				<integer>0</integer>
 				<key>modifiersubtext</key>
@@ -664,7 +597,7 @@
 		<array>
 			<dict>
 				<key>destinationuid</key>
-				<string>E32C2B3A-6CD5-4BAF-8BAB-953A1F64C5DC</string>
+				<string>258E7753-86C2-56CC-A2F5-6F4704831CC6</string>
 				<key>modifiers</key>
 				<integer>0</integer>
 				<key>modifiersubtext</key>
@@ -673,11 +606,11 @@
 				<false/>
 			</dict>
 		</array>
-		<key>B63009C8-B767-4E15-AE84-47497244473F</key>
+		<key>B7A1F0C2-3D54-4E8B-9C16-7F2A5D4E8A31</key>
 		<array>
 			<dict>
 				<key>destinationuid</key>
-				<string>ABA18E77-71E3-494A-8735-A60799F419B9</string>
+				<string>258E7753-86C2-56CC-A2F5-6F4704831CC6</string>
 				<key>modifiers</key>
 				<integer>0</integer>
 				<key>modifiersubtext</key>
@@ -690,7 +623,7 @@
 		<array>
 			<dict>
 				<key>destinationuid</key>
-				<string>B63009C8-B767-4E15-AE84-47497244473F</string>
+				<string>ABA18E77-71E3-494A-8735-A60799F419B9</string>
 				<key>modifiers</key>
 				<integer>0</integer>
 				<key>modifiersubtext</key>
@@ -718,7 +651,7 @@
 		<array>
 			<dict>
 				<key>destinationuid</key>
-				<string>8676A1E1-3F61-4E92-B537-224FB46881BB</string>
+				<string>604FACFA-9834-5909-93BD-212923023D9D</string>
 				<key>modifiers</key>
 				<integer>0</integer>
 				<key>modifiersubtext</key>
@@ -731,7 +664,7 @@
 		<array>
 			<dict>
 				<key>destinationuid</key>
-				<string>5EDDDDAF-7233-461A-AEA4-161072725093</string>
+				<string>4B4D6429-16D7-5566-BA0A-4335F9D036EF</string>
 				<key>modifiers</key>
 				<integer>0</integer>
 				<key>modifiersubtext</key>
@@ -744,7 +677,7 @@
 		<array>
 			<dict>
 				<key>destinationuid</key>
-				<string>B63009C8-B767-4E15-AE84-47497244473F</string>
+				<string>ABA18E77-71E3-494A-8735-A60799F419B9</string>
 				<key>modifiers</key>
 				<integer>0</integer>
 				<key>modifiersubtext</key>
@@ -770,7 +703,7 @@
 		<array>
 			<dict>
 				<key>destinationuid</key>
-				<string>8676A1E1-3F61-4E92-B537-224FB46881BB</string>
+				<string>604FACFA-9834-5909-93BD-212923023D9D</string>
 				<key>modifiers</key>
 				<integer>0</integer>
 				<key>modifiersubtext</key>
@@ -783,7 +716,7 @@
 		<array>
 			<dict>
 				<key>destinationuid</key>
-				<string>E32C2B3A-6CD5-4BAF-8BAB-953A1F64C5DC</string>
+				<string>258E7753-86C2-56CC-A2F5-6F4704831CC6</string>
 				<key>modifiers</key>
 				<integer>0</integer>
 				<key>modifiersubtext</key>
@@ -796,7 +729,7 @@
 		<array>
 			<dict>
 				<key>destinationuid</key>
-				<string>DDC74ECE-9DC1-5850-94D6-45EB4C70AA09</string>
+				<string>9B9AE306-1E28-5A1D-B017-120E7BFB405B</string>
 				<key>modifiers</key>
 				<integer>0</integer>
 				<key>modifiersubtext</key>
@@ -809,7 +742,7 @@
 		<array>
 			<dict>
 				<key>destinationuid</key>
-				<string>3A5C13D5-9946-4460-8A12-F0F888D8C1B2</string>
+				<string>C719B12E-0FF6-5621-9D47-82F62CAAD8A3</string>
 				<key>modifiers</key>
 				<integer>0</integer>
 				<key>modifiersubtext</key>
@@ -822,7 +755,7 @@
 		<array>
 			<dict>
 				<key>destinationuid</key>
-				<string>167D193F-A3E6-4021-9DEE-4994747FADFE</string>
+				<string>1952EB2F-8803-5C83-B644-751D3DD45BB8</string>
 				<key>modifiers</key>
 				<integer>0</integer>
 				<key>modifiersubtext</key>
@@ -835,20 +768,7 @@
 		<array>
 			<dict>
 				<key>destinationuid</key>
-				<string>8676A1E1-3F61-4E92-B537-224FB46881BB</string>
-				<key>modifiers</key>
-				<integer>0</integer>
-				<key>modifiersubtext</key>
-				<string></string>
-				<key>vitoclose</key>
-				<false/>
-			</dict>
-		</array>
-		<key>E32C2B3A-6CD5-4BAF-8BAB-953A1F64C5DC</key>
-		<array>
-			<dict>
-				<key>destinationuid</key>
-				<string>ABA18E77-71E3-494A-8735-A60799F419B9</string>
+				<string>604FACFA-9834-5909-93BD-212923023D9D</string>
 				<key>modifiers</key>
 				<integer>0</integer>
 				<key>modifiersubtext</key>
@@ -861,7 +781,7 @@
 		<array>
 			<dict>
 				<key>destinationuid</key>
-				<string>E32C2B3A-6CD5-4BAF-8BAB-953A1F64C5DC</string>
+				<string>258E7753-86C2-56CC-A2F5-6F4704831CC6</string>
 				<key>modifiers</key>
 				<integer>0</integer>
 				<key>modifiersubtext</key>
@@ -874,20 +794,7 @@
 		<array>
 			<dict>
 				<key>destinationuid</key>
-				<string>5EDDDDAF-7233-461A-AEA4-161072725093</string>
-				<key>modifiers</key>
-				<integer>0</integer>
-				<key>modifiersubtext</key>
-				<string></string>
-				<key>vitoclose</key>
-				<false/>
-			</dict>
-		</array>
-		<key>DDC74ECE-9DC1-5850-94D6-45EB4C70AA09</key>
-		<array>
-			<dict>
-				<key>destinationuid</key>
-				<string>ABA18E77-71E3-494A-8735-A60799F419B9</string>
+				<string>4B4D6429-16D7-5566-BA0A-4335F9D036EF</string>
 				<key>modifiers</key>
 				<integer>0</integer>
 				<key>modifiersubtext</key>
@@ -1596,25 +1503,6 @@
 		<dict>
 			<key>config</key>
 			<dict>
-				<key>autopaste</key>
-				<false/>
-				<key>clipboardtext</key>
-				<string>{query}</string>
-				<key>ignoredynamicplaceholders</key>
-				<false/>
-				<key>transient</key>
-				<false/>
-			</dict>
-			<key>type</key>
-			<string>alfred.workflow.output.clipboard</string>
-			<key>uid</key>
-			<string>ABA18E77-71E3-494A-8735-A60799F419B9</string>
-			<key>version</key>
-			<integer>3</integer>
-		</dict>
-		<dict>
-			<key>config</key>
-			<dict>
 				<key>argumenttype</key>
 				<integer>2</integer>
 				<key>keyword</key>
@@ -1723,6 +1611,55 @@
 			<string>alfred.workflow.input.scriptfilter</string>
 			<key>uid</key>
 			<string>5C6E2120-C85C-4EEF-B981-7B2341756326</string>
+			<key>version</key>
+			<integer>3</integer>
+		</dict>
+		<dict>
+			<key>config</key>
+			<dict>
+				<key>alfredfiltersresults</key>
+				<false/>
+				<key>alfredfiltersresultsmatchmode</key>
+				<integer>0</integer>
+				<key>argumenttreatemptyqueryasnil</key>
+				<false/>
+				<key>argumenttrimmode</key>
+				<integer>0</integer>
+				<key>argumenttype</key>
+				<integer>1</integer>
+				<key>escaping</key>
+				<integer>0</integer>
+				<key>keyword</key>
+				<string>√</string>
+				<key>queuedelaycustom</key>
+				<integer>3</integer>
+				<key>queuedelayimmediatelyinitially</key>
+				<true/>
+				<key>queuedelaymode</key>
+				<integer>0</integer>
+				<key>queuemode</key>
+				<integer>2</integer>
+				<key>runningsubtext</key>
+				<string>Calculating...</string>
+				<key>script</key>
+				<string>./calc -- "√$1"</string>
+				<key>scriptargtype</key>
+				<integer>1</integer>
+				<key>scriptfile</key>
+				<string></string>
+				<key>subtext</key>
+				<string>Type a calculation</string>
+				<key>title</key>
+				<string>Calculate Anything: √</string>
+				<key>type</key>
+				<integer>0</integer>
+				<key>withspace</key>
+				<false/>
+			</dict>
+			<key>type</key>
+			<string>alfred.workflow.input.scriptfilter</string>
+			<key>uid</key>
+			<string>B7A1F0C2-3D54-4E8B-9C16-7F2A5D4E8A31</string>
 			<key>version</key>
 			<integer>3</integer>
 		</dict>
@@ -3655,66 +3592,6 @@
 		</dict>
 		<dict>
 			<key>config</key>
-			<dict/>
-			<key>type</key>
-			<string>alfred.workflow.utility.junction</string>
-			<key>uid</key>
-			<string>B63009C8-B767-4E15-AE84-47497244473F</string>
-			<key>version</key>
-			<integer>1</integer>
-		</dict>
-		<dict>
-			<key>config</key>
-			<dict/>
-			<key>type</key>
-			<string>alfred.workflow.utility.junction</string>
-			<key>uid</key>
-			<string>3A5C13D5-9946-4460-8A12-F0F888D8C1B2</string>
-			<key>version</key>
-			<integer>1</integer>
-		</dict>
-		<dict>
-			<key>config</key>
-			<dict/>
-			<key>type</key>
-			<string>alfred.workflow.utility.junction</string>
-			<key>uid</key>
-			<string>E32C2B3A-6CD5-4BAF-8BAB-953A1F64C5DC</string>
-			<key>version</key>
-			<integer>1</integer>
-		</dict>
-		<dict>
-			<key>config</key>
-			<dict/>
-			<key>type</key>
-			<string>alfred.workflow.utility.junction</string>
-			<key>uid</key>
-			<string>489F2BB1-7C4B-46B2-AB84-B894ACC88BFF</string>
-			<key>version</key>
-			<integer>1</integer>
-		</dict>
-		<dict>
-			<key>config</key>
-			<dict/>
-			<key>type</key>
-			<string>alfred.workflow.utility.junction</string>
-			<key>uid</key>
-			<string>167D193F-A3E6-4021-9DEE-4994747FADFE</string>
-			<key>version</key>
-			<integer>1</integer>
-		</dict>
-		<dict>
-			<key>config</key>
-			<dict/>
-			<key>type</key>
-			<string>alfred.workflow.utility.junction</string>
-			<key>uid</key>
-			<string>5EDDDDAF-7233-461A-AEA4-161072725093</string>
-			<key>version</key>
-			<integer>1</integer>
-		</dict>
-		<dict>
-			<key>config</key>
 			<dict>
 				<key>alfredfiltersresults</key>
 				<false/>
@@ -3813,16 +3690,6 @@
 		</dict>
 		<dict>
 			<key>config</key>
-			<dict/>
-			<key>type</key>
-			<string>alfred.workflow.utility.junction</string>
-			<key>uid</key>
-			<string>8676A1E1-3F61-4E92-B537-224FB46881BB</string>
-			<key>version</key>
-			<integer>1</integer>
-		</dict>
-		<dict>
-			<key>config</key>
 			<dict>
 				<key>acceptsfiles</key>
 				<false/>
@@ -3844,19 +3711,161 @@
 		</dict>
 		<dict>
 			<key>config</key>
-			<dict/>
+			<dict>
+				<key>autopaste</key>
+				<false/>
+				<key>clipboardtext</key>
+				<string>{query}</string>
+				<key>ignoredynamicplaceholders</key>
+				<false/>
+				<key>transient</key>
+				<false/>
+			</dict>
 			<key>type</key>
-			<string>alfred.workflow.utility.junction</string>
+			<string>alfred.workflow.output.clipboard</string>
 			<key>uid</key>
-			<string>DDC74ECE-9DC1-5850-94D6-45EB4C70AA09</string>
+			<string>ABA18E77-71E3-494A-8735-A60799F419B9</string>
 			<key>version</key>
-			<integer>1</integer>
+			<integer>3</integer>
+		</dict>
+		<dict>
+			<key>config</key>
+			<dict>
+				<key>autopaste</key>
+				<false/>
+				<key>clipboardtext</key>
+				<string>{query}</string>
+				<key>ignoredynamicplaceholders</key>
+				<false/>
+				<key>transient</key>
+				<false/>
+			</dict>
+			<key>type</key>
+			<string>alfred.workflow.output.clipboard</string>
+			<key>uid</key>
+			<string>258E7753-86C2-56CC-A2F5-6F4704831CC6</string>
+			<key>version</key>
+			<integer>3</integer>
+		</dict>
+		<dict>
+			<key>config</key>
+			<dict>
+				<key>autopaste</key>
+				<false/>
+				<key>clipboardtext</key>
+				<string>{query}</string>
+				<key>ignoredynamicplaceholders</key>
+				<false/>
+				<key>transient</key>
+				<false/>
+			</dict>
+			<key>type</key>
+			<string>alfred.workflow.output.clipboard</string>
+			<key>uid</key>
+			<string>8E210F47-CD97-5313-B679-24A09AE06CF6</string>
+			<key>version</key>
+			<integer>3</integer>
+		</dict>
+		<dict>
+			<key>config</key>
+			<dict>
+				<key>autopaste</key>
+				<false/>
+				<key>clipboardtext</key>
+				<string>{query}</string>
+				<key>ignoredynamicplaceholders</key>
+				<false/>
+				<key>transient</key>
+				<false/>
+			</dict>
+			<key>type</key>
+			<string>alfred.workflow.output.clipboard</string>
+			<key>uid</key>
+			<string>C719B12E-0FF6-5621-9D47-82F62CAAD8A3</string>
+			<key>version</key>
+			<integer>3</integer>
+		</dict>
+		<dict>
+			<key>config</key>
+			<dict>
+				<key>autopaste</key>
+				<false/>
+				<key>clipboardtext</key>
+				<string>{query}</string>
+				<key>ignoredynamicplaceholders</key>
+				<false/>
+				<key>transient</key>
+				<false/>
+			</dict>
+			<key>type</key>
+			<string>alfred.workflow.output.clipboard</string>
+			<key>uid</key>
+			<string>1952EB2F-8803-5C83-B644-751D3DD45BB8</string>
+			<key>version</key>
+			<integer>3</integer>
+		</dict>
+		<dict>
+			<key>config</key>
+			<dict>
+				<key>autopaste</key>
+				<false/>
+				<key>clipboardtext</key>
+				<string>{query}</string>
+				<key>ignoredynamicplaceholders</key>
+				<false/>
+				<key>transient</key>
+				<false/>
+			</dict>
+			<key>type</key>
+			<string>alfred.workflow.output.clipboard</string>
+			<key>uid</key>
+			<string>4B4D6429-16D7-5566-BA0A-4335F9D036EF</string>
+			<key>version</key>
+			<integer>3</integer>
+		</dict>
+		<dict>
+			<key>config</key>
+			<dict>
+				<key>autopaste</key>
+				<false/>
+				<key>clipboardtext</key>
+				<string>{query}</string>
+				<key>ignoredynamicplaceholders</key>
+				<false/>
+				<key>transient</key>
+				<false/>
+			</dict>
+			<key>type</key>
+			<string>alfred.workflow.output.clipboard</string>
+			<key>uid</key>
+			<string>604FACFA-9834-5909-93BD-212923023D9D</string>
+			<key>version</key>
+			<integer>3</integer>
+		</dict>
+		<dict>
+			<key>config</key>
+			<dict>
+				<key>autopaste</key>
+				<false/>
+				<key>clipboardtext</key>
+				<string>{query}</string>
+				<key>ignoredynamicplaceholders</key>
+				<false/>
+				<key>transient</key>
+				<false/>
+			</dict>
+			<key>type</key>
+			<string>alfred.workflow.output.clipboard</string>
+			<key>uid</key>
+			<string>9B9AE306-1E28-5A1D-B017-120E7BFB405B</string>
+			<key>version</key>
+			<integer>3</integer>
 		</dict>
 	</array>
 	<key>readme</key>
 	<string>Calculate Anything is a native Swift Alfred workflow: no PHP, no API keys.
 
-Type a calculation that starts with a digit, or use a keyword: calc, =, #, (, %, vat, tip, frac, invest, cost, price, tax, was, time, rgb, hsl, sqrt, what, days, contrast, lighten, darken and more.
+Type a calculation that starts with a digit, or use a keyword: calc, =, #, (, %, vat, tip, frac, invest, cost, price, tax, was, time, rgb, hsl, sqrt, √, what, days, contrast, lighten, darken and more.
 
 Examples: 100 usd to eur, 10 km, 10 km to mi, 5 ft 3 in to cm, tip 85 at 18% split 3, time 10 days after 2026-12-25, 20% of 150, 255 to hex, 3pm in PT, #ff8800, calc what is 20% of 150.
 
@@ -3867,666 +3876,664 @@ Source and docs: see the repository README.</string>
 	<dict>
 		<key>00D9A9DF-F127-4AD2-A690-9839954F0748</key>
 		<dict>
-			<key>xpos</key>
-			<integer>260</integer>
-			<key>ypos</key>
-			<integer>1290</integer>
 			<key>colorindex</key>
 			<integer>1</integer>
+			<key>xpos</key>
+			<integer>40</integer>
+			<key>ypos</key>
+			<integer>1290</integer>
 		</dict>
 		<key>026D285C-F618-43E4-B91D-46222EEFB360</key>
 		<dict>
-			<key>xpos</key>
-			<integer>260</integer>
-			<key>ypos</key>
-			<integer>5565</integer>
 			<key>colorindex</key>
 			<integer>6</integer>
+			<key>xpos</key>
+			<integer>1480</integer>
+			<key>ypos</key>
+			<integer>415</integer>
 		</dict>
 		<key>02CB4726-DF90-475A-835E-0038EE019394</key>
 		<dict>
-			<key>xpos</key>
-			<integer>260</integer>
-			<key>ypos</key>
-			<integer>40</integer>
 			<key>colorindex</key>
 			<integer>1</integer>
+			<key>xpos</key>
+			<integer>40</integer>
+			<key>ypos</key>
+			<integer>40</integer>
 		</dict>
 		<key>041AD06E-7177-4950-A580-0ED8567A352D</key>
 		<dict>
-			<key>xpos</key>
-			<integer>260</integer>
-			<key>ypos</key>
-			<integer>6645</integer>
 			<key>colorindex</key>
 			<integer>7</integer>
+			<key>xpos</key>
+			<integer>1840</integer>
+			<key>ypos</key>
+			<integer>415</integer>
 		</dict>
 		<key>04E5BDE1-105A-4BCC-95BC-8810180859A7</key>
 		<dict>
-			<key>xpos</key>
-			<integer>260</integer>
-			<key>ypos</key>
-			<integer>2325</integer>
 			<key>colorindex</key>
 			<integer>3</integer>
+			<key>xpos</key>
+			<integer>400</integer>
+			<key>ypos</key>
+			<integer>290</integer>
 		</dict>
 		<key>081E10E1-794F-49EE-91AC-3D175AA2B032</key>
 		<dict>
-			<key>xpos</key>
-			<integer>260</integer>
-			<key>ypos</key>
-			<integer>4405</integer>
 			<key>colorindex</key>
 			<integer>4</integer>
+			<key>xpos</key>
+			<integer>760</integer>
+			<key>ypos</key>
+			<integer>790</integer>
 		</dict>
 		<key>0DF90ED2-F7CA-4835-ABBB-C4E1459C29DE</key>
 		<dict>
-			<key>xpos</key>
-			<integer>260</integer>
-			<key>ypos</key>
-			<integer>1995</integer>
 			<key>colorindex</key>
 			<integer>2</integer>
+			<key>xpos</key>
+			<integer>1120</integer>
+			<key>ypos</key>
+			<integer>415</integer>
 		</dict>
 		<key>13A2A212-6089-4115-BFE6-F42C94F08B7F</key>
 		<dict>
-			<key>xpos</key>
-			<integer>260</integer>
-			<key>ypos</key>
-			<integer>5190</integer>
 			<key>colorindex</key>
 			<integer>6</integer>
-		</dict>
-		<key>167D193F-A3E6-4021-9DEE-4994747FADFE</key>
-		<dict>
 			<key>xpos</key>
-			<integer>540</integer>
+			<integer>1480</integer>
 			<key>ypos</key>
-			<integer>4890</integer>
+			<integer>40</integer>
+		</dict>
+		<key>1952EB2F-8803-5C83-B644-751D3DD45BB8</key>
+		<dict>
 			<key>colorindex</key>
 			<integer>5</integer>
 			<key>note</key>
 			<string>Dates and time</string>
+			<key>xpos</key>
+			<integer>1310</integer>
+			<key>ypos</key>
+			<integer>642</integer>
 		</dict>
 		<key>1CC2E56F-E99F-4C8D-856C-7D2A13AB570A</key>
 		<dict>
-			<key>xpos</key>
-			<integer>260</integer>
-			<key>ypos</key>
-			<integer>7020</integer>
 			<key>colorindex</key>
 			<integer>7</integer>
+			<key>xpos</key>
+			<integer>1840</integer>
+			<key>ypos</key>
+			<integer>790</integer>
 		</dict>
 		<key>1DEFE5A9-D895-488C-8748-A345A24AFBFD</key>
 		<dict>
-			<key>xpos</key>
-			<integer>260</integer>
-			<key>ypos</key>
-			<integer>5940</integer>
 			<key>colorindex</key>
 			<integer>6</integer>
+			<key>xpos</key>
+			<integer>1480</integer>
+			<key>ypos</key>
+			<integer>790</integer>
 		</dict>
 		<key>2155C31D-91BA-4242-BC71-7438A4F223A9</key>
 		<dict>
-			<key>xpos</key>
-			<integer>260</integer>
-			<key>ypos</key>
-			<integer>3325</integer>
 			<key>colorindex</key>
 			<integer>3</integer>
+			<key>xpos</key>
+			<integer>400</integer>
+			<key>ypos</key>
+			<integer>1290</integer>
 		</dict>
 		<key>22118FEF-8B43-4322-A3C4-8FBC28732912</key>
 		<dict>
-			<key>xpos</key>
-			<integer>260</integer>
-			<key>ypos</key>
-			<integer>2825</integer>
 			<key>colorindex</key>
 			<integer>3</integer>
+			<key>xpos</key>
+			<integer>400</integer>
+			<key>ypos</key>
+			<integer>790</integer>
 		</dict>
 		<key>24968BC2-63D9-4463-ACC0-C7048105AFD5</key>
 		<dict>
-			<key>xpos</key>
-			<integer>500</integer>
-			<key>ypos</key>
-			<integer>7845</integer>
 			<key>colorindex</key>
 			<integer>11</integer>
-		</dict>
-		<key>2653CF8F-012F-425F-B0AB-8E7FA69D882B</key>
-		<dict>
 			<key>xpos</key>
-			<integer>260</integer>
-			<key>ypos</key>
-			<integer>1620</integer>
-			<key>colorindex</key>
-			<integer>2</integer>
-		</dict>
-		<key>2679D5D4-9D36-4AD4-A1EE-59EACA36C6E9</key>
-		<dict>
-			<key>xpos</key>
-			<integer>260</integer>
-			<key>ypos</key>
-			<integer>165</integer>
-			<key>colorindex</key>
-			<integer>1</integer>
-		</dict>
-		<key>2B9FE71A-45D7-4678-8E22-2BDE0E222087</key>
-		<dict>
-			<key>xpos</key>
-			<integer>260</integer>
-			<key>ypos</key>
-			<integer>7475</integer>
-			<key>colorindex</key>
-			<integer>8</integer>
-		</dict>
-		<key>35605323-7862-4781-94FE-ED0261247FB2</key>
-		<dict>
-			<key>xpos</key>
-			<integer>260</integer>
-			<key>ypos</key>
-			<integer>1165</integer>
-			<key>colorindex</key>
-			<integer>1</integer>
-		</dict>
-		<key>369E64DA-9FD4-4170-8630-202E6F858D8E</key>
-		<dict>
-			<key>xpos</key>
-			<integer>260</integer>
-			<key>ypos</key>
-			<integer>5440</integer>
-			<key>colorindex</key>
-			<integer>6</integer>
-		</dict>
-		<key>37B03796-74E4-43B3-85EB-9A5D02F71867</key>
-		<dict>
-			<key>xpos</key>
-			<integer>260</integer>
-			<key>ypos</key>
-			<integer>3200</integer>
-			<key>colorindex</key>
-			<integer>3</integer>
-		</dict>
-		<key>3A5C13D5-9946-4460-8A12-F0F888D8C1B2</key>
-		<dict>
-			<key>xpos</key>
-			<integer>540</integer>
-			<key>ypos</key>
-			<integer>1837</integer>
-			<key>colorindex</key>
-			<integer>2</integer>
-			<key>note</key>
-			<string>Calculator</string>
-		</dict>
-		<key>40802D1D-0A4F-4AC7-9AEA-A848E3E0F06C</key>
-		<dict>
-			<key>xpos</key>
-			<integer>260</integer>
-			<key>ypos</key>
-			<integer>5315</integer>
-			<key>colorindex</key>
-			<integer>6</integer>
-		</dict>
-		<key>40B447E9-27BC-443B-A577-B71FA375C9E3</key>
-		<dict>
-			<key>xpos</key>
-			<integer>260</integer>
-			<key>ypos</key>
-			<integer>2575</integer>
-			<key>colorindex</key>
-			<integer>3</integer>
-		</dict>
-		<key>43E1A32C-9253-4CAE-83F3-85941F0C5AE3</key>
-		<dict>
-			<key>xpos</key>
-			<integer>260</integer>
-			<key>ypos</key>
-			<integer>4860</integer>
-			<key>colorindex</key>
-			<integer>5</integer>
-		</dict>
-		<key>489F2BB1-7C4B-46B2-AB84-B894ACC88BFF</key>
-		<dict>
-			<key>xpos</key>
-			<integer>540</integer>
-			<key>ypos</key>
-			<integer>4122</integer>
-			<key>colorindex</key>
-			<integer>4</integer>
-			<key>note</key>
-			<string>Finance and fractions</string>
-		</dict>
-		<key>5C6E2120-C85C-4EEF-B981-7B2341756326</key>
-		<dict>
-			<key>xpos</key>
-			<integer>260</integer>
-			<key>ypos</key>
-			<integer>2200</integer>
-			<key>colorindex</key>
-			<integer>3</integer>
-		</dict>
-		<key>5EDDDDAF-7233-461A-AEA4-161072725093</key>
-		<dict>
-			<key>xpos</key>
-			<integer>540</integer>
-			<key>ypos</key>
-			<integer>5657</integer>
-			<key>colorindex</key>
-			<integer>6</integer>
-			<key>note</key>
-			<string>Color formats</string>
-		</dict>
-		<key>65F736EC-3B8C-4B6D-BE2C-837A63AC34A3</key>
-		<dict>
-			<key>xpos</key>
-			<integer>260</integer>
-			<key>ypos</key>
-			<integer>3655</integer>
-			<key>colorindex</key>
-			<integer>4</integer>
-		</dict>
-		<key>66FB6EB7-7AE0-407D-B0A3-B993F022D149</key>
-		<dict>
-			<key>xpos</key>
-			<integer>260</integer>
-			<key>ypos</key>
-			<integer>4155</integer>
-			<key>colorindex</key>
-			<integer>4</integer>
-		</dict>
-		<key>6971DC8E-77E5-4539-9889-882D9468D1D7</key>
-		<dict>
-			<key>xpos</key>
-			<integer>260</integer>
-			<key>ypos</key>
-			<integer>3780</integer>
-			<key>colorindex</key>
-			<integer>4</integer>
-		</dict>
-		<key>6B5446AC-124D-4626-92C3-D0CA1D94D27F</key>
-		<dict>
-			<key>xpos</key>
-			<integer>260</integer>
-			<key>ypos</key>
-			<integer>540</integer>
-			<key>colorindex</key>
-			<integer>1</integer>
-		</dict>
-		<key>6B6A13A8-C671-4033-A793-EE772BA1FB48</key>
-		<dict>
-			<key>xpos</key>
-			<integer>260</integer>
-			<key>ypos</key>
-			<integer>790</integer>
-			<key>colorindex</key>
-			<integer>1</integer>
-		</dict>
-		<key>71EFD2F9-FCFC-4070-A0E0-280FE5256427</key>
-		<dict>
-			<key>xpos</key>
-			<integer>260</integer>
-			<key>ypos</key>
-			<integer>4985</integer>
-			<key>colorindex</key>
-			<integer>5</integer>
-		</dict>
-		<key>73B44DBE-FC34-4F54-8A7D-A1EAA2A0EE58</key>
-		<dict>
-			<key>xpos</key>
-			<integer>260</integer>
-			<key>ypos</key>
-			<integer>7720</integer>
-			<key>colorindex</key>
-			<integer>11</integer>
-			<key>note</key>
-			<string>Clear rate cache</string>
-		</dict>
-		<key>76C240C7-22F6-41C7-AC9A-12C4EFA4195A</key>
-		<dict>
-			<key>xpos</key>
-			<integer>260</integer>
-			<key>ypos</key>
-			<integer>4030</integer>
-			<key>colorindex</key>
-			<integer>4</integer>
-		</dict>
-		<key>8087698D-DB1D-48DB-932C-98AF93A6BDCD</key>
-		<dict>
-			<key>xpos</key>
-			<integer>260</integer>
-			<key>ypos</key>
-			<integer>1745</integer>
-			<key>colorindex</key>
-			<integer>2</integer>
-		</dict>
-		<key>810259C6-0B1F-4440-99F4-7821B5226D70</key>
-		<dict>
-			<key>xpos</key>
-			<integer>260</integer>
-			<key>ypos</key>
-			<integer>1040</integer>
-			<key>colorindex</key>
-			<integer>1</integer>
-		</dict>
-		<key>84A7898E-D34C-4AF5-9FC6-02625DB6F947</key>
-		<dict>
-			<key>xpos</key>
-			<integer>260</integer>
-			<key>ypos</key>
-			<integer>6270</integer>
-			<key>colorindex</key>
-			<integer>7</integer>
-		</dict>
-		<key>8676A1E1-3F61-4E92-B537-224FB46881BB</key>
-		<dict>
-			<key>xpos</key>
-			<integer>540</integer>
-			<key>ypos</key>
-			<integer>6675</integer>
-			<key>colorindex</key>
-			<integer>7</integer>
-			<key>note</key>
-			<string>Color spaces and contrast</string>
-		</dict>
-		<key>8B32A3BA-A327-4E3F-886B-D4E50B791F65</key>
-		<dict>
-			<key>xpos</key>
-			<integer>40</integer>
-			<key>ypos</key>
-			<integer>7350</integer>
-			<key>colorindex</key>
-			<integer>8</integer>
-			<key>note</key>
-			<string>Universal Action</string>
-		</dict>
-		<key>9059D0AE-7BF8-414C-8594-0F680FC38945</key>
-		<dict>
-			<key>xpos</key>
-			<integer>260</integer>
-			<key>ypos</key>
-			<integer>1415</integer>
-			<key>colorindex</key>
-			<integer>1</integer>
-		</dict>
-		<key>92A43CD2-2690-4939-8B4C-7ACD21A03287</key>
-		<dict>
-			<key>xpos</key>
-			<integer>260</integer>
-			<key>ypos</key>
-			<integer>915</integer>
-			<key>colorindex</key>
-			<integer>1</integer>
-		</dict>
-		<key>9890986F-BFC5-457D-A0EC-DC02ADCC8141</key>
-		<dict>
-			<key>xpos</key>
-			<integer>260</integer>
-			<key>ypos</key>
-			<integer>6065</integer>
-			<key>colorindex</key>
-			<integer>6</integer>
-		</dict>
-		<key>9AF74FE6-D0BD-4537-B5D0-451A6029854C</key>
-		<dict>
-			<key>xpos</key>
-			<integer>260</integer>
-			<key>ypos</key>
-			<integer>3905</integer>
-			<key>colorindex</key>
-			<integer>4</integer>
-		</dict>
-		<key>9B97B9DE-FB12-4F5A-AAF8-4608DF0C7B14</key>
-		<dict>
-			<key>xpos</key>
-			<integer>260</integer>
-			<key>ypos</key>
-			<integer>415</integer>
-			<key>colorindex</key>
-			<integer>1</integer>
-		</dict>
-		<key>9C996CD7-049A-4923-A955-DFB41E9F6BDF</key>
-		<dict>
-			<key>xpos</key>
-			<integer>260</integer>
-			<key>ypos</key>
-			<integer>6895</integer>
-			<key>colorindex</key>
-			<integer>7</integer>
-		</dict>
-		<key>ABA18E77-71E3-494A-8735-A60799F419B9</key>
-		<dict>
-			<key>xpos</key>
-			<integer>780</integer>
-			<key>ypos</key>
-			<integer>4038</integer>
-			<key>colorindex</key>
-			<integer>9</integer>
-			<key>note</key>
-			<string>Copy result</string>
-		</dict>
-		<key>ABA77C35-41D6-4091-86B4-F2B5ED516F6D</key>
-		<dict>
-			<key>xpos</key>
-			<integer>260</integer>
-			<key>ypos</key>
-			<integer>3450</integer>
-			<key>colorindex</key>
-			<integer>3</integer>
-		</dict>
-		<key>AE3DE4FD-5DAA-4791-A52B-FCF2D21459C6</key>
-		<dict>
-			<key>xpos</key>
-			<integer>260</integer>
-			<key>ypos</key>
-			<integer>3075</integer>
-			<key>colorindex</key>
-			<integer>3</integer>
-		</dict>
-		<key>AE47F4B1-12C2-48D9-9C56-9016689A2D37</key>
-		<dict>
-			<key>xpos</key>
-			<integer>260</integer>
-			<key>ypos</key>
-			<integer>4530</integer>
-			<key>colorindex</key>
-			<integer>4</integer>
-		</dict>
-		<key>AF74D828-09D9-4E1B-B344-43D16B83F2E0</key>
-		<dict>
-			<key>xpos</key>
-			<integer>260</integer>
-			<key>ypos</key>
-			<integer>4280</integer>
-			<key>colorindex</key>
-			<integer>4</integer>
-		</dict>
-		<key>B27FF215-188A-4206-8869-D2D9BCA83364</key>
-		<dict>
-			<key>xpos</key>
-			<integer>260</integer>
-			<key>ypos</key>
-			<integer>2450</integer>
-			<key>colorindex</key>
-			<integer>3</integer>
-		</dict>
-		<key>B63009C8-B767-4E15-AE84-47497244473F</key>
-		<dict>
-			<key>xpos</key>
-			<integer>540</integer>
-			<key>ypos</key>
-			<integer>757</integer>
-			<key>colorindex</key>
-			<integer>1</integer>
-			<key>note</key>
-			<string>Numbers</string>
-		</dict>
-		<key>BB2A4C00-3D9B-43BD-957F-AFF92B5A1DCB</key>
-		<dict>
-			<key>xpos</key>
-			<integer>260</integer>
+			<integer>2390</integer>
 			<key>ypos</key>
 			<integer>665</integer>
-			<key>colorindex</key>
-			<integer>1</integer>
 		</dict>
-		<key>BB507266-A380-484E-8378-CCAB2BC9BC96</key>
+		<key>258E7753-86C2-56CC-A2F5-6F4704831CC6</key>
 		<dict>
-			<key>xpos</key>
-			<integer>260</integer>
-			<key>ypos</key>
-			<integer>7845</integer>
-			<key>colorindex</key>
-			<integer>11</integer>
-			<key>note</key>
-			<string>Refresh rates</string>
-		</dict>
-		<key>BEA1F80D-6781-4CB6-AA39-92C8A5D8BD82</key>
-		<dict>
-			<key>xpos</key>
-			<integer>740</integer>
-			<key>ypos</key>
-			<integer>7720</integer>
-			<key>colorindex</key>
-			<integer>11</integer>
-		</dict>
-		<key>C18AB577-1F59-42FF-A9D1-4DCA0295CB35</key>
-		<dict>
-			<key>xpos</key>
-			<integer>260</integer>
-			<key>ypos</key>
-			<integer>6770</integer>
-			<key>colorindex</key>
-			<integer>7</integer>
-		</dict>
-		<key>C47FC3C8-BBA2-4A6B-A7FC-68A37427134B</key>
-		<dict>
-			<key>xpos</key>
-			<integer>260</integer>
-			<key>ypos</key>
-			<integer>5815</integer>
-			<key>colorindex</key>
-			<integer>6</integer>
-		</dict>
-		<key>D037BED7-D145-4DEB-8419-84840F408A48</key>
-		<dict>
-			<key>xpos</key>
-			<integer>260</integer>
-			<key>ypos</key>
-			<integer>290</integer>
-			<key>colorindex</key>
-			<integer>1</integer>
-		</dict>
-		<key>D0EBB9BB-23B4-4BF8-9776-01D12130DC2A</key>
-		<dict>
-			<key>xpos</key>
-			<integer>500</integer>
-			<key>ypos</key>
-			<integer>7720</integer>
-			<key>colorindex</key>
-			<integer>11</integer>
-		</dict>
-		<key>D2A8F7ED-ED4B-49DB-9312-618083D4B9EF</key>
-		<dict>
-			<key>xpos</key>
-			<integer>260</integer>
-			<key>ypos</key>
-			<integer>6395</integer>
-			<key>colorindex</key>
-			<integer>7</integer>
-		</dict>
-		<key>DA633BFA-59F6-4D40-B3AF-CDBED038149E</key>
-		<dict>
-			<key>xpos</key>
-			<integer>260</integer>
-			<key>ypos</key>
-			<integer>2700</integer>
-			<key>colorindex</key>
-			<integer>3</integer>
-		</dict>
-		<key>DBF2C8FA-E654-4272-BE1D-F1F3CB06C491</key>
-		<dict>
-			<key>xpos</key>
-			<integer>260</integer>
-			<key>ypos</key>
-			<integer>7350</integer>
-			<key>colorindex</key>
-			<integer>8</integer>
-		</dict>
-		<key>DE6A7805-3A4D-4904-8AB7-DDFC6D6027E0</key>
-		<dict>
-			<key>xpos</key>
-			<integer>260</integer>
-			<key>ypos</key>
-			<integer>1870</integer>
-			<key>colorindex</key>
-			<integer>2</integer>
-		</dict>
-		<key>DEEA362A-4FDA-454E-9BC6-57B0F3C9FC10</key>
-		<dict>
-			<key>xpos</key>
-			<integer>260</integer>
-			<key>ypos</key>
-			<integer>4735</integer>
-			<key>colorindex</key>
-			<integer>5</integer>
-		</dict>
-		<key>E2AD97D1-F9CB-48C7-95FF-F241FFEB8220</key>
-		<dict>
-			<key>xpos</key>
-			<integer>260</integer>
-			<key>ypos</key>
-			<integer>6520</integer>
-			<key>colorindex</key>
-			<integer>7</integer>
-		</dict>
-		<key>E32C2B3A-6CD5-4BAF-8BAB-953A1F64C5DC</key>
-		<dict>
-			<key>xpos</key>
-			<integer>540</integer>
-			<key>ypos</key>
-			<integer>2855</integer>
 			<key>colorindex</key>
 			<integer>3</integer>
 			<key>note</key>
 			<string>Math functions</string>
-		</dict>
-		<key>F33E2B6E-9788-4947-9547-84A6BA5FE05F</key>
-		<dict>
 			<key>xpos</key>
-			<integer>260</integer>
+			<integer>590</integer>
 			<key>ypos</key>
-			<integer>2950</integer>
+			<integer>40</integer>
+		</dict>
+		<key>2653CF8F-012F-425F-B0AB-8E7FA69D882B</key>
+		<dict>
 			<key>colorindex</key>
-			<integer>3</integer>
-		</dict>
-		<key>FBCDE425-3980-4B3D-B072-E7C0BD5543D3</key>
-		<dict>
+			<integer>2</integer>
 			<key>xpos</key>
-			<integer>740</integer>
+			<integer>1120</integer>
 			<key>ypos</key>
-			<integer>7845</integer>
+			<integer>40</integer>
+		</dict>
+		<key>2679D5D4-9D36-4AD4-A1EE-59EACA36C6E9</key>
+		<dict>
 			<key>colorindex</key>
-			<integer>11</integer>
-		</dict>
-		<key>FBEA1477-E8C6-424C-BE64-9220C8197820</key>
-		<dict>
+			<integer>1</integer>
 			<key>xpos</key>
-			<integer>260</integer>
+			<integer>40</integer>
 			<key>ypos</key>
-			<integer>5690</integer>
+			<integer>165</integer>
+		</dict>
+		<key>2B9FE71A-45D7-4678-8E22-2BDE0E222087</key>
+		<dict>
+			<key>colorindex</key>
+			<integer>8</integer>
+			<key>xpos</key>
+			<integer>2390</integer>
+			<key>ypos</key>
+			<integer>165</integer>
+		</dict>
+		<key>35605323-7862-4781-94FE-ED0261247FB2</key>
+		<dict>
+			<key>colorindex</key>
+			<integer>1</integer>
+			<key>xpos</key>
+			<integer>40</integer>
+			<key>ypos</key>
+			<integer>1165</integer>
+		</dict>
+		<key>369E64DA-9FD4-4170-8630-202E6F858D8E</key>
+		<dict>
 			<key>colorindex</key>
 			<integer>6</integer>
-		</dict>
-		<key>DDC74ECE-9DC1-5850-94D6-45EB4C70AA09</key>
-		<dict>
 			<key>xpos</key>
-			<integer>540</integer>
+			<integer>1480</integer>
 			<key>ypos</key>
-			<integer>7380</integer>
+			<integer>290</integer>
+		</dict>
+		<key>37B03796-74E4-43B3-85EB-9A5D02F71867</key>
+		<dict>
+			<key>colorindex</key>
+			<integer>3</integer>
+			<key>xpos</key>
+			<integer>400</integer>
+			<key>ypos</key>
+			<integer>1165</integer>
+		</dict>
+		<key>40802D1D-0A4F-4AC7-9AEA-A848E3E0F06C</key>
+		<dict>
+			<key>colorindex</key>
+			<integer>6</integer>
+			<key>xpos</key>
+			<integer>1480</integer>
+			<key>ypos</key>
+			<integer>165</integer>
+		</dict>
+		<key>40B447E9-27BC-443B-A577-B71FA375C9E3</key>
+		<dict>
+			<key>colorindex</key>
+			<integer>3</integer>
+			<key>xpos</key>
+			<integer>400</integer>
+			<key>ypos</key>
+			<integer>540</integer>
+		</dict>
+		<key>43E1A32C-9253-4CAE-83F3-85941F0C5AE3</key>
+		<dict>
+			<key>colorindex</key>
+			<integer>5</integer>
+			<key>xpos</key>
+			<integer>1120</integer>
+			<key>ypos</key>
+			<integer>767</integer>
+		</dict>
+		<key>4B4D6429-16D7-5566-BA0A-4335F9D036EF</key>
+		<dict>
+			<key>colorindex</key>
+			<integer>6</integer>
+			<key>note</key>
+			<string>Color formats</string>
+			<key>xpos</key>
+			<integer>1670</integer>
+			<key>ypos</key>
+			<integer>40</integer>
+		</dict>
+		<key>5C6E2120-C85C-4EEF-B981-7B2341756326</key>
+		<dict>
+			<key>colorindex</key>
+			<integer>3</integer>
+			<key>xpos</key>
+			<integer>400</integer>
+			<key>ypos</key>
+			<integer>40</integer>
+		</dict>
+		<key>604FACFA-9834-5909-93BD-212923023D9D</key>
+		<dict>
+			<key>colorindex</key>
+			<integer>7</integer>
+			<key>note</key>
+			<string>Color spaces and contrast</string>
+			<key>xpos</key>
+			<integer>2030</integer>
+			<key>ypos</key>
+			<integer>40</integer>
+		</dict>
+		<key>65F736EC-3B8C-4B6D-BE2C-837A63AC34A3</key>
+		<dict>
+			<key>colorindex</key>
+			<integer>4</integer>
+			<key>xpos</key>
+			<integer>760</integer>
+			<key>ypos</key>
+			<integer>40</integer>
+		</dict>
+		<key>66FB6EB7-7AE0-407D-B0A3-B993F022D149</key>
+		<dict>
+			<key>colorindex</key>
+			<integer>4</integer>
+			<key>xpos</key>
+			<integer>760</integer>
+			<key>ypos</key>
+			<integer>540</integer>
+		</dict>
+		<key>6971DC8E-77E5-4539-9889-882D9468D1D7</key>
+		<dict>
+			<key>colorindex</key>
+			<integer>4</integer>
+			<key>xpos</key>
+			<integer>760</integer>
+			<key>ypos</key>
+			<integer>165</integer>
+		</dict>
+		<key>6B5446AC-124D-4626-92C3-D0CA1D94D27F</key>
+		<dict>
+			<key>colorindex</key>
+			<integer>1</integer>
+			<key>xpos</key>
+			<integer>40</integer>
+			<key>ypos</key>
+			<integer>540</integer>
+		</dict>
+		<key>6B6A13A8-C671-4033-A793-EE772BA1FB48</key>
+		<dict>
+			<key>colorindex</key>
+			<integer>1</integer>
+			<key>xpos</key>
+			<integer>40</integer>
+			<key>ypos</key>
+			<integer>790</integer>
+		</dict>
+		<key>71EFD2F9-FCFC-4070-A0E0-280FE5256427</key>
+		<dict>
+			<key>colorindex</key>
+			<integer>5</integer>
+			<key>xpos</key>
+			<integer>1120</integer>
+			<key>ypos</key>
+			<integer>892</integer>
+		</dict>
+		<key>73B44DBE-FC34-4F54-8A7D-A1EAA2A0EE58</key>
+		<dict>
+			<key>colorindex</key>
+			<integer>11</integer>
+			<key>note</key>
+			<string>Clear rate cache</string>
+			<key>xpos</key>
+			<integer>2200</integer>
+			<key>ypos</key>
+			<integer>540</integer>
+		</dict>
+		<key>76C240C7-22F6-41C7-AC9A-12C4EFA4195A</key>
+		<dict>
+			<key>colorindex</key>
+			<integer>4</integer>
+			<key>xpos</key>
+			<integer>760</integer>
+			<key>ypos</key>
+			<integer>415</integer>
+		</dict>
+		<key>8087698D-DB1D-48DB-932C-98AF93A6BDCD</key>
+		<dict>
+			<key>colorindex</key>
+			<integer>2</integer>
+			<key>xpos</key>
+			<integer>1120</integer>
+			<key>ypos</key>
+			<integer>165</integer>
+		</dict>
+		<key>810259C6-0B1F-4440-99F4-7821B5226D70</key>
+		<dict>
+			<key>colorindex</key>
+			<integer>1</integer>
+			<key>xpos</key>
+			<integer>40</integer>
+			<key>ypos</key>
+			<integer>1040</integer>
+		</dict>
+		<key>84A7898E-D34C-4AF5-9FC6-02625DB6F947</key>
+		<dict>
+			<key>colorindex</key>
+			<integer>7</integer>
+			<key>xpos</key>
+			<integer>1840</integer>
+			<key>ypos</key>
+			<integer>40</integer>
+		</dict>
+		<key>8B32A3BA-A327-4E3F-886B-D4E50B791F65</key>
+		<dict>
+			<key>colorindex</key>
+			<integer>8</integer>
+			<key>note</key>
+			<string>Universal Action</string>
+			<key>xpos</key>
+			<integer>2200</integer>
+			<key>ypos</key>
+			<integer>40</integer>
+		</dict>
+		<key>8E210F47-CD97-5313-B679-24A09AE06CF6</key>
+		<dict>
+			<key>colorindex</key>
+			<integer>4</integer>
+			<key>note</key>
+			<string>Finance and fractions</string>
+			<key>xpos</key>
+			<integer>950</integer>
+			<key>ypos</key>
+			<integer>40</integer>
+		</dict>
+		<key>9059D0AE-7BF8-414C-8594-0F680FC38945</key>
+		<dict>
+			<key>colorindex</key>
+			<integer>1</integer>
+			<key>xpos</key>
+			<integer>40</integer>
+			<key>ypos</key>
+			<integer>1415</integer>
+		</dict>
+		<key>92A43CD2-2690-4939-8B4C-7ACD21A03287</key>
+		<dict>
+			<key>colorindex</key>
+			<integer>1</integer>
+			<key>xpos</key>
+			<integer>40</integer>
+			<key>ypos</key>
+			<integer>915</integer>
+		</dict>
+		<key>9890986F-BFC5-457D-A0EC-DC02ADCC8141</key>
+		<dict>
+			<key>colorindex</key>
+			<integer>6</integer>
+			<key>xpos</key>
+			<integer>1480</integer>
+			<key>ypos</key>
+			<integer>915</integer>
+		</dict>
+		<key>9AF74FE6-D0BD-4537-B5D0-451A6029854C</key>
+		<dict>
+			<key>colorindex</key>
+			<integer>4</integer>
+			<key>xpos</key>
+			<integer>760</integer>
+			<key>ypos</key>
+			<integer>290</integer>
+		</dict>
+		<key>9B97B9DE-FB12-4F5A-AAF8-4608DF0C7B14</key>
+		<dict>
+			<key>colorindex</key>
+			<integer>1</integer>
+			<key>xpos</key>
+			<integer>40</integer>
+			<key>ypos</key>
+			<integer>415</integer>
+		</dict>
+		<key>9B9AE306-1E28-5A1D-B017-120E7BFB405B</key>
+		<dict>
 			<key>colorindex</key>
 			<integer>8</integer>
 			<key>note</key>
 			<string>Conversion</string>
+			<key>xpos</key>
+			<integer>2580</integer>
+			<key>ypos</key>
+			<integer>40</integer>
+		</dict>
+		<key>9C996CD7-049A-4923-A955-DFB41E9F6BDF</key>
+		<dict>
+			<key>colorindex</key>
+			<integer>7</integer>
+			<key>xpos</key>
+			<integer>1840</integer>
+			<key>ypos</key>
+			<integer>665</integer>
+		</dict>
+		<key>ABA18E77-71E3-494A-8735-A60799F419B9</key>
+		<dict>
+			<key>colorindex</key>
+			<integer>1</integer>
+			<key>note</key>
+			<string>Numbers</string>
+			<key>xpos</key>
+			<integer>230</integer>
+			<key>ypos</key>
+			<integer>40</integer>
+		</dict>
+		<key>ABA77C35-41D6-4091-86B4-F2B5ED516F6D</key>
+		<dict>
+			<key>colorindex</key>
+			<integer>3</integer>
+			<key>xpos</key>
+			<integer>400</integer>
+			<key>ypos</key>
+			<integer>1415</integer>
+		</dict>
+		<key>AE3DE4FD-5DAA-4791-A52B-FCF2D21459C6</key>
+		<dict>
+			<key>colorindex</key>
+			<integer>3</integer>
+			<key>xpos</key>
+			<integer>400</integer>
+			<key>ypos</key>
+			<integer>1040</integer>
+		</dict>
+		<key>AE47F4B1-12C2-48D9-9C56-9016689A2D37</key>
+		<dict>
+			<key>colorindex</key>
+			<integer>4</integer>
+			<key>xpos</key>
+			<integer>760</integer>
+			<key>ypos</key>
+			<integer>915</integer>
+		</dict>
+		<key>AF74D828-09D9-4E1B-B344-43D16B83F2E0</key>
+		<dict>
+			<key>colorindex</key>
+			<integer>4</integer>
+			<key>xpos</key>
+			<integer>760</integer>
+			<key>ypos</key>
+			<integer>665</integer>
+		</dict>
+		<key>B27FF215-188A-4206-8869-D2D9BCA83364</key>
+		<dict>
+			<key>colorindex</key>
+			<integer>3</integer>
+			<key>xpos</key>
+			<integer>400</integer>
+			<key>ypos</key>
+			<integer>415</integer>
+		</dict>
+		<key>B7A1F0C2-3D54-4E8B-9C16-7F2A5D4E8A31</key>
+		<dict>
+			<key>colorindex</key>
+			<integer>3</integer>
+			<key>xpos</key>
+			<integer>400</integer>
+			<key>ypos</key>
+			<integer>165</integer>
+		</dict>
+		<key>BB2A4C00-3D9B-43BD-957F-AFF92B5A1DCB</key>
+		<dict>
+			<key>colorindex</key>
+			<integer>1</integer>
+			<key>xpos</key>
+			<integer>40</integer>
+			<key>ypos</key>
+			<integer>665</integer>
+		</dict>
+		<key>BB507266-A380-484E-8378-CCAB2BC9BC96</key>
+		<dict>
+			<key>colorindex</key>
+			<integer>11</integer>
+			<key>note</key>
+			<string>Refresh rates</string>
+			<key>xpos</key>
+			<integer>2200</integer>
+			<key>ypos</key>
+			<integer>665</integer>
+		</dict>
+		<key>BEA1F80D-6781-4CB6-AA39-92C8A5D8BD82</key>
+		<dict>
+			<key>colorindex</key>
+			<integer>11</integer>
+			<key>xpos</key>
+			<integer>2580</integer>
+			<key>ypos</key>
+			<integer>540</integer>
+		</dict>
+		<key>C18AB577-1F59-42FF-A9D1-4DCA0295CB35</key>
+		<dict>
+			<key>colorindex</key>
+			<integer>7</integer>
+			<key>xpos</key>
+			<integer>1840</integer>
+			<key>ypos</key>
+			<integer>540</integer>
+		</dict>
+		<key>C47FC3C8-BBA2-4A6B-A7FC-68A37427134B</key>
+		<dict>
+			<key>colorindex</key>
+			<integer>6</integer>
+			<key>xpos</key>
+			<integer>1480</integer>
+			<key>ypos</key>
+			<integer>665</integer>
+		</dict>
+		<key>C719B12E-0FF6-5621-9D47-82F62CAAD8A3</key>
+		<dict>
+			<key>colorindex</key>
+			<integer>2</integer>
+			<key>note</key>
+			<string>Calculator</string>
+			<key>xpos</key>
+			<integer>1310</integer>
+			<key>ypos</key>
+			<integer>40</integer>
+		</dict>
+		<key>D037BED7-D145-4DEB-8419-84840F408A48</key>
+		<dict>
+			<key>colorindex</key>
+			<integer>1</integer>
+			<key>xpos</key>
+			<integer>40</integer>
+			<key>ypos</key>
+			<integer>290</integer>
+		</dict>
+		<key>D0EBB9BB-23B4-4BF8-9776-01D12130DC2A</key>
+		<dict>
+			<key>colorindex</key>
+			<integer>11</integer>
+			<key>xpos</key>
+			<integer>2390</integer>
+			<key>ypos</key>
+			<integer>540</integer>
+		</dict>
+		<key>D2A8F7ED-ED4B-49DB-9312-618083D4B9EF</key>
+		<dict>
+			<key>colorindex</key>
+			<integer>7</integer>
+			<key>xpos</key>
+			<integer>1840</integer>
+			<key>ypos</key>
+			<integer>165</integer>
+		</dict>
+		<key>DA633BFA-59F6-4D40-B3AF-CDBED038149E</key>
+		<dict>
+			<key>colorindex</key>
+			<integer>3</integer>
+			<key>xpos</key>
+			<integer>400</integer>
+			<key>ypos</key>
+			<integer>665</integer>
+		</dict>
+		<key>DBF2C8FA-E654-4272-BE1D-F1F3CB06C491</key>
+		<dict>
+			<key>colorindex</key>
+			<integer>8</integer>
+			<key>xpos</key>
+			<integer>2390</integer>
+			<key>ypos</key>
+			<integer>40</integer>
+		</dict>
+		<key>DE6A7805-3A4D-4904-8AB7-DDFC6D6027E0</key>
+		<dict>
+			<key>colorindex</key>
+			<integer>2</integer>
+			<key>xpos</key>
+			<integer>1120</integer>
+			<key>ypos</key>
+			<integer>290</integer>
+		</dict>
+		<key>DEEA362A-4FDA-454E-9BC6-57B0F3C9FC10</key>
+		<dict>
+			<key>colorindex</key>
+			<integer>5</integer>
+			<key>xpos</key>
+			<integer>1120</integer>
+			<key>ypos</key>
+			<integer>642</integer>
+		</dict>
+		<key>E2AD97D1-F9CB-48C7-95FF-F241FFEB8220</key>
+		<dict>
+			<key>colorindex</key>
+			<integer>7</integer>
+			<key>xpos</key>
+			<integer>1840</integer>
+			<key>ypos</key>
+			<integer>290</integer>
+		</dict>
+		<key>F33E2B6E-9788-4947-9547-84A6BA5FE05F</key>
+		<dict>
+			<key>colorindex</key>
+			<integer>3</integer>
+			<key>xpos</key>
+			<integer>400</integer>
+			<key>ypos</key>
+			<integer>915</integer>
+		</dict>
+		<key>FBCDE425-3980-4B3D-B072-E7C0BD5543D3</key>
+		<dict>
+			<key>colorindex</key>
+			<integer>11</integer>
+			<key>xpos</key>
+			<integer>2580</integer>
+			<key>ypos</key>
+			<integer>665</integer>
+		</dict>
+		<key>FBEA1477-E8C6-424C-BE64-9220C8197820</key>
+		<dict>
+			<key>colorindex</key>
+			<integer>6</integer>
+			<key>xpos</key>
+			<integer>1480</integer>
+			<key>ypos</key>
+			<integer>540</integer>
 		</dict>
 	</dict>
 	<key>userconfigurationconfig</key>
@@ -6517,7 +6524,7 @@ Source and docs: see the repository README.</string>
 	<key>variablesdontexport</key>
 	<array/>
 	<key>version</key>
-	<string>5.0.5</string>
+	<string>5.0.6</string>
 	<key>webaddress</key>
 	<string>https://github.com/lightningdocfd/alfred-calculate-anything-swift</string>
 </dict>
